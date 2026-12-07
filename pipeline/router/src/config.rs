@@ -1,7 +1,7 @@
 //! Every tunable threshold and penalty of the router, in one place.
 //!
-//! `Config::default()` is the shipped China setup: it reproduces the
-//! corridor-v3-o17 outputs byte for byte. A run can override any subset
+//! `Config::default()` is the shipped China setup (the corridor-v3-o17
+//! outputs, minus urban transit since 2026-12-06). A run can override any subset
 //! from a TOML file (`--config <file>`; unknown keys are an error) and,
 //! for the model and decision parameters that already had them, from the
 //! `CV3_*` environment variables, which win over the file. `--dump-config`
@@ -67,6 +67,17 @@ pub struct NetworkConfig {
     pub ferry_values: Vec<String>,
     /// Way tag holding the line name shown in `lines`.      [name]
     pub name_key: String,
+    /// Urban transit (metro, tram) is not routed or drawn even where OSM
+    /// tags it `railway=rail` (广州地铁18/22号线, the MTR East Rail and
+    /// Tuen Ma lines): a track way is dropped when any `transit_keys` tag
+    /// contains any `transit_markers` substring. Only name-like tags are
+    /// read, not `operator` / `owner`: 广州地铁集团 owns intercity lines and
+    /// the MTR operates the high-speed line into Hong Kong. A tag that
+    /// also contains a `transit_except` substring does not count
+    /// (华容…储配基地铁路专用线 is a freight spur, not a 地铁).
+    pub transit_keys: Vec<String>,
+    pub transit_markers: Vec<String>,
+    pub transit_except: Vec<String>,
     /// Join components whose nearest nodes are within this (km). Must be
     /// <= 1.0 (the stitch grid's reach).                    [0.25]
     pub stitch_km: f64,
@@ -103,6 +114,22 @@ impl Default for NetworkConfig {
             rail_values: vec!["rail".into()],
             ferry_values: vec!["ferry".into()],
             name_key: "name".into(),
+            transit_keys: ["name", "name:en", "network", "brand"]
+                .map(String::from)
+                .to_vec(),
+            transit_markers: [
+                "地铁",
+                "轨道交通",
+                "有轨电车",
+                "港鐵",
+                "Metro",
+                "Subway",
+                "MTR",
+                "Tram",
+            ]
+            .map(String::from)
+            .to_vec(),
+            transit_except: ["铁路", "鐵路"].map(String::from).to_vec(),
             stitch_km: 0.25,
             stitch_kmh: 40.0,
             ferry_kmh: 15.0,

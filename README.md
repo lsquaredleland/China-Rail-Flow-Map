@@ -8,7 +8,7 @@ An interactive, Minard-style animated flow map of trains departing and arriving 
 
 ## Features
 
-- **Proportional Minard Flow Rendering**: Track section widths scale in proportion to scheduled trains/day (`0.06 px/train` at national fit, square-root compressed above 40 trains), decomposed into 9,106 outbound and 9,055 inbound atomic track sections.
+- **Proportional Minard Flow Rendering**: Track section widths scale in proportion to scheduled trains/day (`0.06 px/train` at national fit, square-root compressed above 40 trains), decomposed into 9,105 outbound and 9,054 inbound atomic track sections.
 - **National mode**: every train in the pack on one 24h clock (moving dots with tails and dwell rings), the national per-section flows and per-city circles that grow as the day runs, hour / distance / duration / class / train filters answered by a per-train index, a windowed table of all 11,248 trains, and a train timetable with "Play from origin" and single-train isolation. One component tree serves the origin and national views.
 - **Exact City-Pair Chord Isolation**: Clicking any destination or source station dims non-connecting corridors and station dots while rendering the exact per-section volume of trains calling at that station (stopping cleanly at intermediate stops via per-call section cutoffs). Clicking the selected station a second time promotes it to the new origin city.
 - **8-Class Dynamic Filtering (`G, D, C, S, Z, T, K, 普`)**: Filter both the map and timetables by any combination of train classes; unavailable classes for the active origin or city pair are automatically disabled.

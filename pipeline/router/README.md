@@ -41,8 +41,19 @@ library (`src/lib.rs`), which `src/bin/cordcheck.rs` uses too.
 
 ## Configuration
 
-`Config::default()` is the shipped China setup and reproduces the
-corridor-v3-o17 run byte for byte. To change it:
+`Config::default()` is the shipped China setup. It reproduced the
+corridor-v3-o17 run byte for byte until 2026-12-06, when urban transit
+was taken out of the network (below). To change it:
+
+- `[network] transit_keys` / `transit_markers` / `transit_except`: the map
+  shows national rail only, never metro or tram (owner decision,
+  2026-12-06). A `railway=rail` way is dropped when its `name`,
+  `name:en`, `network` or `brand` contains 地铁, 轨道交通, 有轨电车, 港鐵,
+  Metro, Subway, MTR or Tram, unless that tag also says 铁路 / 鐵路. This
+  removes 广州地铁18/22号线, the MTR East Rail and Tuen Ma lines and their
+  yards, and the 华为青浦 tram (784 ways). `operator` and `owner` are not
+  read: 广州地铁集团 owns intercity lines and the MTR operates the
+  high-speed line into Hong Kong, and both stay.
 
 - `--config router.toml` overrides any subset. Sections are `network`,
   `candidates`, `bridge`, `calibration`, `model`, `evidence`, `decide`,
