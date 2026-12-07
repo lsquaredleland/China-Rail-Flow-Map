@@ -26,7 +26,6 @@ brew install cmake glpk boost           # once
 scripts/octi/build_loom.sh              # clones LOOM at a pinned commit into output/octi, builds octi
 scripts/octi/stitch_pipeline.sh         # ~7 min, ~0.7 GB; writes output/octi/out/stitch_st3_j60.*
 W=output/octi
-brotli -dc web/public/assets/atlas-v2-national-trains.json.br > $W/national-trains.json
 python3 -I scripts/octi/export_layout.py $W/shared.json $W/national-trains.json \
   $W/out/stitch_st3_j60.json $W/out/stitch_st3_j60.map.json $W/atlas-v2-octi.json $W/tiles/t*.side.json
 brotli -f -q 11 -o web/public/assets/atlas-v2-octi.json.br $W/atlas-v2-octi.json
@@ -38,10 +37,20 @@ libraries and arguments). **Rebuild the asset whenever the shared pack changes**
 client refuses a layout whose `build` stamp or counts differ from the shared pack
 (`requireOcti`), and then shows the load error.
 
+`env.sh` keeps `$W/shared.json` and `$W/national-trains.json` decoded from the checkout's
+packs, rewriting each only when its pack changed. When the shared pack is newer than the tile
+partition, `stitch_pipeline.sh` redoes the partition **keeping the previous cut lines**
+(`partition.py --keep`). A small pack change then leaves the other tiles' inputs, and so their
+layouts, unchanged. Fresh cut lines would move every tile: after the 2026-12-06 metro removal
+(one section fewer), they shifted by up to 0.08 degrees and brought back a false crossing at
+邢台. The kept cut lines reproduced the previous survey. A fresh split is used only when a kept
+tile would hold more than 10% over 1,500 sections. To force one, delete
+`$W/tiles/part1500.json`.
+
 ## How it works
 
 1. **Partition** (`partition.py`). Eight disjoint rectangular tiles of about 1,500 sections
-   each. Cut lines are picked to cross as few sections as possible (98 of 9,106).
+   each. Cut lines are picked to cross as few sections as possible (98 of 9,106 when they were picked).
 2. **Convert** (`convert2.py --partition --tile --tags --loops-as-node --split-parallel 2`).
    The pack's sections become a LOOM input graph per tile. Sections that cross a tile edge
    are cut there. Parallel tracks crossing together share one `cut` node of degree 1, so
