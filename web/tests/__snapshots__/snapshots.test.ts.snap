@@ -389,7 +389,7 @@ exports[`snapshots 成都: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
       149,
     ],
     [
-      5383,
+      5382,
       141,
       1,
       59,
@@ -787,7 +787,7 @@ exports[`snapshots 北京: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
   "columns": "[section, final n, @06, @12, @18, @24]",
   "rows": [
     [
-      5993,
+      5992,
       166,
       0,
       56,
@@ -811,7 +811,7 @@ exports[`snapshots 北京: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
       152,
     ],
     [
-      6920,
+      6919,
       142,
       0,
       57,
@@ -819,7 +819,7 @@ exports[`snapshots 北京: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
       142,
     ],
     [
-      6921,
+      6920,
       142,
       0,
       58,
@@ -827,7 +827,7 @@ exports[`snapshots 北京: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
       142,
     ],
     [
-      7597,
+      7596,
       142,
       0,
       48,
@@ -835,7 +835,7 @@ exports[`snapshots 北京: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
       142,
     ],
     [
-      6919,
+      6918,
       140,
       0,
       54,
@@ -867,7 +867,7 @@ exports[`snapshots 北京: per-section flow at 06:00 / 12:00 / 18:00 / 24:00 1`]
       134,
     ],
     [
-      6918,
+      6917,
       135,
       0,
       53,
