@@ -152,6 +152,8 @@ struct WayTags {
     service: bool,
     usage: String,
     name: String,
+    /// Urban transit by name (`NetworkConfig::transit_markers`): dropped.
+    transit: bool,
 }
 
 impl WayTags {
@@ -224,6 +226,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
         let mut in_way = false;
         let mut tags = WayTags::default();
         let mut refs: Vec<u64> = Vec::new();
+        let mut n_transit = 0usize;
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(e)) if e.name().as_ref() == b"way" => {
@@ -239,6 +242,12 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
                 Ok(Event::Empty(e)) if in_way && e.name().as_ref() == b"tag" => {
                     let v = attr(&e, "v");
                     let k = attr(&e, "k");
+                    if cfg.transit_keys.contains(&k)
+                        && cfg.transit_markers.iter().any(|m| v.contains(m.as_str()))
+                        && !cfg.transit_except.iter().any(|m| v.contains(m.as_str()))
+                    {
+                        tags.transit = true;
+                    }
                     if k == cfg.way_key {
                         if cfg.rail_values.contains(&v) {
                             tags.rail = true;
@@ -259,7 +268,9 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
                 }
                 Ok(Event::End(e)) if e.name().as_ref() == b"way" => {
                     in_way = false;
-                    if (tags.rail || tags.ferry) && refs.len() >= 2 {
+                    if tags.transit && tags.rail {
+                        n_transit += 1;
+                    } else if (tags.rail || tags.ferry) && refs.len() >= 2 {
                         needed.extend(refs.iter().copied());
                         let line = if tags.name.is_empty() {
                             NO_LINE
@@ -283,6 +294,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
             }
             buf.clear();
         }
+        println!("network: {n_transit} urban-transit ways dropped (metro, tram)");
     }
     let mut coord_map: HashMap<u64, [f64; 2]> = HashMap::with_capacity(needed.len());
     {
@@ -850,6 +862,31 @@ mod tests {
         assert_eq!(other.ids, vec![1, 2, 3]);
         assert_eq!(other.edge(1, 2).unwrap().vmax, 70);
         assert_eq!(other.lines, vec!["B".to_string()]);
+    }
+
+    #[test]
+    fn urban_transit_is_dropped_by_name_not_operator() {
+        let osm = r#"<osm>
+<node id="1" lat="23.0" lon="113.0"/><node id="2" lat="23.0" lon="113.01"/><node id="3" lat="23.0" lon="113.02"/>
+<node id="4" lat="23.0" lon="113.03"/><node id="5" lat="23.0" lon="113.04"/>
+<way id="1"><nd ref="1"/><nd ref="2"/><tag k="railway" v="rail"/><tag k="name" v="广州地铁18号线"/></way>
+<way id="2"><nd ref="2"/><nd ref="3"/><tag k="railway" v="rail"/><tag k="network" v="港鐵 MTR"/></way>
+<way id="3"><nd ref="3"/><nd ref="4"/><tag k="railway" v="rail"/><tag k="name" v="广珠城际线"/><tag k="owner" v="广州地铁集团"/></way>
+<way id="4"><nd ref="4"/><nd ref="5"/><tag k="railway" v="rail"/><tag k="name" v="廣深港高速鐵路"/><tag k="operator" v="香港鐵路有限公司 MTR Corporation Limited"/></way>
+<way id="5"><nd ref="5"/><nd ref="1"/><tag k="railway" v="rail"/><tag k="name" v="储配基地铁路专用线"/></way>
+</osm>"#;
+        let p =
+            std::env::temp_dir().join(format!("router-transit-test-{}.osm", std::process::id()));
+        std::fs::write(&p, osm).unwrap();
+        let g = build(&p, &NetworkConfig::default());
+        std::fs::remove_file(&p).unwrap();
+        assert_eq!(g.ids, vec![1, 3, 4, 5]);
+        assert_eq!(
+            g.lines,
+            ["广珠城际线", "廣深港高速鐵路", "储配基地铁路专用线"]
+                .map(String::from)
+                .to_vec()
+        );
     }
 
     #[test]
