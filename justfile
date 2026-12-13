@@ -26,6 +26,11 @@ check-pipeline:
     cd pipeline && cargo clippy --locked --workspace --all-targets -- -D warnings
     cd pipeline && cargo test --locked --workspace
 
+# Needs cargo-deny (`cargo install cargo-deny@0.22.3 --locked`); the weekly audit adds advisories.
+# Pipeline dependency policy (pipeline/deny.toml): bans, licences, sources, as on PRs.
+deny:
+    cd pipeline && cargo deny --locked check bans licenses sources
+
 # Web: typecheck, lint, production build (with its budget checks), bun tests.
 check-web:
     cd web && bun install --frozen-lockfile
