@@ -213,7 +213,7 @@ async function measureLoad(dpr, thr) {
       const paint = Object.fromEntries(performance.getEntriesByType("paint").map((p) => [p.name, +p.startTime.toFixed(0)]));
       const res = performance.getEntriesByType("resource");
       const sum = (pred) => res.filter(pred).reduce((s, e) => s + (e.transferSize || e.encodedBodySize || 0), 0);
-      const byKind = (e) => (/\.json(\.\w+)?\.br/.test(e.name) ? "pack" : /\.js$/.test(e.name) ? "js" : /fonts/.test(e.name) ? "font" : "other");
+      const byKind = (e) => (/\.json(\.\w+)?\.br/.test(e.name) ? "pack" : e.name.endsWith(".js") ? "js" : /fonts/.test(e.name) ? "font" : "other");
       const packs = res.filter((e) => byKind(e) === "pack").map((e) => ({ name: e.name.split("/").pop(), bytes: e.transferSize || e.encodedBodySize, end: +e.responseEnd.toFixed(0) }));
       return {
         docBytes: nav.transferSize,

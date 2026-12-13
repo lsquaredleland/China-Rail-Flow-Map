@@ -26,6 +26,9 @@ function setupAtlasHook() {
       return [stateValues[curIdx], wrappedSetter];
     };
     try {
+      // Wraps the hook between patching and restoring React's useState (the try/finally),
+      // which the rule reads as a conditional call. Wave 3 replaces this harness.
+      // eslint-disable-next-line react-hooks/rules-of-hooks
       capturedHook = useAtlasData({ atlasRef: { current: null }, selectedTrainCode: null, onReady: () => {} });
       return null;
     } finally {

@@ -242,18 +242,21 @@ export default function App() {
     if (o) track("origin_select", { city: o.en || o.zh });
   };
 
-  // Debug / test handles on window.
+  // Debug / test handles on window (web/tools drive the app through them). Set
+  // once; each handle reads the latest render's values through a ref.
+  const debugRef = useRef({ atlas, selectOrigin, setDark });
+  debugRef.current = { atlas, selectOrigin, setDark };
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__mapApi = mapRef.current;
     w.__selectOrigin = (zh: string) => {
-      const origins = atlas?.data.origins || [];
+      const origins = debugRef.current.atlas?.data.origins || [];
       const idx = origins.findIndex((o) => o.zh === zh);
-      if (idx >= 0) selectOrigin(idx);
+      if (idx >= 0) debugRef.current.selectOrigin(idx);
     };
     w.__setShowOutline = setShowOutline;
-    w.__setDark = setDark;
-  });
+    w.__setDark = (d: boolean) => debugRef.current.setDark(d);
+  }, []);
 
   const handleSelectDest = (d: CityPointVM | null) => {
     if (d === null) {

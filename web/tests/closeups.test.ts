@@ -25,7 +25,7 @@ describe("cityStations", () => {
   });
   test("an older pack (no closeup / pt / city) splits nothing", () => {
     expect(cityStations([{ zh: "成都东", en: "Chengdu East" }], cities).size).toBe(0);
-    expect(cityStations(stations.slice(0, 4).map(({ closeup, ...s }) => s), cities).size).toBe(0);
+    expect(cityStations(stations.slice(0, 4).map(({ closeup: _closeup, ...s }) => s), cities).size).toBe(0);
   });
 });
 

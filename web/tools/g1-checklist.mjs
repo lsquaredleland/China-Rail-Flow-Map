@@ -142,7 +142,7 @@ const GROUPS = {
     await S("isolate-train");
     await click(pg, 'button[title^="Exit single train isolation"]'); await sleep(600);
     await S("exit-isolation");
-    await pg.evaluate(() => { const el = [...document.querySelectorAll(".cls-filter .cls-btn")].find((e) => e.textContent.trim() === "G"); el && el.click(); }); await sleep(1200);
+    await pg.evaluate(() => { const el = [...document.querySelectorAll(".cls-filter .cls-btn")].find((e) => e.textContent.trim() === "G"); if (el) el.click(); }); await sleep(1200);
     await S("class-filter-G");
     const clicked = await pg.evaluate(() => { const e = document.querySelector(".hist-col.clickable"); if (!e) return false; e.dispatchEvent(new MouseEvent("click", { bubbles: true })); return true; });
     await sleep(900);

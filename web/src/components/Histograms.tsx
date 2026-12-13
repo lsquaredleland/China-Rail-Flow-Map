@@ -300,24 +300,25 @@ export default function Histograms({
     ? selectedClasses!.map((c) => (c === "plain" ? "普" : c)).join("/")
     : "";
 
-  const activeHours =
-    selectedHours !== undefined
-      ? selectedHours
-      : selectedHour !== null && selectedHour !== undefined
-        ? [selectedHour]
-        : [];
-  const activeDistBins =
-    selectedDistBins !== undefined
-      ? selectedDistBins
-      : selectedDistBin
-        ? [selectedDistBin]
-        : [];
-  const activeDurBins =
-    selectedDurBins !== undefined
-      ? selectedDurBins
-      : selectedDurBin
-        ? [selectedDurBin]
-        : [];
+  // Memoised so the histogram memo below (which depends on them) hits when the
+  // selection has not changed; plain arrays would be new on every render.
+  const activeHours = useMemo(
+    () =>
+      selectedHours !== undefined
+        ? selectedHours
+        : selectedHour !== null && selectedHour !== undefined
+          ? [selectedHour]
+          : [],
+    [selectedHours, selectedHour],
+  );
+  const activeDistBins = useMemo(
+    () => (selectedDistBins !== undefined ? selectedDistBins : selectedDistBin ? [selectedDistBin] : []),
+    [selectedDistBins, selectedDistBin],
+  );
+  const activeDurBins = useMemo(
+    () => (selectedDurBins !== undefined ? selectedDurBins : selectedDurBin ? [selectedDurBin] : []),
+    [selectedDurBins, selectedDurBin],
+  );
 
   const lastHourRef = useRef<number | null>(null);
   const lastDistRef = useRef<number | null>(null);

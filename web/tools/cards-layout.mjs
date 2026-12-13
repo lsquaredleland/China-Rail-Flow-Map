@@ -49,7 +49,7 @@ const runCase = async ([w, h, expanded]) => {
   lg("filter");
   await click(pg, 'button[title^="View full schedule"]');
   await until(pg, "document.querySelector('button[aria-label=\"Minimize timetable\"]')", 10000).catch(() => {});
-  await pg.evaluate(() => { const b = document.querySelector('button[aria-label="Minimize timetable"]'); b && b.click(); });
+  await pg.evaluate(() => { const b = document.querySelector('button[aria-label="Minimize timetable"]'); if (b) b.click(); });
   await until(pg, "!document.querySelector('button[aria-label=\"Minimize timetable\"]')", 10000).catch(() => {});
   lg("schedule");
   await sleep(400); // CSS transitions
@@ -82,8 +82,7 @@ await Promise.all([0].map(async () => { for (let c; (c = queue.shift()); ) await
 // the same page (the mode switch is a click), legend open and closed by toggling.
 const wait = (pg, fn, label, t = 60000) => until(pg, fn, t).catch(() => { fails.push(`timed out waiting for ${label}`); });
 const hit2 = (a, b) => a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
-const box = (e) => { const b = e.getBoundingClientRect(); return b.width && b.height ? { x: b.x, y: b.y, r: b.right, b: b.bottom } : null; };
-const measure = (pg) => pg.evaluate((src) => {
+const measure = (pg) => pg.evaluate((_src) => {
   const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { x: b.x, y: b.y, r: b.right, b: b.bottom } : null; };
   const dock = document.querySelector(".timeline-bar-dock");
   const c = document.querySelector('button[title="Collapse animation bar"]');

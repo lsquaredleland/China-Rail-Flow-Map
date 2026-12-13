@@ -6,6 +6,8 @@ import { useNationalMode, type NationalModeInput } from "../src/hooks/useNationa
 function renderNationalHook(input: NationalModeInput): ReturnType<typeof useNationalMode> {
   let result!: ReturnType<typeof useNationalMode>;
   function Harness() {
+    // A test harness: the component exists only to capture the hook's return value.
+    // eslint-disable-next-line react/globals
     result = useNationalMode(input);
     return null;
   }

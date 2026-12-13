@@ -190,7 +190,6 @@ describe("station layers", () => {
     points: cur.dests, panelDest: pd, hoverIdx: -1, style, animEnabled: true,
     animTime, totalMins: cur.timeline?.totalMins, sk: 0.5,
   });
-  const memo = { selCache: null as SelCache | null };
 
   test("animating: a city is drawn only once a shown train has stopped there", () => {
     const at0 = stationStates(stIn(0, null), null);
