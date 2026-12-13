@@ -100,12 +100,6 @@
         // fixtures and page handles are cast to the types under test
         "typescript/no-unsafe-type-assertion": "off"
       }
-    },
-    {
-      // The loader (useAtlasData) is being rewritten in its own PR, which owns its 7
-      // pack-boundary casts; remove this override when that lands.
-      "files": ["src/hooks/useAtlasData.ts"],
-      "rules": { "typescript/no-unsafe-type-assertion": "off" }
     }
   ],
   "ignorePatterns": ["dist/**", "public/**", "shots-out/**"]

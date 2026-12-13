@@ -42,7 +42,7 @@ export function createResource<T, C>(s: ResourceSpec<T, C>): Resource<T> {
         s.check(value, c);
       } catch (err) {
         value = null;
-        s.onCheckFail?.(err as Error);
+        s.onCheckFail?.(err instanceof Error ? err : new Error(String(err)));
         return;
       }
     }

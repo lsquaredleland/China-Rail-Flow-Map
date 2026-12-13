@@ -123,6 +123,8 @@ export interface StartOptions {
 export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   let state = INITIAL_ATLAS_STATE;
   const set = (patch: Partial<AtlasState>) => {
+    // Object.keys is typed string[]; patch is a Partial<AtlasState>, so its keys are AtlasState keys.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const keys = Object.keys(patch) as (keyof AtlasState)[];
     if (keys.every((k) => Object.is(patch[k], state[k]))) return;
     state = { ...state, ...patch };
@@ -153,6 +155,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   let schedData: SchedulesData | null = null;
   const loadSchedules = () => {
     if (!schedulesPromise) {
+      // Pack boundary: the schedules file has no fmt header to guard on; its readers check what they use.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       schedulesPromise = (fetchData(SCHEDULES_URL) as Promise<SchedulesData>).catch((err) => {
         console.warn("Failed to load national schedules asset:", err);
         return null;
@@ -257,6 +261,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   // atlas; a missing or mismatched file only turns those filters off.
   const nationalIndex = createResource<NationalIndexPack, DecodedAtlas>({
     // requireNationalIndex checks it (fmt included) against the atlas.
+    // Pack boundary: requireNationalIndex checks it against the atlas once both are here.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     fetch: () => fetchData(NATIONAL_INDEX_URL).then((d) => d as NationalIndexPack),
     context: atlas,
     check: (d, at) => requireNationalIndex(d, at.data.sections.length, at.data.train_table.length, NATIONAL_INDEX_URL),
@@ -325,6 +331,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
      Returns a cancel function: a cancelled start applies nothing. */
   const start = ({ persistedIn, cityParam, onReady }: StartOptions) => {
     let cancelled = false;
+    // Pack boundary: the outline has no fmt header; prepOutline decodes what it reads.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     Promise.all([fetchData(OUTLINE_URL) as Promise<OutlineData>, loadGeom()])
       .then(([d, geom]) => {
         if (!cancelled) set({ outline: geom.outline(prepOutline(d)) });
