@@ -7,6 +7,7 @@ import DeparturesTable from "../src/components/DeparturesTable";
 import WindowedTable from "../src/components/departures/WindowedTable";
 import TrainCell from "../src/components/departures/TrainCell";
 import { origin, pack } from "./fixture";
+import { emptyFilters } from "../src/hooks/filters";
 
 /** Render DeparturesTable once (hooks need a render) and return its element tree. */
 function treeOf(props: Record<string, unknown>): ReactNode {
@@ -43,8 +44,8 @@ describe("train row click", () => {
       treeOf({
         unit: "km",
         panelCity: null,
-        selectedClasses: [],
-        onSelectClasses: () => {},
+        filters: emptyFilters(),
+        dispatch: () => {},
         outTablesReady: true,
         inTablesReady: true,
         onClearFilter: () => {},

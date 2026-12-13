@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type Dispatch } from "react";
 import type { ReactNode } from "react";
-import type { CityPointVM, DistBinFilter, DurBinFilter, OriginVM } from "../../types";
+import type { CityPointVM, OriginVM } from "../../types";
+import type { FilterAction, FilterState } from "../../hooks/filters";
 import { FLOW_CLASSES } from "../../lib";
 import { formatHoursLabel } from "../../lib";
 import { CLASS_NAMES } from "./helpers";
@@ -11,23 +12,12 @@ export default function FilterToolbar({
   activeCity,
   query,
   onQueryChange,
-  selectedClasses,
-  onSelectClasses,
+  filters,
+  dispatch,
   classCounts,
   isolatedTrainCode,
   onClearTrainIsolation,
   chipNode,
-  selectedTrainCodes,
-  onSelectTrainCodes,
-  activeHours,
-  onSelectHours,
-  setSelectedHour,
-  activeDistBins,
-  onSelectDistBins,
-  setSelectedDistBin,
-  activeDurBins,
-  onSelectDurBins,
-  setSelectedDurBin,
   showingNote,
   allClasses = false,
 }: {
@@ -35,32 +25,23 @@ export default function FilterToolbar({
   activeCity: CityPointVM | null;
   query: string;
   onQueryChange: (q: string) => void;
-  selectedClasses: string[];
-  onSelectClasses: (classes: string[]) => void;
+  filters: FilterState;
+  dispatch: Dispatch<FilterAction>;
   classCounts: Record<string, number>;
   isolatedTrainCode?: string | null | undefined;
   onClearTrainIsolation?: (() => void) | undefined;
   chipNode: ReactNode;
-  selectedTrainCodes: string[];
-  onSelectTrainCodes?: ((codes: string[]) => void) | undefined;
-  activeHours: number[];
-  onSelectHours?: ((hours: number[]) => void) | undefined;
-  setSelectedHour: (h: number | null) => void;
-  activeDistBins: DistBinFilter[];
-  onSelectDistBins?: ((bins: DistBinFilter[]) => void) | undefined;
-  setSelectedDistBin: (b: DistBinFilter | null) => void;
-  activeDurBins: DurBinFilter[];
-  onSelectDurBins?: ((bins: DurBinFilter[]) => void) | undefined;
-  setSelectedDurBin: (b: DurBinFilter | null) => void;
   showingNote: string;
   /** National mode: the toolbar's class filter offers all classes, so does this one. */
   allClasses?: boolean | undefined;
 }) {
-  const toggleClass = (cls: string) => {
-    onSelectClasses(
-      selectedClasses.includes(cls) ? selectedClasses.filter((c) => c !== cls) : [...selectedClasses, cls],
-    );
-  };
+  const {
+    classes: selectedClasses,
+    trainCodes: selectedTrainCodes,
+    hours: activeHours,
+    distBins: activeDistBins,
+    durBins: activeDurBins,
+  } = filters;
 
   const [clsOpen, setClsOpen] = useState(false);
   return (
@@ -99,7 +80,7 @@ export default function FilterToolbar({
           type="button"
           className="cls-btn"
           aria-pressed={selectedClasses.length === 0 ? "true" : "false"}
-          onClick={() => onSelectClasses([])}
+          onClick={() => dispatch({ type: "setClasses", classes: [] })}
         >
           All
         </button>
@@ -120,7 +101,7 @@ export default function FilterToolbar({
                   ? (CLASS_NAMES[cls] || cls) + (count > 0 ? " (" + count + (count === 1 ? " train)" : " trains)") : "")
                   : `No ${label} trains ${activeCity ? `between ${cur?.en || "origin"} and ${activeCity.en}` : `for ${cur?.en || "origin"}`}`
               }
-              onClick={() => toggleClass(cls)}
+              onClick={() => dispatch({ type: "toggleClass", cls })}
             >
               {label}
             </button>
@@ -152,7 +133,7 @@ export default function FilterToolbar({
           <button
             type="button"
             aria-label="Clear selected trains"
-            onClick={() => onSelectTrainCodes && onSelectTrainCodes([])}
+            onClick={() => dispatch({ type: "setTrainCodes", codes: [] })}
           >
             &times;
           </button>
@@ -164,10 +145,7 @@ export default function FilterToolbar({
           <button
             type="button"
             aria-label="Clear hour filter"
-            onClick={() => {
-              if (onSelectHours) onSelectHours([]);
-              setSelectedHour(null);
-            }}
+            onClick={() => dispatch({ type: "setHours", hours: [] })}
           >
             &times;
           </button>
@@ -179,10 +157,7 @@ export default function FilterToolbar({
           <button
             type="button"
             aria-label="Clear distance filter"
-            onClick={() => {
-              if (onSelectDistBins) onSelectDistBins([]);
-              setSelectedDistBin(null);
-            }}
+            onClick={() => dispatch({ type: "setDistBins", bins: [] })}
           >
             &times;
           </button>
@@ -194,10 +169,7 @@ export default function FilterToolbar({
           <button
             type="button"
             aria-label="Clear duration filter"
-            onClick={() => {
-              if (onSelectDurBins) onSelectDurBins([]);
-              setSelectedDurBin(null);
-            }}
+            onClick={() => dispatch({ type: "setDurBins", bins: [] })}
           >
             &times;
           </button>

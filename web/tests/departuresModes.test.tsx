@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import DeparturesTable from "../src/components/DeparturesTable";
 import type { NatData } from "../src/components/departures/types";
 import { origin, pack } from "./fixture";
+import { emptyFilters } from "../src/hooks/filters";
 
 describe("DeparturesTable modes", () => {
   const o = origin("广州");
@@ -13,8 +14,8 @@ describe("DeparturesTable modes", () => {
   const baseProps = {
     unit: "km" as const,
     panelCity: null,
-    selectedClasses: [],
-    onSelectClasses: () => {},
+    filters: emptyFilters(),
+    dispatch: () => {},
     outTablesReady: true,
     inTablesReady: true,
     onClearFilter: () => {},
@@ -39,7 +40,9 @@ describe("DeparturesTable modes", () => {
 
   test("outbound mode with class filter: heading reflects class tag and filtered count", () => {
     const dCount = o.deps.filter((d) => d.cls === "D").length;
-    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" selectedClasses={["D"]} />);
+    const h = renderToStaticMarkup(
+      <DeparturesTable {...baseProps} cur={o} direction="out" filters={{ ...emptyFilters(), classes: ["D"] }} />,
+    );
     expect(h).toContain("D departures from");
     expect(h).toContain(`<b class="dep-num-lead">${dCount}</b>`);
     expect(h).toContain(`of ${o.deps.length}`);
