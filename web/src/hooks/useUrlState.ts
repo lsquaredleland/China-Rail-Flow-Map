@@ -76,7 +76,8 @@ function initialMode(): Mode {
   } catch {
     /* no window */
   }
-  const prefersDark = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const prefersDark =
+    typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   return requestedMode(search, sessionStore.get("crfa-theme"), prefersDark);
 }
 
@@ -262,9 +263,7 @@ export function useUrlSync({
     const params = new URLSearchParams(window.location.search);
     const cp = params.get("city");
     if (cp && atlasRef.current) {
-      const idx = atlasRef.current.data.origins.findIndex((o) =>
-        matchesCity(o, cp),
-      );
+      const idx = atlasRef.current.data.origins.findIndex((o) => matchesCity(o, cp));
       if (idx >= 0 && idx !== originIdx) onCityRef.current(idx);
     }
     const cam = parseInitialCamera();

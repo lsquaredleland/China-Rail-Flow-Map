@@ -239,7 +239,9 @@ export function dotLayers(
       data: {
         length: b.count,
         attributes: {
-          getPosition: b.posStride ? { value: b.pos, size: 2, stride: b.posStride, offset: 0 } : { value: b.pos, size: 2 },
+          getPosition: b.posStride
+            ? { value: b.pos, size: 2, stride: b.posStride, offset: 0 }
+            : { value: b.pos, size: 2 },
           getLineColor: { value: b.line, size: 4 },
           ...(b.fill ? { getFillColor: { value: b.fill, size: 4 } } : {}),
         },

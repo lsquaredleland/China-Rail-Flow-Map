@@ -29,7 +29,7 @@ function weekdayLabel(set: Set<number>): string {
     }
   }
   const out: string[] = [];
-  for (let k = 0; k < 7; ) {
+  for (let k = 0; k < 7;) {
     const i = (start + k) % 7;
     if (!set.has(i)) {
       k++;

@@ -78,24 +78,16 @@ export function Chart({
   const bw = PLOT_W / n;
   const gap = n > 30 ? 1 : Math.min(2, bw * 0.18);
   const barW = Math.max(0.5, bw - gap);
-  const hasSelection =
-    (selectedBins && selectedBins.length > 0) ||
-    (selectedBin !== null && selectedBin !== undefined);
+  const hasSelection = (selectedBins && selectedBins.length > 0) || (selectedBin !== null && selectedBin !== undefined);
 
   return (
-    <svg
-      viewBox={"0 0 " + W + " " + H}
-      role="img"
-      aria-label={ariaLabel}
-    >
+    <svg viewBox={"0 0 " + W + " " + H} role="img" aria-label={ariaLabel}>
       {counts.map((c, i) => {
         const h = (c / max) * PLOT_H;
         const sc = hasSub ? subCounts[i] : 0;
         const sh = (sc / max) * PLOT_H;
         const x = PAD_L + i * bw;
-        const isSelected = selectedBins
-          ? selectedBins.includes(i)
-          : selectedBin === i;
+        const isSelected = selectedBins ? selectedBins.includes(i) : selectedBin === i;
         const isHovered = hoveredBin === i;
         const canClick = !!onSelectBin && (c > 0 || isSelected);
         const colClass =
@@ -104,8 +96,7 @@ export function Chart({
           (isSelected ? " is-selected" : "") +
           (hasSelection && !isSelected ? " is-dimmed" : "");
 
-        const showMainLabel =
-          (i === peak || isSelected || isHovered) && (c > 0 || isHovered);
+        const showMainLabel = (i === peak || isSelected || isHovered) && (c > 0 || isHovered);
         const showSubLabel =
           hasSub &&
           (i === subPeak || isSelected || isHovered) &&
@@ -115,82 +106,46 @@ export function Chart({
           !(isHovered && sc === c);
 
         const bCls = typeof barClass === "function" ? barClass(i) : barClass;
-        const sbCls =
-          typeof subBarClass === "function"
-            ? subBarClass(i)
-            : subBarClass || bCls;
+        const sbCls = typeof subBarClass === "function" ? subBarClass(i) : subBarClass || bCls;
 
         return (
           <g
             key={i}
             className={colClass}
             onMouseEnter={() => setHoveredBin(i)}
-            onMouseLeave={() =>
-              setHoveredBin((prev) => (prev === i ? null : prev))
-            }
+            onMouseLeave={() => setHoveredBin((prev) => (prev === i ? null : prev))}
             onClick={canClick ? (e) => onSelectBin(i, e) : undefined}
           >
-            <rect
-              className="hist-col-bg"
-              x={x}
-              y={2}
-              width={bw}
-              height={BASE - 2}
-              rx={2}
-            >
+            <rect className="hist-col-bg" x={x} y={2} width={bw} height={BASE - 2} rx={2}>
               <title>
-                {titles[i] +
-                  (canClick
-                    ? isSelected
-                      ? " · Click to clear filter"
-                      : " · Click to filter table"
-                    : "")}
+                {titles[i] + (canClick ? (isSelected ? " · Click to clear filter" : " · Click to filter table") : "")}
               </title>
             </rect>
             {c > 0 ? (
               <rect
-                className={
-                  "hist-bar " + (hasSub ? bCls + " muted" : bCls)
-                }
+                className={"hist-bar " + (hasSub ? bCls + " muted" : bCls)}
                 x={x + gap / 2}
                 y={BASE - h}
                 width={barW}
                 height={h}
               >
                 <title>
-                  {titles[i] +
-                    (canClick
-                      ? isSelected
-                        ? " · Click to clear filter"
-                        : " · Click to filter table"
-                      : "")}
+                  {titles[i] + (canClick ? (isSelected ? " · Click to clear filter" : " · Click to filter table") : "")}
                 </title>
               </rect>
             ) : null}
             {hasSub && sc > 0 ? (
-              <rect
-                className={"hist-bar " + sbCls}
-                x={x + gap / 2}
-                y={BASE - sh}
-                width={barW}
-                height={sh}
-              >
+              <rect className={"hist-bar " + sbCls} x={x + gap / 2} y={BASE - sh} width={barW} height={sh}>
                 <title>
-                  {titles[i] +
-                    (canClick
-                      ? isSelected
-                        ? " · Click to clear filter"
-                        : " · Click to filter table"
-                      : "")}
+                  {titles[i] + (canClick ? (isSelected ? " · Click to clear filter" : " · Click to filter table") : "")}
                 </title>
               </rect>
             ) : null}
             {showMainLabel ? (
               <text
                 className={
-                  (hasSub && !isSelected && !isHovered
-                    ? "hist-peak muted"
-                    : "hist-peak") + (isHovered ? " is-hover" : "")
+                  (hasSub && !isSelected && !isHovered ? "hist-peak muted" : "hist-peak") +
+                  (isHovered ? " is-hover" : "")
                 }
                 x={x + bw / 2}
                 y={Math.max(12, BASE - h - 4)}
@@ -205,11 +160,7 @@ export function Chart({
               <text
                 className={"hist-peak-sub" + (isHovered ? " is-hover" : "")}
                 x={x + bw / 2}
-                y={
-                  showMainLabel && h - sh < 12
-                    ? Math.max(11, BASE - h - 15)
-                    : Math.max(12, BASE - sh - 4)
-                }
+                y={showMainLabel && h - sh < 12 ? Math.max(11, BASE - h - 15) : Math.max(12, BASE - sh - 4)}
                 fontSize={isHovered ? 11.5 : 11}
                 fontFamily={FONT}
                 textAnchor="middle"
@@ -223,13 +174,7 @@ export function Chart({
       <rect className="hist-base" x={PAD_L} y={BASE} width={PLOT_W} height={1} />
       {ticks.map((t, i) => (
         <g key={i}>
-          <rect
-            className="hist-tickmark"
-            x={t.x - 0.5}
-            y={BASE + 1}
-            width={1}
-            height={3}
-          />
+          <rect className="hist-tickmark" x={t.x - 0.5} y={BASE + 1} width={1} height={3} />
           <text
             className="hist-tick"
             x={t.x}
@@ -252,7 +197,13 @@ export function Chart({
     of the flex flow, so they change no layout. */
 function TickPatterns() {
   return (
-    <svg aria-hidden="true" focusable="false" width="0" height="0" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}>
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="0"
+      height="0"
+      style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}
+    >
       <defs>
         <pattern id="histTick" width="4" height="4" patternUnits="userSpaceOnUse">
           <rect className="hist-tick-on" width="4" height="2" y="2" />
@@ -296,9 +247,7 @@ export default function Histograms({
 }: Props) {
   const inbound = direction === "in";
   const hasClassFilter = !!selectedClasses && selectedClasses.length > 0;
-  const clsText = hasClassFilter
-    ? selectedClasses.map((c) => (c === "plain" ? "普" : c)).join("/")
-    : "";
+  const clsText = hasClassFilter ? selectedClasses.map((c) => (c === "plain" ? "普" : c)).join("/") : "";
 
   // Memoised so the histogram memo below (which depends on them) hits when the
   // selection has not changed; plain arrays would be new on every render.
@@ -343,10 +292,9 @@ export default function Histograms({
     durTicks,
     durTitles,
   } = useMemo(() => {
-    const baseSubRows = panelCity ? subRows ?? [] : rows;
+    const baseSubRows = panelCity ? (subRows ?? []) : rows;
 
-    const matchesClass = (r: { cls: string }) =>
-      !hasClassFilter || selectedClasses.includes(r.cls);
+    const matchesClass = (r: { cls: string }) => !hasClassFilter || selectedClasses.includes(r.cls);
 
     const matchesHour = (r: { time: string }) => {
       if (activeHours.length === 0) return true;
@@ -358,10 +306,7 @@ export default function Histograms({
       if (activeDistBins.length === 0) return true;
       const v = unit === "km" ? r.distKm : r.distKm * 0.621371;
       return activeDistBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(v / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(v / bin.size)));
         return b === bin.bin;
       });
     };
@@ -369,45 +314,24 @@ export default function Histograms({
     const matchesDur = (r: { dur: number }) => {
       if (activeDurBins.length === 0) return true;
       return activeDurBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(r.dur / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(r.dur / bin.size)));
         return b === bin.bin;
       });
     };
 
-    const hasOtherForHour =
-      panelCity ||
-      hasClassFilter ||
-      activeDistBins.length > 0 ||
-      activeDurBins.length > 0;
+    const hasOtherForHour = panelCity || hasClassFilter || activeDistBins.length > 0 || activeDurBins.length > 0;
     const subRowsHour = hasOtherForHour
-      ? baseSubRows.filter(
-          (r) => matchesClass(r) && matchesDist(r) && matchesDur(r),
-        )
+      ? baseSubRows.filter((r) => matchesClass(r) && matchesDist(r) && matchesDur(r))
       : null;
 
-    const hasOtherForDist =
-      panelCity ||
-      hasClassFilter ||
-      activeHours.length > 0 ||
-      activeDurBins.length > 0;
+    const hasOtherForDist = panelCity || hasClassFilter || activeHours.length > 0 || activeDurBins.length > 0;
     const subRowsDist = hasOtherForDist
-      ? baseSubRows.filter(
-          (r) => matchesClass(r) && matchesHour(r) && matchesDur(r),
-        )
+      ? baseSubRows.filter((r) => matchesClass(r) && matchesHour(r) && matchesDur(r))
       : null;
 
-    const hasOtherForDur =
-      panelCity ||
-      hasClassFilter ||
-      activeHours.length > 0 ||
-      activeDistBins.length > 0;
+    const hasOtherForDur = panelCity || hasClassFilter || activeHours.length > 0 || activeDistBins.length > 0;
     const subRowsDur = hasOtherForDur
-      ? baseSubRows.filter(
-          (r) => matchesClass(r) && matchesHour(r) && matchesDist(r),
-        )
+      ? baseSubRows.filter((r) => matchesClass(r) && matchesHour(r) && matchesDist(r))
       : null;
 
     const hours = new Array<number>(24).fill(0);
@@ -423,32 +347,19 @@ export default function Histograms({
       }
     }
     const prep = inbound ? "from " : "to ";
-    const subDesc = panelCity
-      ? prep + panelCity.en + (hasClassFilter ? " (" + clsText + ")" : "")
-      : clsText;
+    const subDesc = panelCity ? prep + panelCity.en + (hasClassFilter ? " (" + clsText + ")" : "") : clsText;
     const hTitles = hours.map((c, h) => {
       const base = pad2(h) + ":00–" + pad2(h + 1) + ":00 · ";
       if (subHours && (subDesc || hasOtherForHour)) {
         const sc = subHours[h];
-        return (
-          base +
-          sc +
-          " " +
-          (subDesc || "filtered") +
-          " (of " +
-          c +
-          trainsWord(c) +
-          ")"
-        );
+        return base + sc + " " + (subDesc || "filtered") + " (of " + c + trainsWord(c) + ")";
       }
       return base + c + trainsWord(c);
     });
 
     const size = unit === "km" ? 100 : 50;
     const maxCap = unit === "km" ? 3000 : 2000;
-    const vals = rows.map((d) =>
-      unit === "km" ? d.distKm : d.distKm * 0.621371,
-    );
+    const vals = rows.map((d) => (unit === "km" ? d.distKm : d.distKm * 0.621371));
     let maxV = 0;
     for (const v of vals) if (v > maxV) maxV = v;
     const maxBins = Math.floor(maxCap / size) + 1;
@@ -471,29 +382,16 @@ export default function Histograms({
     const capLabel = unit === "km" ? "+3000km" : "+2000mi";
     const ranges = dist.map((_, b) =>
       b === nb - 1
-        ? (lastStart >= maxCap
-            ? capLabel
-            : lastStart.toLocaleString("en-US") + "+" + u)
-        : (b * size).toLocaleString("en-US") +
-          "–" +
-          ((b + 1) * size).toLocaleString("en-US") +
-          u,
+        ? lastStart >= maxCap
+          ? capLabel
+          : lastStart.toLocaleString("en-US") + "+" + u
+        : (b * size).toLocaleString("en-US") + "–" + ((b + 1) * size).toLocaleString("en-US") + u,
     );
     const dTitles = dist.map((c, b) => {
       const range = ranges[b];
       if (subDist && (subDesc || hasOtherForDist)) {
         const sc = subDist[b];
-        return (
-          range +
-          " · " +
-          sc +
-          " " +
-          (subDesc || "filtered") +
-          " (of " +
-          c +
-          trainsWord(c) +
-          ")"
-        );
+        return range + " · " + sc + " " + (subDesc || "filtered") + " (of " + c + trainsWord(c) + ")";
       }
       return range + " · " + c + trainsWord(c);
     });
@@ -507,9 +405,7 @@ export default function Histograms({
     if (lastStart > 0) {
       ticks.push({
         x: xFor(lastStart),
-        label: lastStart >= maxCap
-          ? capLabel
-          : lastStart.toLocaleString("en-US") + "+",
+        label: lastStart >= maxCap ? capLabel : lastStart.toLocaleString("en-US") + "+",
         anchor: "middle",
       });
     }
@@ -537,26 +433,12 @@ export default function Histograms({
         }
       }
     }
-    const dRanges = dur.map((_, b) =>
-      b === dNb - 1
-        ? b + "h+"
-        : b + "–" + (b + 1) + "h",
-    );
+    const dRanges = dur.map((_, b) => (b === dNb - 1 ? b + "h+" : b + "–" + (b + 1) + "h"));
     const tTitles = dur.map((c, b) => {
       const range = dRanges[b];
       if (subDur && (subDesc || hasOtherForDur)) {
         const sc = subDur[b];
-        return (
-          range +
-          " · " +
-          sc +
-          " " +
-          (subDesc || "filtered") +
-          " (of " +
-          c +
-          trainsWord(c) +
-          ")"
-        );
+        return range + " · " + sc + " " + (subDesc || "filtered") + " (of " + c + trainsWord(c) + ")";
       }
       return range + " · " + c + trainsWord(c);
     });
@@ -617,9 +499,7 @@ export default function Histograms({
 
   const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
   const subLabel = panelCity
-    ? (inbound ? "From " : "To ") +
-      panelCity.en +
-      (hasClassFilter ? " (" + clsText + ")" : "")
+    ? (inbound ? "From " : "To ") + panelCity.en + (hasClassFilter ? " (" + clsText + ")" : "")
     : hasClassFilter
       ? clsText + " trains"
       : null;
@@ -658,9 +538,7 @@ export default function Histograms({
         bin: binIdx,
         nb: distNb,
         size: distBinSize,
-        label:
-          distRanges[binIdx] ||
-          `${binIdx * distBinSize}–${(binIdx + 1) * distBinSize} ${unit}`,
+        label: distRanges[binIdx] || `${binIdx * distBinSize}–${(binIdx + 1) * distBinSize} ${unit}`,
       });
       if (e.shiftKey && lastDistRef.current !== null) {
         const start = Math.min(lastDistRef.current, b);
@@ -676,8 +554,7 @@ export default function Histograms({
         onSelectDistBins(next);
         lastDistRef.current = b;
       } else {
-        const isSingle =
-          activeDistBins.length === 1 && activeDistBins[0].bin === b;
+        const isSingle = activeDistBins.length === 1 && activeDistBins[0].bin === b;
         if (isSingle) {
           onSelectDistBins([]);
           lastDistRef.current = null;
@@ -722,8 +599,7 @@ export default function Histograms({
         onSelectDurBins(next);
         lastDurRef.current = b;
       } else {
-        const isSingle =
-          activeDurBins.length === 1 && activeDurBins[0].bin === b;
+        const isSingle = activeDurBins.length === 1 && activeDurBins[0].bin === b;
         if (isSingle) {
           onSelectDurBins([]);
           lastDurRef.current = null;
@@ -779,12 +655,7 @@ export default function Histograms({
             " by hour of day " +
             (inbound ? "in " : "from ") +
             where +
-            (panelCity
-              ? " with " +
-                (inbound ? "arrivals from " : "calls at ") +
-                panelCity.en +
-                " overlaid"
-              : "") +
+            (panelCity ? " with " + (inbound ? "arrivals from " : "calls at ") + panelCity.en + " overlaid" : "") +
             "; the busiest hour is " +
             pad2(peakHour) +
             ":00 with " +
@@ -824,10 +695,7 @@ export default function Histograms({
             " by journey distance " +
             (inbound ? "from their origin" : "to their final destination") +
             (panelCity
-              ? " with " +
-                (inbound ? "trains from " : "trains calling at ") +
-                panelCity.en +
-                " overlaid"
+              ? " with " + (inbound ? "trains from " : "trains calling at ") + panelCity.en + " overlaid"
               : "") +
             ", in bins of " +
             distBinSize +
@@ -856,19 +724,11 @@ export default function Histograms({
           titles={durTitles}
           barClass={(i) => {
             const h = (i * durBinSize) / 60;
-            return h < 4
-              ? "bar-t bar-t-petrol"
-              : h < 12
-                ? "bar-t bar-t-saffron"
-                : "bar-t bar-t-ultra";
+            return h < 4 ? "bar-t bar-t-petrol" : h < 12 ? "bar-t bar-t-saffron" : "bar-t bar-t-ultra";
           }}
           subBarClass={(i) => {
             const h = (i * durBinSize) / 60;
-            return h < 4
-              ? "bar-t-sub bar-t-petrol"
-              : h < 12
-                ? "bar-t-sub bar-t-saffron"
-                : "bar-t-sub bar-t-ultra";
+            return h < 4 ? "bar-t-sub bar-t-petrol" : h < 12 ? "bar-t-sub bar-t-saffron" : "bar-t-sub bar-t-ultra";
           }}
           selectedBin={selectedDurBin ? selectedDurBin.bin : null}
           selectedBins={activeDurBins.map((b) => b.bin)}

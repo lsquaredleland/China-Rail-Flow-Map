@@ -52,9 +52,7 @@ describe("flowPasses", () => {
       expect(p[0].alpha).toBe(dark ? 0.16 : 0.18);
       expect(p[1].alpha).toBe(1);
       const counts = getDestSectionCounts(st({ panelDest: dest as any }), caches)!;
-      const want = cur.flows
-        .map((f) => ({ s: f.s, n: Math.min(f.n, counts.get(f.s) || 0) }))
-        .filter((f) => f.n > 0);
+      const want = cur.flows.map((f) => ({ s: f.s, n: Math.min(f.n, counts.get(f.s) || 0) })).filter((f) => f.n > 0);
       expect(p[1].items.length).toBe(want.length);
       const got = new Map(p[1].items.map((f) => [f.s, f.n]));
       for (const f of want) expect(got.get(f.s)).toBe(f.n);

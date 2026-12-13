@@ -27,7 +27,11 @@ function setup(o: string, d: string | null) {
 }
 
 describe("mapModel stations: (h) destination window", () => {
-  for (const [o, d] of [["广州", "长沙"], ["上海", "杭州"], ["郑州", "西安"]] as [string, string][]) {
+  for (const [o, d] of [
+    ["广州", "长沙"],
+    ["上海", "杭州"],
+    ["郑州", "西安"],
+  ] as [string, string][]) {
     test(`${o} -> ${d}: no ripple after the last arrival at the destination, no train shown after it`, () => {
       const { cur, sel, memo, input } = setup(o, d);
       const cache = getSelCache(sel, memo);
@@ -38,8 +42,7 @@ describe("mapModel stations: (h) destination window", () => {
       expect(getSelCache(sel, memo)).toBe(cache);
 
       // Every per-city arrival time lies on a visible train's leg.
-      for (const times of cache!.cityTimes.values())
-        for (const t of times) expect(t).toBeLessThanOrEqual(maxArr);
+      for (const times of cache!.cityTimes.values()) for (const t of times) expect(t).toBeLessThanOrEqual(maxArr);
 
       let rippled = 0;
       for (let t = 0; t <= cur.timeline!.totalMins; t += 5) {
@@ -84,7 +87,10 @@ describe("mapModel stations: (i) dimming", () => {
     test(`${dark ? "dark" : "light"}: non-selected cities dim to ${dark ? 0.16 : 0.18}`, () => {
       const { dest, sel, memo, input } = setup("上海", "杭州");
       const hover = (input(0).points.find((c: CityPointVM) => c.idx !== dest!.idx) as CityPointVM).idx;
-      const states = stationStates(input(0, { style: mapStyle("paper", dark ? "dark" : "light"), hoverIdx: hover }), getSelCache(sel, memo));
+      const states = stationStates(
+        input(0, { style: mapStyle("paper", dark ? "dark" : "light"), hoverIdx: hover }),
+        getSelCache(sel, memo),
+      );
       expect(states.length).toBe(input(0).points.length);
       for (const s of states) {
         const full = s.idx === dest!.idx || s.idx === hover;

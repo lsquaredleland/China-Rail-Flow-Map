@@ -3,15 +3,28 @@ import { tripStatus, unrollStops } from "../src/lib";
 import type { AlignedStop } from "../src/lib";
 import type { ScheduleStop } from "../src/types";
 
-const hm = (m: number) => (m < 0 ? "—" : `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+const hm = (m: number) =>
+  m < 0 ? "—" : `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const stop = (i: number, arrMins: number, depMins: number): ScheduleStop => ({
-  stIdx: i, stZh: `站${i}`, stEn: `St${i}`, arr: hm(arrMins), dep: hm(depMins),
-  arrMins, depMins, dayOff: 0, dwellMins: 0,
+  stIdx: i,
+  stZh: `站${i}`,
+  stEn: `St${i}`,
+  arr: hm(arrMins),
+  dep: hm(depMins),
+  arrMins,
+  depMins,
+  dayOff: 0,
+  dwellMins: 0,
 });
 
 describe("unrollStops", () => {
   test("counts midnight rollovers on one monotonic clock", () => {
-    const u = unrollStops([stop(0, -1, 22 * 60), stop(1, 23 * 60 + 30, 23 * 60 + 40), stop(2, 1 * 60, 1 * 60 + 10), stop(3, 5 * 60, -1)]);
+    const u = unrollStops([
+      stop(0, -1, 22 * 60),
+      stop(1, 23 * 60 + 30, 23 * 60 + 40),
+      stop(2, 1 * 60, 1 * 60 + 10),
+      stop(3, 5 * 60, -1),
+    ]);
     expect(u.stops.map((s) => [s.unrolledArr, s.unrolledDep])).toEqual([
       [-1, 1320],
       [1410, 1420],
@@ -27,7 +40,11 @@ describe("unrollStops", () => {
 });
 
 describe("tripStatus", () => {
-  const al = (i: number, arr: number, dep: number): AlignedStop => ({ ...stop(i, arr, dep), simArrMins: arr, simDepMins: dep });
+  const al = (i: number, arr: number, dep: number): AlignedStop => ({
+    ...stop(i, arr, dep),
+    simArrMins: arr,
+    simDepMins: dep,
+  });
   const stops = [al(0, -1, 100), al(1, 160, 170), al(2, 230, -1)];
   test("before departure", () => {
     const s = tripStatus(stops, 40)!;

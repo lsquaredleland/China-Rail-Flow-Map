@@ -15,18 +15,14 @@ export interface StationCount {
 }
 
 /** Count by station (keyed by the Chinese name), most trains first, then by name. */
-export function tallyStations(
-  rows: Iterable<{ zh: string; en: string }>,
-): StationCount[] {
+export function tallyStations(rows: Iterable<{ zh: string; en: string }>): StationCount[] {
   const m = new Map<string, StationCount>();
   for (const r of rows) {
     const e = m.get(r.zh);
     if (e) e.n++;
     else m.set(r.zh, { zh: r.zh, en: r.en, n: 1 });
   }
-  return [...m.values()].sort((a, b) =>
-    b.n !== a.n ? b.n - a.n : a.zh < b.zh ? -1 : a.zh > b.zh ? 1 : 0,
-  );
+  return [...m.values()].sort((a, b) => (b.n !== a.n ? b.n - a.n : a.zh < b.zh ? -1 : a.zh > b.zh ? 1 : 0));
 }
 
 const OTHER = { zh: "其他", en: "other" };
@@ -53,19 +49,13 @@ const byClass = <T>(rows: T[], classes: string[], cls: (r: T) => string) =>
   classes.length ? rows.filter((r) => classes.includes(cls(r))) : rows;
 
 export const depStations = (deps: DepVM[], classes: string[] = []) =>
-  tallyStations(
-    byClass(deps, classes, (d) => d.cls).map((d) => ({ zh: d.fsZh, en: d.fsEn })),
-  );
+  tallyStations(byClass(deps, classes, (d) => d.cls).map((d) => ({ zh: d.fsZh, en: d.fsEn })));
 
 export const arrStations = (arrs: ArrVM[], classes: string[] = []) =>
-  tallyStations(
-    byClass(arrs, classes, (a) => a.cls).map((a) => ({ zh: a.tsZh, en: a.tsEn })),
-  );
+  tallyStations(byClass(arrs, classes, (a) => a.cls).map((a) => ({ zh: a.tsZh, en: a.tsEn })));
 
 export const inCallStations = (calls: InCallVM[], classes: string[] = []) =>
-  tallyStations(
-    byClass(calls, classes, (c) => c.arr.cls).map((c) => ({ zh: c.bsZh, en: c.bsEn })),
-  );
+  tallyStations(byClass(calls, classes, (c) => c.arr.cls).map((c) => ({ zh: c.bsZh, en: c.bsEn })));
 
 /** The station a call stops at in the destination city. The pack keeps no
     station on a call row, so it is read from the train's schedule: the stops
@@ -100,8 +90,6 @@ export function callStations(
 ): StationCount[] | null {
   if (!schedules) return null;
   return tallyStations(
-    byClass(calls, classes, (c) => c.dep.cls).map(
-      (c) => callStation(c, stationTable, schedules) || OTHER,
-    ),
+    byClass(calls, classes, (c) => c.dep.cls).map((c) => callStation(c, stationTable, schedules) || OTHER),
   );
 }

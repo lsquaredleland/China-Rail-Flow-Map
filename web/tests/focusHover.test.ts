@@ -11,7 +11,15 @@ const ref = <T>(v: T | null = null) => ({ current: v });
 
 function ctx(panelDest: unknown): MapCtx {
   const P = {
-    current: { atlas: pack().atlas, cur: origin("广州"), baseCur: origin("广州"), direction: "out", national: false, panelDest, style: mapStyle("paper", "light") } as unknown as Props,
+    current: {
+      atlas: pack().atlas,
+      cur: origin("广州"),
+      baseCur: origin("广州"),
+      direction: "out",
+      national: false,
+      panelDest,
+      style: mapStyle("paper", "light"),
+    } as unknown as Props,
   };
   const M = createMapCtx(P, {
     wrapRef: ref(),

@@ -14,14 +14,7 @@ export interface EmptyProps {
 
 /* Empty-state text. A train-code search with no rows here points at the
    origins that train does serve; picking one keeps the query. */
-export default function EmptyMessage({
-  atlas,
-  cur,
-  direction,
-  query,
-  tablesLoaded,
-  onSelectOrigin,
-}: EmptyProps) {
+export default function EmptyMessage({ atlas, cur, direction, query, tablesLoaded, onSelectOrigin }: EmptyProps) {
   const plain = "No trains match that filter.";
   const code = query.trim().toLowerCase();
   if (!atlas || !cur || !tablesLoaded || !/^[gdcsztk]?\d{1,5}$/.test(code)) {
@@ -34,11 +27,7 @@ export default function EmptyMessage({
     list.map((oi, i) => (
       <span key={oi}>
         {i > 0 ? " · " : ""}
-        <button
-          type="button"
-          className="linklike"
-          onClick={() => onSelectOrigin?.(oi)}
-        >
+        <button type="button" className="linklike" onClick={() => onSelectOrigin?.(oi)}>
           {enName(origins[oi].en)} &middot; {origins[oi].zh}
         </button>
       </span>
@@ -48,13 +37,15 @@ export default function EmptyMessage({
     const label = code.toUpperCase();
     return (
       <>
-        {label} doesn&rsquo;t {direction === "out" ? "depart from" : "arrive in"}{" "}
-        {here} &mdash; it {direction === "out" ? "departs from" : "arrives in"}:{" "}
-        {cities(exact)}
+        {label} doesn&rsquo;t {direction === "out" ? "depart from" : "arrive in"} {here} &mdash; it{" "}
+        {direction === "out" ? "departs from" : "arrives in"}: {cities(exact)}
       </>
     );
   }
-  const near = [...idx.keys()].filter((c) => c.startsWith(code)).sort().slice(0, 8);
+  const near = [...idx.keys()]
+    .filter((c) => c.startsWith(code))
+    .sort()
+    .slice(0, 8);
   if (near.length === 0) return <>{plain}</>;
   return (
     <>

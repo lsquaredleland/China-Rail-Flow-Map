@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RefObject } from "react";
-import type {
-  CityPointVM,
-  DestVM,
-  Direction,
-  DistBinFilter,
-  DistUnit,
-  DurBinFilter,
-  OriginVM,
-  SrcVM,
-} from "../types";
+import type { CityPointVM, DestVM, Direction, DistBinFilter, DistUnit, DurBinFilter, OriginVM, SrcVM } from "../types";
 import { FLOW_CLASSES, filterOrigin } from "../lib";
 import type { MapApi } from "../components/MapHost";
 
@@ -47,40 +38,22 @@ export function useFilters(cur: OriginVM | null, distUnit: DistUnit) {
   const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
   const [selectedHours, setSelectedHours] = useState<number[]>([]);
-  const [selectedDistBin, setSelectedDistBin] =
-    useState<DistBinFilter | null>(null);
+  const [selectedDistBin, setSelectedDistBin] = useState<DistBinFilter | null>(null);
   const [selectedDistBins, setSelectedDistBins] = useState<DistBinFilter[]>([]);
-  const [selectedDurBin, setSelectedDurBin] = useState<DurBinFilter | null>(
-    null,
-  );
+  const [selectedDurBin, setSelectedDurBin] = useState<DurBinFilter | null>(null);
   const [selectedDurBins, setSelectedDurBins] = useState<DurBinFilter[]>([]);
   const [selectedTrainCodes, setSelectedTrainCodes] = useState<string[]>([]);
 
   const hours = useMemo(
-    () =>
-      selectedHours.length > 0
-        ? selectedHours
-        : selectedHour !== null
-          ? [selectedHour]
-          : [],
+    () => (selectedHours.length > 0 ? selectedHours : selectedHour !== null ? [selectedHour] : []),
     [selectedHours, selectedHour],
   );
   const distBins = useMemo(
-    () =>
-      selectedDistBins.length > 0
-        ? selectedDistBins
-        : selectedDistBin
-          ? [selectedDistBin]
-          : [],
+    () => (selectedDistBins.length > 0 ? selectedDistBins : selectedDistBin ? [selectedDistBin] : []),
     [selectedDistBins, selectedDistBin],
   );
   const durBins = useMemo(
-    () =>
-      selectedDurBins.length > 0
-        ? selectedDurBins
-        : selectedDurBin
-          ? [selectedDurBin]
-          : [],
+    () => (selectedDurBins.length > 0 ? selectedDurBins : selectedDurBin ? [selectedDurBin] : []),
     [selectedDurBins, selectedDurBin],
   );
 
@@ -111,9 +84,7 @@ export function useFilters(cur: OriginVM | null, distUnit: DistUnit) {
   };
 
   const toggleClass = (cls: string) => {
-    setSelectedClasses((prev) =>
-      prev.includes(cls) ? prev.filter((c) => c !== cls) : [...prev, cls],
-    );
+    setSelectedClasses((prev) => (prev.includes(cls) ? prev.filter((c) => c !== cls) : [...prev, cls]));
   };
 
   const hasHistFilter =
@@ -200,8 +171,7 @@ export function useCityPanel({
     }
 
     if (panelCity) {
-      const baseList: CityPointVM[] =
-        direction === "out" ? cur.dests : cur.srcs;
+      const baseList: CityPointVM[] = direction === "out" ? cur.dests : cur.srcs;
       const baseCity = baseList.find((c) => c.idx === panelCity.idx);
       if (direction === "out" && outTablesReady && baseCity) {
         const set = new Set<string>();
@@ -236,14 +206,12 @@ export function useCityPanel({
   // at the fresh object for the same city.
   useEffect(() => {
     if (!viewCur || !panelCity) return;
-    const list: CityPointVM[] =
-      direction === "out" ? viewCur.dests : viewCur.srcs;
+    const list: CityPointVM[] = direction === "out" ? viewCur.dests : viewCur.srcs;
     const fresh = list.find((c) => c.idx === panelCity.idx);
     if (fresh) {
       if (fresh !== panelCity) setPanelCity(fresh);
     } else if (cur && panelCity.trains !== 0) {
-      const baseList: CityPointVM[] =
-        direction === "out" ? cur.dests : cur.srcs;
+      const baseList: CityPointVM[] = direction === "out" ? cur.dests : cur.srcs;
       const base = baseList.find((c) => c.idx === panelCity.idx);
       if (base) {
         setPanelCity(

@@ -80,18 +80,14 @@ export type RawInCall = [number, number, number, number, number, number, number?
      arrival-station index in this city, arrival minutes in this city,
      duration minutes origin to this city, stops before this city,
      rail journey km from the origin; -1 when unknown]. */
-export type RawArr = [
-  number, number, number, number, number, number, number, number, number,
-];
+export type RawArr = [number, number, number, number, number, number, number, number, number];
 
 /** One train departing the origin city, positional:
     [train-table index, from-station index, departure minutes,
      to-station index, to-city index, arrival minutes,
      duration minutes, stops,
      exact journey distance by rail to the final stop; -1 when any leg is unrouted]. */
-export type RawDep = [
-  number, number, number, number, number, number, number, number, number,
-];
+export type RawDep = [number, number, number, number, number, number, number, number, number];
 
 /** One origin city, assembled by merging four staged files by index:
     the identity + outbound map fields ship in atlas-v2-out-map.json,
@@ -440,7 +436,7 @@ export interface ActiveTrainVM {
   lon: number;
   lat: number;
   heading: number; // in radians
-  cls: string;     // train class e.g. "G", "D", "K", etc.
+  cls: string; // train class e.g. "G", "D", "K", etc.
   code: string;
   fromStation: string;
   fromStationEn?: string | undefined;

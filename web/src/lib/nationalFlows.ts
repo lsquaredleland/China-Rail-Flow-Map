@@ -48,7 +48,8 @@ export function requireNationalEntries(d: NationalEntriesPack, nSections: number
 
 /** Number of values <= x in the ascending array `a`. */
 function upperBound(a: readonly number[], x: number): number {
-  let lo = 0, hi = a.length;
+  let lo = 0,
+    hi = a.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (a[mid] <= x) lo = mid + 1;
@@ -97,7 +98,8 @@ export const NAT_WIDTH_FACTOR = 0.5;
     (the 0.5 px hairline floor stays). */
 export function nationalWidths(counts: Uint32Array, scale: number, fitScale: number): Float32Array {
   const w = new Float32Array(counts.length);
-  for (let s = 0; s < counts.length; s++) w[s] = Math.max(0.5, flowWidth(counts[s], scale, fitScale) * NAT_WIDTH_FACTOR);
+  for (let s = 0; s < counts.length; s++)
+    w[s] = Math.max(0.5, flowWidth(counts[s], scale, fitScale) * NAT_WIDTH_FACTOR);
   return w;
 }
 
@@ -124,7 +126,8 @@ export function nationalCityCounts(
   const c = nf.cities;
   if (!c) return { idx: [], dep: new Uint32Array(0), arr: new Uint32Array(0) };
   if (!classes.length) return { idx: c.idx, dep: Uint32Array.from(c.dep), arr: Uint32Array.from(c.arr) };
-  const dep = new Uint32Array(c.idx.length), arr = new Uint32Array(c.idx.length);
+  const dep = new Uint32Array(c.idx.length),
+    arr = new Uint32Array(c.idx.length);
   for (const ci of new Set(classes.map(flowClassIndex))) {
     for (let i = 0; i < dep.length; i++) {
       dep[i] += c.dep_by_class[ci][i];

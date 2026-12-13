@@ -31,9 +31,18 @@ test("the pack has at least one ferry section", () => {
 
 test("isFerrySection needs the bbox to span the strait", () => {
   const bb = new Float32Array([
-    110.1, 20.0, 110.2, 20.4, // spans
-    110.1, 20.0, 110.2, 20.1, // north end too far south
-    109.0, 20.0, 110.2, 20.4, // west end beyond 110.0
+    110.1,
+    20.0,
+    110.2,
+    20.4, // spans
+    110.1,
+    20.0,
+    110.2,
+    20.1, // north end too far south
+    109.0,
+    20.0,
+    110.2,
+    20.4, // west end beyond 110.0
   ]);
   expect([0, 1, 2].map((s) => isFerrySection(bb, s))).toEqual([true, false, false]);
 });

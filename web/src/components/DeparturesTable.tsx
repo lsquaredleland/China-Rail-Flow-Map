@@ -23,15 +23,7 @@ import { outCallsMode } from "./departures/outCalls";
 import { outDeparturesMode } from "./departures/outDepartures";
 import { natTrainsMode } from "./departures/natTrains";
 import type { NatData } from "./departures/types";
-import type {
-  ArrSortKey,
-  CallSortKey,
-  DepCtx,
-  InCallSortKey,
-  ModeView,
-  SortKey,
-  SortState,
-} from "./departures/types";
+import type { ArrSortKey, CallSortKey, DepCtx, InCallSortKey, ModeView, SortKey, SortState } from "./departures/types";
 
 interface Props {
   cur: OriginVM | null;
@@ -123,20 +115,14 @@ export default function DeparturesTable({
 }: Props) {
   const [query, setQuery] = useState("");
   const [internalHour, setInternalHour] = useState<number | null>(null);
-  const [internalDistBin, setInternalDistBin] =
-    useState<DistBinFilter | null>(null);
-  const [internalDurBin, setInternalDurBin] = useState<DurBinFilter | null>(
-    null,
-  );
+  const [internalDistBin, setInternalDistBin] = useState<DistBinFilter | null>(null);
+  const [internalDurBin, setInternalDurBin] = useState<DurBinFilter | null>(null);
 
-  const selectedHour =
-    controlledHour !== undefined ? controlledHour : internalHour;
+  const selectedHour = controlledHour !== undefined ? controlledHour : internalHour;
   const setSelectedHour = onSelectHour || setInternalHour;
-  const selectedDistBin =
-    controlledDistBin !== undefined ? controlledDistBin : internalDistBin;
+  const selectedDistBin = controlledDistBin !== undefined ? controlledDistBin : internalDistBin;
   const setSelectedDistBin = onSelectDistBin || setInternalDistBin;
-  const selectedDurBin =
-    controlledDurBin !== undefined ? controlledDurBin : internalDurBin;
+  const selectedDurBin = controlledDurBin !== undefined ? controlledDurBin : internalDurBin;
   const setSelectedDurBin = onSelectDurBin || setInternalDurBin;
 
   const activeHours: number[] =
@@ -146,26 +132,13 @@ export default function DeparturesTable({
         ? [selectedHour]
         : [];
   const activeDistBins: DistBinFilter[] =
-    controlledDistBins !== undefined
-      ? controlledDistBins
-      : selectedDistBin
-        ? [selectedDistBin]
-        : [];
+    controlledDistBins !== undefined ? controlledDistBins : selectedDistBin ? [selectedDistBin] : [];
   const activeDurBins: DurBinFilter[] =
-    controlledDurBins !== undefined
-      ? controlledDurBins
-      : selectedDurBin
-        ? [selectedDurBin]
-        : [];
+    controlledDurBins !== undefined ? controlledDurBins : selectedDurBin ? [selectedDurBin] : [];
 
   const lastClickedRowIdxRef = useRef<number | null>(null);
 
-  const handleRowClick = (
-    code: string,
-    idx: number,
-    e: MouseEvent,
-    currentList: { code: string }[],
-  ) => {
+  const handleRowClick = (code: string, idx: number, e: MouseEvent, currentList: { code: string }[]) => {
     const plain = !e.shiftKey && !e.metaKey && !e.ctrlKey;
     // Isolation belongs to the outbound animation and national mode.
     if (plain && onToggleIsolate && (national || direction === "out")) {
@@ -176,12 +149,8 @@ export default function DeparturesTable({
     if (e.shiftKey && lastClickedRowIdxRef.current !== null) {
       const start = Math.min(lastClickedRowIdxRef.current, idx);
       const end = Math.max(lastClickedRowIdxRef.current, idx);
-      const rangeCodes = currentList
-        .slice(start, end + 1)
-        .map((item) => item.code);
-      const merged = Array.from(
-        new Set([...selectedTrainCodes, ...rangeCodes]),
-      );
+      const rangeCodes = currentList.slice(start, end + 1).map((item) => item.code);
+      const merged = Array.from(new Set([...selectedTrainCodes, ...rangeCodes]));
       onSelectTrainCodes(merged);
     } else if (e.metaKey || e.ctrlKey) {
       const next = selectedTrainCodes.includes(code)
@@ -239,10 +208,7 @@ export default function DeparturesTable({
 
   const rawQ = query.trim().toLowerCase();
   const matched = useMemo(
-    () =>
-      panelCity
-        ? { city: null, restQuery: rawQ }
-        : matchCityFromQuery(cur, direction, rawQ),
+    () => (panelCity ? { city: null, restQuery: rawQ } : matchCityFromQuery(cur, direction, rawQ)),
     [cur, direction, panelCity, rawQ],
   );
 
@@ -254,8 +220,7 @@ export default function DeparturesTable({
   }, [cur, direction, panelCity, matched.city]);
   const q = panelCity ? rawQ : matched.restQuery;
 
-  const destFilter =
-    direction === "out" ? (activeCity as DestVM | null) : null;
+  const destFilter = direction === "out" ? (activeCity as DestVM | null) : null;
   const srcFilter = direction === "in" ? (activeCity as SrcVM | null) : null;
 
   // Available train classes for the current origin/direction (or active city pair).
@@ -290,13 +255,7 @@ export default function DeparturesTable({
   }, [cur, direction, destFilter, srcFilter, national]);
 
   // Helper predicate for class + histogram filters on a train row.
-  const matchesRowFilters = (
-    timeStr: string,
-    distKm: number,
-    durMins: number,
-    cls: string,
-    code?: string,
-  ) => {
+  const matchesRowFilters = (timeStr: string, distKm: number, durMins: number, cls: string, code?: string) => {
     if (isolatedTrainCode && (!code || code !== isolatedTrainCode)) {
       return false;
     }
@@ -310,10 +269,7 @@ export default function DeparturesTable({
     if (activeDistBins.length > 0) {
       const v = unit === "km" ? distKm : distKm * 0.621371;
       const inDist = activeDistBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(v / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(v / bin.size)));
         return b === bin.bin;
       });
       if (!inDist) return false;
@@ -321,10 +277,7 @@ export default function DeparturesTable({
     if (activeDurBins.length > 0) {
       if (durMins < 0) return false;
       const inDur = activeDurBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(durMins / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(durMins / bin.size)));
         return b === bin.bin;
       });
       if (!inDur) return false;
@@ -416,14 +369,7 @@ export default function DeparturesTable({
 
   /* ---------------- tables still in flight ---------------- */
   if (cur && !tablesReady) {
-    return (
-      <LoadingSection
-        cur={cur}
-        direction={direction}
-        destFilter={destFilter}
-        srcFilter={srcFilter}
-      />
-    );
+    return <LoadingSection cur={cur} direction={direction} destFilter={destFilter} srcFilter={srcFilter} />;
   }
 
   const ctx: DepCtx = {

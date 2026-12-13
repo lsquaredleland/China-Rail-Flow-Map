@@ -102,7 +102,8 @@ export default function TrainScheduleModal({
   // and the jump button).
   const trainVM = useMemo<DepVM | ArrVM | null | undefined>(() => {
     if (trainVMProp || !national || !unrolled || unrolled.stops.length < 2 || !code) return trainVMProp;
-    const first = unrolled.stops[0], last = unrolled.stops[unrolled.stops.length - 1];
+    const first = unrolled.stops[0],
+      last = unrolled.stops[unrolled.stops.length - 1];
     const arrAbs = unrolled.day * 1440 + (last.arrMins >= 0 ? last.arrMins : unrolled.prev);
     const dep = first.depMins >= 0 ? first.depMins : 0;
     return {
@@ -122,9 +123,7 @@ export default function TrainScheduleModal({
   }, [trainVMProp, national, unrolled, code, trainRow]);
 
   // Identify the station corresponding to the currently selected city (e.g. Guangzhou, Wuhan, Beijing)
-  const originStationZh = trainVM
-    ? (trainVM.fsZh || trainVM.tsZh || "")
-    : "";
+  const originStationZh = trainVM ? trainVM.fsZh || trainVM.tsZh || "" : "";
 
   const matchesOrigin = useCallback(
     (s: { stZh: string; stEn: string }) =>
@@ -174,7 +173,8 @@ export default function TrainScheduleModal({
   // between the end and the next start the train waits for tomorrow's departure.
   const liveTime = useMemo(() => {
     if (!national || !alignedStops || alignedStops.length === 0) return rawTime;
-    const first = alignedStops[0].simDepMins, last = alignedStops[alignedStops.length - 1].simArrMins;
+    const first = alignedStops[0].simDepMins,
+      last = alignedStops[alignedStops.length - 1].simArrMins;
     const t = rawTime + 1440 * Math.ceil((first - rawTime) / 1440);
     return t > last ? t - 1440 : t;
   }, [national, alignedStops, rawTime]);
@@ -185,7 +185,12 @@ export default function TrainScheduleModal({
   // In the origin view the journey runs from the selected origin's stop (the
   // stops before it are still listed); in national mode, from the first stop.
   const startIdx =
-    originStop && alignedStops ? Math.max(0, alignedStops.findIndex((s) => s.stIdx === originStop.stIdx)) : 0;
+    originStop && alignedStops
+      ? Math.max(
+          0,
+          alignedStops.findIndex((s) => s.stIdx === originStop.stIdx),
+        )
+      : 0;
   const overallProgress = useMemo(() => {
     if (!alignedStops || alignedStops.length === 0) return 0;
     const first = alignedStops[startIdx];
@@ -212,7 +217,8 @@ export default function TrainScheduleModal({
     const el = scrollRef.current;
     if (!el) return;
     const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    let a = 0, b = 0;
+    let a = 0,
+      b = 0;
     el.querySelectorAll<HTMLElement>("tr[data-stop]").forEach((r) => {
       const mid = rowTop(el, r) + r.offsetHeight / 2;
       if (mid >= el.scrollTop + head && mid <= el.scrollTop + el.clientHeight) {
@@ -253,8 +259,7 @@ export default function TrainScheduleModal({
 
   const cls = trainVM ? trainVM.cls : code.charAt(0);
   const isHighSpeed = cls === "G" || cls === "D" || cls === "C";
-  const legDist = (km: number) =>
-    unit === "mi" ? `${(km * 0.621371).toFixed(1)} mi` : `${km} km`;
+  const legDist = (km: number) => (unit === "mi" ? `${(km * 0.621371).toFixed(1)} mi` : `${km} km`);
 
   // Minimized floating train card (not modal: the map stays usable)
   if (minimized) {
@@ -309,7 +314,9 @@ export default function TrainScheduleModal({
   // Where each stop sits along the journey (0..1), for the progress bar ticks.
   const total = firstStop && lastStop ? Math.max(1, lastStop.simArrMins - firstStop.simDepMins) : 1;
   const ticks = alignedStops
-    ? alignedStops.slice(startIdx + 1, -1).map((s) => (Math.max(s.simArrMins, s.simDepMins) - (firstStop?.simDepMins ?? 0)) / total)
+    ? alignedStops
+        .slice(startIdx + 1, -1)
+        .map((s) => (Math.max(s.simArrMins, s.simDepMins) - (firstStop?.simDepMins ?? 0)) / total)
     : [];
   // The "now" block's state, honestly: before departure, at a station, between stops, arrived.
   const st = currentStatus;
@@ -319,29 +326,36 @@ export default function TrainScheduleModal({
     if (!st || st.state === "pre") {
       const run0 = alignedStops[0];
       const wait = Math.max(0, Math.round(run0.simDepMins - liveTime));
-      return { label: "Not yet departed", title: nameOf(run0), sub: `Leaves ${run0.dep} · in ${fmtDurationWords(wait)}`, pct: 0 };
+      return {
+        label: "Not yet departed",
+        title: nameOf(run0),
+        sub: `Leaves ${run0.dep} · in ${fmtDurationWords(wait)}`,
+        pct: 0,
+      };
     }
-    if (st.state === "post") return { label: "Arrived", title: nameOf(lastStop), sub: `Arrived ${lastStop.arr}`, pct: 100 };
+    if (st.state === "post")
+      return { label: "Arrived", title: nameOf(lastStop), sub: `Arrived ${lastStop.arr}`, pct: 100 };
     if (st.state === "stopped") {
       const s = alignedStops[st.stopIdx];
       return { label: "At station", title: nameOf(s), sub: `${st.text.split(" · ")[1] ?? ""} · ${dest}`, pct };
     }
-    const a = alignedStops[st.fromIdx], b = alignedStops[st.toIdx];
+    const a = alignedStops[st.fromIdx],
+      b = alignedStops[st.toIdx];
     return { label: "En route", title: `${nameOf(a)} → ${nameOf(b)}`, sub: `${dest} · in ${st.finalEtaStr}`, pct };
   })();
 
   return (
-    <ModalShell
-      className={"tsm-dialog sg" + (isIsolated ? " is-isolated" : "")}
-      titleId={titleId}
-      onClose={onClose}
-    >
+    <ModalShell className={"tsm-dialog sg" + (isIsolated ? " is-isolated" : "")} titleId={titleId} onClose={onClose}>
       <header className="sg-head">
-        <span className={"sg-badge" + (isHighSpeed ? " is-hs" : "")} aria-hidden="true">{badge}</span>
+        <span className={"sg-badge" + (isHighSpeed ? " is-hs" : "")} aria-hidden="true">
+          {badge}
+        </span>
         <span className="sg-num">{number}</span>
         <div className="sg-title-block">
           <h2 className="sg-title" id={titleId}>
-            {trainVM ? `${stationName(trainVM.fsZh, trainVM.fsEn, "en-zh")} → ${stationName(trainVM.tsZh, trainVM.tsEn, "en-zh")}` : `Train ${code}`}
+            {trainVM
+              ? `${stationName(trainVM.fsZh, trainVM.fsEn, "en-zh")} → ${stationName(trainVM.tsZh, trainVM.tsEn, "en-zh")}`
+              : `Train ${code}`}
           </h2>
           <p className="sg-sub">
             {trainVM ? (
@@ -360,7 +374,12 @@ export default function TrainScheduleModal({
           ) : null}
         </div>
         <div className="sg-win">
-          <button type="button" onClick={() => setMinimized(true)} title="Minimize to floating HUD" aria-label="Minimize timetable">
+          <button
+            type="button"
+            onClick={() => setMinimized(true)}
+            title="Minimize to floating HUD"
+            aria-label="Minimize timetable"
+          >
             –
           </button>
           <button type="button" onClick={onClose} title="Close (Esc)" aria-label="Close timetable">
@@ -372,7 +391,11 @@ export default function TrainScheduleModal({
       {(onToggleIsolate || (trainVM && (onPlayFrom || onJumpToTime))) && direction !== "in" && (
         <div className="sg-actions">
           {onToggleIsolate && (
-            <button type="button" className={"sg-btn" + (isIsolated ? " is-on" : "")} onClick={() => onToggleIsolate(code)}>
+            <button
+              type="button"
+              className={"sg-btn" + (isIsolated ? " is-on" : "")}
+              onClick={() => onToggleIsolate(code)}
+            >
               {isIsolated ? "✕ Show all trains" : "◎ Isolate on map"}
             </button>
           )}
@@ -429,8 +452,12 @@ export default function TrainScheduleModal({
             <i className="sg-bar-mark" style={{ left: `${now.pct}%` }} />
           </div>
           <div className="sg-bar-labels">
-            <span>{firstStop.dep} {firstStop.stEn || firstStop.stZh}</span>
-            <span>{lastStop.stEn || lastStop.stZh} {lastStop.arr}</span>
+            <span>
+              {firstStop.dep} {firstStop.stEn || firstStop.stZh}
+            </span>
+            <span>
+              {lastStop.stEn || lastStop.stZh} {lastStop.arr}
+            </span>
           </div>
         </section>
       )}
@@ -474,10 +501,20 @@ export default function TrainScheduleModal({
                     onClick={() => {
                       if (onJumpToTime) onJumpToTime(Math.max(0, jumpTime));
                     }}
-                    title={onJumpToTime ? `Jump the simulation to ${stationName(s.stZh, s.stEn, "zh-paren")} (${s.arr !== "—" ? s.arr : s.dep})` : undefined}
+                    title={
+                      onJumpToTime
+                        ? `Jump the simulation to ${stationName(s.stZh, s.stEn, "zh-paren")} (${s.arr !== "—" ? s.arr : s.dep})`
+                        : undefined
+                    }
                   >
                     <td className="sg-c-idx">
-                      {isNext ? <span className="sg-next-mark">▶</span> : isPast || isCurrent ? <span className="sg-check">✓</span> : idx + 1}
+                      {isNext ? (
+                        <span className="sg-next-mark">▶</span>
+                      ) : isPast || isCurrent ? (
+                        <span className="sg-check">✓</span>
+                      ) : (
+                        idx + 1
+                      )}
                     </td>
                     <td className="sg-c-st">
                       {(() => {
@@ -489,7 +526,9 @@ export default function TrainScheduleModal({
                               {s.stZh}
                               {isOriginCity && <span className="sg-chip is-solid">Your origin</span>}
                               {isCurrent && <span className="sg-chip">At station</span>}
-                              {isNext && <span className="sg-chip">Next stop · {st?.state === "transit" ? st.eta : 0} min</span>}
+                              {isNext && (
+                                <span className="sg-chip">Next stop · {st?.state === "transit" ? st.eta : 0} min</span>
+                              )}
                             </span>
                             {s.stEn && s.stEn !== s.stZh && <span className="sg-en">{s.stEn}</span>}
                           </>

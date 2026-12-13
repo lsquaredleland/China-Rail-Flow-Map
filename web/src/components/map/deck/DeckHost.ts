@@ -12,7 +12,15 @@
 import { crtEffect } from "./fx/crtEffect";
 import { Deck, OrthographicView } from "@deck.gl/core";
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { dotPlaces, getSelCache, isTrainShown, originIsolatedCities, stationStates, stationT, viewToViewState } from "../../../lib";
+import {
+  dotPlaces,
+  getSelCache,
+  isTrainShown,
+  originIsolatedCities,
+  stationStates,
+  stationT,
+  viewToViewState,
+} from "../../../lib";
 import { closeupOf, stepCloseup } from "../closeup";
 import type { MapCtx } from "../context";
 import { drawLabelsOverlay } from "./labelsOverlay";
@@ -201,7 +209,14 @@ function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     // Picking and labels skip the cities not yet lit by the animation.
     // (an isolated train also hides every city but its far end)
     const litIdx = new Set(states.filter((s) => s.lit).map((s) => s.idx));
-    st.unlitCities = st.animEnabled || shown ? new Set(M.points().filter((c) => !litIdx.has(c.idx)).map((c) => c.idx)) : null;
+    st.unlitCities =
+      st.animEnabled || shown
+        ? new Set(
+            M.points()
+              .filter((c) => !litIdx.has(c.idx))
+              .map((c) => c.idx),
+          )
+        : null;
     stepCloseup(M);
     const closeup = closeupOf(M);
     const originPt: [number, number] = [cur.o.pt[0], cur.o.pt[1]];
@@ -217,7 +232,17 @@ function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
         hoverOrigin: !!hover && hover.kind === "origin",
         sk,
         closeup,
-        key: [style.key, Math.round(sk * 1000), st.closeupK, st.animEnabled ? st.animTime : -1, pd?.idx, hover?.kind, hover && hover.kind === "station" ? hover.station.idx : -1, P.current.cur?.o.zh, P.current.direction].join("|"),
+        key: [
+          style.key,
+          Math.round(sk * 1000),
+          st.closeupK,
+          st.animEnabled ? st.animTime : -1,
+          pd?.idx,
+          hover?.kind,
+          hover && hover.kind === "station" ? hover.station.idx : -1,
+          P.current.cur?.o.zh,
+          P.current.direction,
+        ].join("|"),
         posKey: (cur.o.zh ?? "") + "|" + P.current.direction,
       }),
     );
@@ -230,7 +255,8 @@ function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
 function pipelinesReady(deck: DeckInternals): boolean {
   try {
     for (const layer of deck.layerManager?.getLayers() ?? []) {
-      const models = (layer as unknown as { getModels?: () => { pipeline?: { linkStatus?: string } }[] }).getModels?.() ?? [];
+      const models =
+        (layer as unknown as { getModels?: () => { pipeline?: { linkStatus?: string } }[] }).getModels?.() ?? [];
       for (const m of models) if (m.pipeline && m.pipeline.linkStatus === "pending") return false;
     }
   } catch {
@@ -241,7 +267,18 @@ function pipelinesReady(deck: DeckInternals): boolean {
 
 export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void): DeckHandle {
   const w = window;
-  const stats: DeckStats = (w.__deckStats = { afterRenders: 0, settled: false, recreated: 0, errors: [], natDots: 0, natBuildMs: 0, natFirstFrameAt: 0, natFlows: 0, natFlowsMs: 0, natFlowsUpdates: 0 });
+  const stats: DeckStats = (w.__deckStats = {
+    afterRenders: 0,
+    settled: false,
+    recreated: 0,
+    errors: [],
+    natDots: 0,
+    natBuildMs: 0,
+    natFirstFrameAt: 0,
+    natFlows: 0,
+    natFlowsMs: 0,
+    natFlowsUpdates: 0,
+  });
 
   let canvas: HTMLCanvasElement;
   let deck: DeckInternals;
@@ -303,11 +340,13 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
       controller: false,
       useDevicePixels: (dpr = devicePixels(M)),
       // the style's screen effect (fixed per page load)
-      effects: M.P.current.style.fx === "crt" ? [crtEffect(typeof dpr === "number" ? dpr : window.devicePixelRatio || 1)] : [],
+      effects:
+        M.P.current.style.fx === "crt" ? [crtEffect(typeof dpr === "number" ? dpr : window.devicePixelRatio || 1)] : [],
       deviceProps: GPU_TIME ? { debugGPUTime: true } : {},
       pickingRadius: 14,
       // Picking proxies exist for the picking passes only.
-      layerFilter: ({ layer, isPicking }: { layer: Layer; isPicking: boolean }) => isPicking || !layer.id.startsWith(PICK_PREFIX),
+      layerFilter: ({ layer, isPicking }: { layer: Layer; isPicking: boolean }) =>
+        isPicking || !layer.id.startsWith(PICK_PREFIX),
       layers: [],
       onLoad: () => {
         loaded = true;
@@ -328,8 +367,13 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
       },
       onAfterRender: () => {
         stats.afterRenders++;
-        if (stats.natDots > 0 && !stats.natFirstFrameAt && M.P.current.national) stats.natFirstFrameAt = performance.now();
-        const sig = deck.layerManager?.getLayers().map((l) => l.id).join("|") ?? "";
+        if (stats.natDots > 0 && !stats.natFirstFrameAt && M.P.current.national)
+          stats.natFirstFrameAt = performance.now();
+        const sig =
+          deck.layerManager
+            ?.getLayers()
+            .map((l) => l.id)
+            .join("|") ?? "";
         sigStreak = sig === layerSig ? sigStreak + 1 : 1;
         stats.settled = sigStreak >= 2 && pipelinesReady(deck);
       },

@@ -31,7 +31,12 @@ const tt = [
   { code: "1461", class: "plain", ci: 7 },
 ] as RawTrain[];
 const rows = {
-  secs: [[0, 1, 2], [1, 2], [2, 3, 4], [0, 4]],
+  secs: [
+    [0, 1, 2],
+    [1, 2],
+    [2, 3, 4],
+    [0, 4],
+  ],
   dep: [[7], [7], [9], [12]],
   arr: [[9], [12], [12], [9]],
 };
@@ -52,10 +57,16 @@ const total = [0, 0, 0, 0, 0];
 const bc = Array.from({ length: 8 }, () => [0, 0, 0, 0, 0]);
 rows.secs.forEach((r, t) => r.forEach((s) => (total[s]++, bc[classOf(tt[t].class)][s]++)));
 const cityIdx = [7, 9, 12];
-const dep = [0, 0, 0], arr = [0, 0, 0];
-const dbc = Array.from({ length: 8 }, () => [0, 0, 0]), abc = Array.from({ length: 8 }, () => [0, 0, 0]);
-rows.dep.forEach((r, t) => r.forEach((c) => (dep[cityIdx.indexOf(c)]++, dbc[classOf(tt[t].class)][cityIdx.indexOf(c)]++)));
-rows.arr.forEach((r, t) => r.forEach((c) => (arr[cityIdx.indexOf(c)]++, abc[classOf(tt[t].class)][cityIdx.indexOf(c)]++)));
+const dep = [0, 0, 0],
+  arr = [0, 0, 0];
+const dbc = Array.from({ length: 8 }, () => [0, 0, 0]),
+  abc = Array.from({ length: 8 }, () => [0, 0, 0]);
+rows.dep.forEach((r, t) =>
+  r.forEach((c) => (dep[cityIdx.indexOf(c)]++, dbc[classOf(tt[t].class)][cityIdx.indexOf(c)]++)),
+);
+rows.arr.forEach((r, t) =>
+  r.forEach((c) => (arr[cityIdx.indexOf(c)]++, abc[classOf(tt[t].class)][cityIdx.indexOf(c)]++)),
+);
 const nf: NationalFlowsPack = {
   fmt: DATA_FMT,
   trains: 4,
@@ -101,7 +112,9 @@ describe("national index filters (synthetic)", () => {
     expect([Array.from(c.dep), Array.from(c.arr)]).toEqual([dep, arr]);
     // without an index filter the totals come from the class rows
     expect(Array.from(natFlowCounts(nf, ix, none, null))).toEqual(total);
-    expect(Array.from(natFlowCounts(nf, null, { ...none, classes: ["G"] }, null))).toEqual(Array.from(nationalCounts(nf, ["G"])));
+    expect(Array.from(natFlowCounts(nf, null, { ...none, classes: ["G"] }, null))).toEqual(
+      Array.from(nationalCounts(nf, ["G"])),
+    );
   });
   test("a histogram counts one dimension under the other filters", () => {
     expect(natHistogram(tt, ix, none, "hour").slice(8, 9)).toEqual([2]);

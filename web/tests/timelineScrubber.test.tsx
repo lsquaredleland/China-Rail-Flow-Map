@@ -11,7 +11,7 @@ const noop = () => {};
 describe("TimelineScrubber", () => {
   test("collapsed state when onCollapse is not provided", () => {
     const h = renderToStaticMarkup(
-      <TimelineScrubber mapRef={{ current: null }} style={mapStyle("paper", "light")} direction="out" />
+      <TimelineScrubber mapRef={{ current: null }} style={mapStyle("paper", "light")} direction="out" />,
     );
     expect(h).toContain("timeline-collapsed-bar");
     expect(h).toContain("24h Flow Animation · Expand ▴");
@@ -25,7 +25,7 @@ describe("TimelineScrubber", () => {
         style={mapStyle("paper", "light")}
         direction="out"
         onCollapse={noop}
-      />
+      />,
     );
     expect(h).toContain("timeline-bar-dock");
     expect(h).toContain("DEPARTED");
@@ -46,7 +46,7 @@ describe("TimelineScrubber", () => {
         style={mapStyle("paper", "light")}
         direction="in"
         onCollapse={noop}
-      />
+      />,
     );
     expect(h).toContain("BOARDED");
     expect(h).toContain("ARRIVED");

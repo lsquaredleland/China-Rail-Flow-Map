@@ -25,28 +25,14 @@ describe("DestinationPanel", () => {
 
   test("renders nothing when point is null", () => {
     const h = renderToStaticMarkup(
-      <DestinationPanel
-        point={null}
-        direction="out"
-        cityEn="Guangzhou"
-        cityZh="广州"
-        unit="km"
-        onClose={noop}
-      />
+      <DestinationPanel point={null} direction="out" cityEn="Guangzhou" cityZh="广州" unit="km" onClose={noop} />,
     );
     expect(h).toBe("");
   });
 
   test("outbound destination panel: renders header, rows, minimize and close buttons", () => {
     const h = renderToStaticMarkup(
-      <DestinationPanel
-        point={dest}
-        direction="out"
-        cityEn="Guangzhou"
-        cityZh="广州"
-        unit="km"
-        onClose={noop}
-      />
+      <DestinationPanel point={dest} direction="out" cityEn="Guangzhou" cityZh="广州" unit="km" onClose={noop} />,
     );
     expect(h).toContain('id="destPanel"');
     expect(h).toContain('id="destMin"');
@@ -64,14 +50,7 @@ describe("DestinationPanel", () => {
 
   test("inbound source panel: renders source rows and 'to' origin line", () => {
     const h = renderToStaticMarkup(
-      <DestinationPanel
-        point={src}
-        direction="in"
-        cityEn="Guangzhou"
-        cityZh="广州"
-        unit="km"
-        onClose={noop}
-      />
+      <DestinationPanel point={src} direction="in" cityEn="Guangzhou" cityZh="广州" unit="km" onClose={noop} />,
     );
     expect(h).toContain('id="destPanel"');
     expect(h).toContain(src.en);
@@ -86,8 +65,8 @@ describe("DestinationPanel", () => {
     expect(h).toContain(">086<");
     expect(h).toContain("Fast G/D/C/S</span> 72");
     expect(h).toContain("Conventional</span> 14");
-    expect(h).toContain('flex-grow:72');
-    expect(h).toContain('flex-grow:14');
+    expect(h).toContain("flex-grow:72");
+    expect(h).toContain("flex-grow:14");
     // more fast trains than trains (inconsistent input) never goes negative
     expect(renderToStaticMarkup(<PanelHead trains={3} fast={5} />)).toContain("Conventional</span> 0");
     expect(renderToStaticMarkup(<PanelHead trains={1234} fast={0} />)).toContain(">1234<");
@@ -108,7 +87,16 @@ describe("DestinationPanel", () => {
     expect(out).toContain("Conventional</span> " + (dest.trains - dest.fast));
     expect(out).toContain(dest.terminating + " / " + dest.trains);
     const nat = renderToStaticMarkup(
-      <DestinationPanel point={dest} rows={[["Departures", "3"], ["Arrivals", "4"]]} direction="out" unit="km" onClose={noop} />,
+      <DestinationPanel
+        point={dest}
+        rows={[
+          ["Departures", "3"],
+          ["Arrivals", "4"],
+        ]}
+        direction="out"
+        unit="km"
+        onClose={noop}
+      />,
     );
     expect(nat).not.toContain("dp-term");
     expect(nat).toContain("<table>");

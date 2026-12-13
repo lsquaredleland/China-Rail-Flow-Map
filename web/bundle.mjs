@@ -58,9 +58,9 @@ const lazy = await esbuild.build({
 });
 // The lazy graph is imperative (C23): a React in it would be a second copy,
 // whose hooks throw against the entry's. Fail the build if one gets bundled.
-const reactInputs = Object.keys(
-  Object.assign({}, ...Object.values(lazy.metafile.outputs).map((o) => o.inputs)),
-).filter((i) => /node_modules\/(react|react-dom|scheduler)\//.test(i));
+const reactInputs = Object.keys(Object.assign({}, ...Object.values(lazy.metafile.outputs).map((o) => o.inputs))).filter(
+  (i) => /node_modules\/(react|react-dom|scheduler)\//.test(i),
+);
 if (reactInputs.length) {
   console.error(`React inputs in the lazy deck graph (${reactInputs.length}), e.g. ${reactInputs[0]}`);
   process.exit(1);
@@ -122,7 +122,7 @@ if (totalBr > DECK_BROTLI_BUDGET) {
 // the inline script element early; "<\/script" is the same string in JS.
 const js = entryOut.text.replace(/<\/script/g, "<\\/script");
 if (js.includes("</script")) {
-  console.error("bundle still contains a </script\" sequence; refusing to inline");
+  console.error('bundle still contains a </script" sequence; refusing to inline');
   process.exit(1);
 }
 
@@ -153,7 +153,16 @@ const CSS_ORDER = [
 // A skin's own stylesheet: src/styles/skins/<skin>/*.css in this order, built
 // into one hashed dist/assets/<skin>.<hash8>.css that the pre-paint script
 // loads only for that skin (index.template.html, the __TERMINAL_CSS__ name).
-const TERMINAL_CSS = ["tokens.css", "base.css", "chrome.css", "panel.css", "timeline.css", "departures.css", "phone.css", "crt.css"];
+const TERMINAL_CSS = [
+  "tokens.css",
+  "base.css",
+  "chrome.css",
+  "panel.css",
+  "timeline.css",
+  "departures.css",
+  "phone.css",
+  "crt.css",
+];
 const cssOnDisk = readdirSync("src/styles").filter((f) => f.endsWith(".css"));
 const unlisted = cssOnDisk.filter((f) => !CSS_ORDER.includes(f));
 if (unlisted.length) {
@@ -163,11 +172,16 @@ if (unlisted.length) {
 const termOnDisk = readdirSync("src/styles/skins/terminal").filter((f) => f.endsWith(".css"));
 const termUnlisted = termOnDisk.filter((f) => !TERMINAL_CSS.includes(f));
 if (termUnlisted.length) {
-  console.error("src/styles/skins/terminal has files missing from TERMINAL_CSS in bundle.mjs:", termUnlisted.join(", "));
+  console.error(
+    "src/styles/skins/terminal has files missing from TERMINAL_CSS in bundle.mjs:",
+    termUnlisted.join(", "),
+  );
   process.exit(1);
 }
 const minCss = async (files) =>
-  (await esbuild.transform(files.map((f) => readFileSync(f, "utf8")).join("\n"), { loader: "css", minify: true })).code.trimEnd();
+  (
+    await esbuild.transform(files.map((f) => readFileSync(f, "utf8")).join("\n"), { loader: "css", minify: true })
+  ).code.trimEnd();
 const css = await minCss(CSS_ORDER.map((f) => `src/styles/${f}`));
 const terminalCss = await minCss(TERMINAL_CSS.map((f) => `src/styles/skins/terminal/${f}`));
 const terminalCssName = `assets/terminal.${createHash("sha256").update(terminalCss).digest("hex").slice(0, 8)}.css`;

@@ -23,11 +23,13 @@ const scratch = natMotion();
 
 /** First absolute minute at which the client dot has reached route distance d. */
 function clientReach(tl: NationalTimeline, q: number, d: number): number {
-  let lo = tl.start[q], hi = tl.end[q];
+  let lo = tl.start[q],
+    hi = tl.end[q];
   for (let it = 0; it < 40; it++) {
     const mid = (lo + hi) / 2;
     const m = natState(tl, q, mid, scratch);
-    if (m.dist >= d - 1e-9) hi = mid; else lo = mid;
+    if (m.dist >= d - 1e-9) hi = mid;
+    else lo = mid;
   }
   return hi;
 }
@@ -37,11 +39,14 @@ const cdist = (a: number, b: number) => Math.min(Math.abs(a - b), 1440 - Math.ab
 
 describe("motion contract: client reaches section starts at the shipped entry minute", () => {
   test("committed sample (closed-form linear model)", () => {
-    const sample = JSON.parse(readFileSync(new URL("./fixtures/national-entries-sample.json", import.meta.url), "utf8"));
+    const sample = JSON.parse(
+      readFileSync(new URL("./fixtures/national-entries-sample.json", import.meta.url), "utf8"),
+    );
     const tl = buildNational(atlas, nationalTrains().data);
     const qOf = new Map<number, number>();
     for (let q = 0; q < tl.n; q++) qOf.set(tl.tIdx[q], q);
-    let n = 0, worst = 0;
+    let n = 0,
+      worst = 0;
     for (const tr of sample.trains) {
       const q = qOf.get(tr.t);
       expect(q).toBeDefined();
@@ -76,16 +81,19 @@ describe("motion contract: client reaches section starts at the shipped entry mi
       };
       const has = (a: number[], tick: number) => {
         const W = d.ticks_per_min * 1440;
-        let lo = 0, hi = a.length;
+        let lo = 0,
+          hi = a.length;
         while (lo < hi) {
           const mid = (lo + hi) >> 1;
-          if (a[mid] < tick - 1) lo = mid + 1; else hi = mid;
+          if (a[mid] < tick - 1) lo = mid + 1;
+          else hi = mid;
         }
         if (lo < a.length && a[lo] <= tick + 1) return true;
         // wrap around midnight
         return (tick <= 1 && a.length > 0 && a[a.length - 1] >= W - 1) || (tick >= W - 1 && a.length > 0 && a[0] <= 1);
       };
-      let n = 0, bad = 0;
+      let n = 0,
+        bad = 0;
       const firstSeen = new Set<number>();
       for (let q = 0; q < tl.n; q += 7) {
         firstSeen.clear();

@@ -15,7 +15,8 @@ describe("snapshots", () => {
     test(`${zh}: departed/arrived per hour`, () => {
       const tl = origin(zh).timeline;
       const rows: [number, number, number][] = [];
-      for (let h = 0; h * 60 <= tl.totalMins; h++) rows.push([h, tl.getDepartedCount(h * 60), tl.getArrivedCount(h * 60)]);
+      for (let h = 0; h * 60 <= tl.totalMins; h++)
+        rows.push([h, tl.getDepartedCount(h * 60), tl.getArrivedCount(h * 60)]);
       expect({ totalMins: tl.totalMins, totalTrains: tl.totalTrains, rows }).toMatchSnapshot();
     });
 

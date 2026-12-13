@@ -40,8 +40,23 @@ interface NationalFlows {
 
 /* B's pass per (file, class filter, style). Its paint order (widest first by
    the day's counts) is also A+B's, so A+B keeps the geometry and recounts. */
-let dayMemo: { nf: NationalFlowsPack; cls: string; style: MapStyle; alpha: number; pd: PassData; maxN: number; sections: number } | null = null;
-let atMemo: { day: PassData; ne: NationalEntriesPack; minute: number; pd: PassData; sections: number; counts: Uint32Array } | null = null;
+let dayMemo: {
+  nf: NationalFlowsPack;
+  cls: string;
+  style: MapStyle;
+  alpha: number;
+  pd: PassData;
+  maxN: number;
+  sections: number;
+} | null = null;
+let atMemo: {
+  day: PassData;
+  ne: NationalEntriesPack;
+  minute: number;
+  pd: PassData;
+  sections: number;
+  counts: Uint32Array;
+} | null = null;
 
 /** The national flow layers (under the dots): B draws the day's totals; A+B
     the same paths with each section's trains entered by `minute`, recounted
@@ -67,7 +82,14 @@ export function nationalFlowLayers(inp: NationalFlowsInput): NationalFlows {
       const counts = nationalCountsAt(ne, classes, minute);
       let drawn = 0;
       for (let s = 0; s < counts.length; s++) if (counts[s] > 0) drawn++;
-      atMemo = { day: day.pd, ne, minute, pd: recountPassData(day.pd, counts, style, day.maxN, alpha), sections: drawn, counts };
+      atMemo = {
+        day: day.pd,
+        ne,
+        minute,
+        pd: recountPassData(day.pd, counts, style, day.maxN, alpha),
+        sections: drawn,
+        counts,
+      };
       updateMs = performance.now() - t0;
     }
     pd = atMemo.pd;
@@ -75,12 +97,24 @@ export function nationalFlowLayers(inp: NationalFlowsInput): NationalFlows {
     drawnCounts = atMemo.counts;
   }
   // Width = flowUnits(n) * WIDTH_K / fitScale, so the national factor rides on fitScale.
-  return { layers: passDataLayers("national", pd, alpha, alpha >= 1, style, scale, fitScale / NAT_WIDTH_FACTOR), sections, counts: drawnCounts, updateMs };
+  return {
+    layers: passDataLayers("national", pd, alpha, alpha >= 1, style, scale, fitScale / NAT_WIDTH_FACTOR),
+    sections,
+    counts: drawnCounts,
+    updateMs,
+  };
 }
 
 /** The hovered section's highlight, as the origin view draws it: the whole
     section a little wider than its flow, styled by `style`. */
-export function nationalHighlight(atlas: DecodedAtlas, s: number, n: number, scale: number, fitScale: number, style: MapStyle): Layer[] {
+export function nationalHighlight(
+  atlas: DecodedAtlas,
+  s: number,
+  n: number,
+  scale: number,
+  fitScale: number,
+  style: MapStyle,
+): Layer[] {
   const hw = Math.max(0.5, flowWidth(n, scale, fitScale) * NAT_WIDTH_FACTOR) + 1.6;
   return [
     new PathLayer<number[]>({
@@ -100,7 +134,12 @@ export function nationalHighlight(atlas: DecodedAtlas, s: number, n: number, sca
 /** The infrastructure overlay for the sections the national flows draw
     (those with trains under the filters), memoised per counts array and alpha. */
 const infraMemo = new WeakMap<object, Map<number, InfraPass[]>>();
-export function nationalInfraLayers(atlas: DecodedAtlas, counts: ArrayLike<number>, style: MapStyle, alpha = 1): Layer[] {
+export function nationalInfraLayers(
+  atlas: DecodedAtlas,
+  counts: ArrayLike<number>,
+  style: MapStyle,
+  alpha = 1,
+): Layer[] {
   let byAlpha = infraMemo.get(counts);
   if (!byAlpha) infraMemo.set(counts, (byAlpha = new Map()));
   let passes = byAlpha.get(alpha);

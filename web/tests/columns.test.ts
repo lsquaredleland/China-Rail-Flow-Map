@@ -17,7 +17,8 @@ import type { InTablesPack, OutTablesPack } from "../src/types";
 import { ASSETS, loadJson } from "./fixture";
 import { staleDecision } from "../src/staleReload";
 
-const cols = (name: string) => readSafetensors(new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br")))));
+const cols = (name: string) =>
+  readSafetensors(new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br")))));
 
 describe("safetensors tables", () => {
   test("out tables: every origin's fields equal the JSON tables'", () => {
@@ -38,8 +39,7 @@ describe("safetensors tables", () => {
     const b = expandInTables(loadJson<InTablesPack>("atlas-v2-in-tables.json")).origins;
     expect(a.length).toBe(b.length);
     for (let i = 0; i < a.length; i++) {
-      for (const k of ["arrs", "in_calls", "arr_secs", "arr_chord_legs"] as const)
-        expect(a[i][k]).toEqual(b[i][k]);
+      for (const k of ["arrs", "in_calls", "arr_secs", "arr_chord_legs"] as const) expect(a[i][k]).toEqual(b[i][k]);
     }
   });
 
@@ -54,7 +54,9 @@ describe("safetensors tables", () => {
     const raw = brotliDecompressSync(readFileSync(join(ASSETS, "atlas-v2-in-tables.safetensors.br")));
     const odd = new Uint8Array(raw.length + 1).subarray(1);
     odd.set(raw);
-    expect(expandInColumns(readSafetensors(odd)).origins[3].arrs).toEqual(expandInColumns(cols("atlas-v2-in-tables.safetensors")).origins[3].arrs);
+    expect(expandInColumns(readSafetensors(odd)).origins[3].arrs).toEqual(
+      expandInColumns(cols("atlas-v2-in-tables.safetensors")).origins[3].arrs,
+    );
   });
 
   test("anything but safetensors is refused", () => {
@@ -116,7 +118,9 @@ describe("memory budget", () => {
     const m = process.memoryUsage();
     return m.heapUsed + m.arrayBuffers;
   };
-  const raw = ["out", "in"].map((d) => brotliDecompressSync(readFileSync(join(ASSETS, `atlas-v2-${d}-tables.safetensors.br`))));
+  const raw = ["out", "in"].map((d) =>
+    brotliDecompressSync(readFileSync(join(ASSETS, `atlas-v2-${d}-tables.safetensors.br`))),
+  );
 
   test("loading both directions' tables retains under 35 MB", () => {
     const base = mem();

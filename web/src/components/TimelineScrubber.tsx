@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FC,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, useState, type FC, type RefObject } from "react";
 import type { MapApi, AnimState } from "./MapHost";
 import SpeedSelect from "./SpeedSelect";
 import type { Direction } from "../types";
@@ -59,12 +53,7 @@ function fmtTimelineClock(mins: number, totalMins: number = 1440): string {
   return clock;
 }
 
-export const TimelineScrubber: FC<TimelineScrubberProps> = ({
-  mapRef,
-  style,
-  direction,
-  onCollapse,
-}) => {
+export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, direction, onCollapse }) => {
   const timeDayRef = useRef<HTMLSpanElement | null>(null);
   const timeDisplayRef = useRef<HTMLSpanElement | null>(null);
   const sliderRef = useRef<HTMLInputElement | null>(null);
@@ -472,11 +461,7 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({
           <div className="tb-track-bg">
             <div className="tb-track-tail" />
             {/* Red Filled Progress */}
-            <div
-              ref={fillTrackRef}
-              className="tb-track-fill"
-              style={{ width: "0%" }}
-            />
+            <div ref={fillTrackRef} className="tb-track-fill" style={{ width: "0%" }} />
           </div>
 
           {/* Vertical Divider Line at 75% (24:00 Day 1 ends) */}
@@ -505,12 +490,7 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({
 
         {/* Ticks & Labels Row */}
         <div className="tb-ticks">
-          <button
-            type="button"
-            className="tb-tick-item at-0"
-            onClick={() => handleSliderInput(0)}
-            title="Day 1 00:00"
-          >
+          <button type="button" className="tb-tick-item at-0" onClick={() => handleSliderInput(0)} title="Day 1 00:00">
             00:00
           </button>
           <button
@@ -561,4 +541,3 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({
     </div>
   );
 };
-

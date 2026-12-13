@@ -29,10 +29,21 @@ import os from "node:os";
 import { launch, parseArgs, resolveBase, sleep } from "../common.mjs";
 
 const { pos, opt } = parseArgs(process.argv.slice(2), [
-  "label", "dpr", "throttle", "reps", "frames", "national", "scenarios", "fitScale", "out", "query", "net",
+  "label",
+  "dpr",
+  "throttle",
+  "reps",
+  "frames",
+  "national",
+  "scenarios",
+  "fitScale",
+  "out",
+  "query",
+  "net",
 ]);
 // --net slow4g: Lighthouse's mobile preset (1.6 Mbps down, 750 kbps up, 150 ms RTT) for the load scenario.
-const NET = { slow4g: { latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 } }[opt.net || ""] || null;
+const NET =
+  { slow4g: { latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 } }[opt.net || ""] || null;
 const LABEL = opt.label || "build";
 const FR = +(opt.frames || 300);
 const REPS = +(opt.reps || 3);
@@ -40,16 +51,25 @@ const dprs = (opt.dpr || "1,2").split(",").map(Number);
 const throttles = (opt.throttle || "1,4").split(",").map(Number);
 const NATIONAL = opt.national || null; // "trains" | "both" | null
 const SCEN = new Set(
-  (opt.scenarios || (NATIONAL ? "origin-initial,national-fit,city-x10" : "origin-initial,city-x10,anim-peak,switch,load")).split(","),
+  (
+    opt.scenarios ||
+    (NATIONAL ? "origin-initial,national-fit,city-x10" : "origin-initial,city-x10,anim-peak,switch,load")
+  ).split(","),
 );
 const fitScaleOverride = opt.fitScale ? +opt.fitScale : null;
 const query = (NATIONAL ? "&national=1" + (NATIONAL === "trains" ? "&natLayer=none" : "") : "") + (opt.query || "");
 
 const stat = (a) => {
   if (!a.length) return { mean: 0, p50: 0, p95: 0, max: 0 };
-  const s = [...a].sort((x, y) => x - y), n = s.length;
+  const s = [...a].sort((x, y) => x - y),
+    n = s.length;
   const f = (v) => +v.toFixed(2);
-  return { mean: f(s.reduce((p, x) => p + x, 0) / n), p50: f(s[n >> 1]), p95: f(s[Math.min(n - 1, Math.floor(n * 0.95))]), max: f(s[n - 1]) };
+  return {
+    mean: f(s.reduce((p, x) => p + x, 0) / n),
+    p50: f(s[n >> 1]),
+    p95: f(s[Math.min(n - 1, Math.floor(n * 0.95))]),
+    max: f(s[n - 1]),
+  };
 };
 const READY = "window.__mapApi && window.__M && !document.getElementById('loading')";
 
@@ -86,7 +106,8 @@ async function openPage(dpr, thr) {
     console.log("UNMASKED_RENDERER_WEBGL:", renderer);
     if (/SwiftShader/i.test(renderer)) {
       console.error("FAIL: software renderer (SwiftShader); numbers are meaningless. Rerun with --headed.");
-      await browser.close(); await close();
+      await browser.close();
+      await close();
       process.exit(1);
     }
   }
@@ -97,9 +118,14 @@ async function openPage(dpr, thr) {
     await pg.waitForFunction("window.__deckStats && window.__deckStats.natDots > 0", { timeout: 60000 });
     await pg.evaluate(() => window.__mapApi.setPlaying(false));
   } else {
-    await pg.evaluate(() => { window.__selectOrigin("广州"); });
+    await pg.evaluate(() => {
+      window.__selectOrigin("广州");
+    });
     await sleep(1500);
-    await pg.evaluate(() => { window.__mapApi.setAnimEnabled(true); window.__mapApi.setPlaying(false); });
+    await pg.evaluate(() => {
+      window.__mapApi.setAnimEnabled(true);
+      window.__mapApi.setPlaying(false);
+    });
   }
   await settle(pg);
   return { ctx, pg, cdp };
@@ -108,37 +134,63 @@ async function openPage(dpr, thr) {
 /* One sweep: `frames` rAF frames, animTime START..END, draw via __mapApi.setTime
    (synchronous in both renderers), then the same with a raster flush. */
 async function sweep(pg, start, end, frames) {
-  return pg.evaluate(async (FR, START, END) => {
-    const STEP = (END - START) / FR;
-    const deck = window.__deck;
-    const gl = deck ? deck.device.handle : null;
-    const px4 = new Uint8Array(4);
-    const cv2 = deck ? null : document.getElementById("map").getContext("2d");
-    const flushFn = deck
-      ? () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4); }
-      : () => { cv2.getImageData(0, 0, 1, 1); };
-    const run = (n, flush) => new Promise((res) => {
-      const iv = [], dr = []; let last = 0, i = 0;
-      const step = (ts) => {
-        if (last) iv.push(ts - last);
-        last = ts;
-        const t0 = performance.now();
-        window.__mapApi.setTime(START + i * STEP);
-        if (flush) flushFn();
-        dr.push(performance.now() - t0);
-        if (++i < n) requestAnimationFrame(step); else res({ iv, dr });
+  return pg.evaluate(
+    async (FR, START, END) => {
+      const STEP = (END - START) / FR;
+      const deck = window.__deck;
+      const gl = deck ? deck.device.handle : null;
+      const px4 = new Uint8Array(4);
+      const cv2 = deck ? null : document.getElementById("map").getContext("2d");
+      const flushFn = deck
+        ? () => {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4);
+          }
+        : () => {
+            cv2.getImageData(0, 0, 1, 1);
+          };
+      const run = (n, flush) =>
+        new Promise((res) => {
+          const iv = [],
+            dr = [];
+          let last = 0,
+            i = 0;
+          const step = (ts) => {
+            if (last) iv.push(ts - last);
+            last = ts;
+            const t0 = performance.now();
+            window.__mapApi.setTime(START + i * STEP);
+            if (flush) flushFn();
+            dr.push(performance.now() - t0);
+            if (++i < n) requestAnimationFrame(step);
+            else res({ iv, dr });
+          };
+          requestAnimationFrame(step);
+        });
+      await run(30, false); // warm up
+      const a = await run(FR, false);
+      await new Promise((r) => setTimeout(r, 300));
+      const f = await run(FR, true);
+      const metrics = deck ? JSON.parse(JSON.stringify(deck.metrics)) : null;
+      const ds = window.__deckStats;
+      const S = window.__M.S.current;
+      return {
+        a,
+        f,
+        metrics,
+        natDots: ds ? ds.natDots : 0,
+        natFlows: ds ? ds.natFlows : 0,
+        W: S.W,
+        H: S.H,
+        DPR: S.DPR,
+        view: { ...S.view },
+        fitScale: S.fitScale,
       };
-      requestAnimationFrame(step);
-    });
-    await run(30, false); // warm up
-    const a = await run(FR, false);
-    await new Promise((r) => setTimeout(r, 300));
-    const f = await run(FR, true);
-    const metrics = deck ? JSON.parse(JSON.stringify(deck.metrics)) : null;
-    const ds = window.__deckStats;
-    const S = window.__M.S.current;
-    return { a, f, metrics, natDots: ds ? ds.natDots : 0, natFlows: ds ? ds.natFlows : 0, W: S.W, H: S.H, DPR: S.DPR, view: { ...S.view }, fitScale: S.fitScale };
-  }, frames, start, end);
+    },
+    frames,
+    start,
+    end,
+  );
 }
 
 async function memory(pg, cdp) {
@@ -147,7 +199,12 @@ async function memory(pg, cdp) {
   const { metrics } = await cdp.send("Performance.getMetrics");
   const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]));
   const page = await pg.evaluate(() => {
-    const cvs = [...document.querySelectorAll("canvas")].map((c) => ({ id: c.id, w: c.width, h: c.height, bytes: c.width * c.height * 4 }));
+    const cvs = [...document.querySelectorAll("canvas")].map((c) => ({
+      id: c.id,
+      w: c.width,
+      h: c.height,
+      bytes: c.width * c.height * 4,
+    }));
     const deck = window.__deck;
     const pre = deck ? JSON.parse(JSON.stringify(deck.metrics)) : null;
     let post = null;
@@ -166,10 +223,18 @@ async function originSwitch(pg) {
   for (const zh of ["北京", "上海", "广州"]) {
     const r = await pg.evaluate(async (zh) => {
       const tasks = [];
-      const po = new PerformanceObserver((l) => { for (const e of l.getEntries()) tasks.push(e.duration); });
+      const po = new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) tasks.push(e.duration);
+      });
       po.observe({ type: "longtask", buffered: false });
-      const iv = []; let last = performance.now(); let going = true;
-      const tick = (ts) => { iv.push(ts - last); last = ts; if (going) requestAnimationFrame(tick); };
+      const iv = [];
+      let last = performance.now();
+      let going = true;
+      const tick = (ts) => {
+        iv.push(ts - last);
+        last = ts;
+        if (going) requestAnimationFrame(tick);
+      };
       requestAnimationFrame(tick);
       await new Promise((r) => requestAnimationFrame(r));
       const t0 = performance.now();
@@ -179,7 +244,14 @@ async function originSwitch(pg) {
       going = false;
       po.disconnect();
       const firstGap = iv.length ? Math.max(...iv) : 0;
-      return { zh, longTaskMs: +tasks.reduce((a, b) => a + b, 0).toFixed(1), longestTaskMs: +(tasks.length ? Math.max(...tasks) : 0).toFixed(1), maxRafGapMs: +firstGap.toFixed(1), frames: iv.length, elapsed: +(performance.now() - t0).toFixed(0) };
+      return {
+        zh,
+        longTaskMs: +tasks.reduce((a, b) => a + b, 0).toFixed(1),
+        longestTaskMs: +(tasks.length ? Math.max(...tasks) : 0).toFixed(1),
+        maxRafGapMs: +firstGap.toFixed(1),
+        frames: iv.length,
+        elapsed: +(performance.now() - t0).toFixed(0),
+      };
     }, zh);
     await settle(pg);
     out.push(r);
@@ -210,11 +282,26 @@ async function measureLoad(dpr, thr) {
     await pg.waitForNetworkIdle({ idleTime: 1500, timeout: 60000 }).catch(() => {});
     const r = await pg.evaluate((readyAt) => {
       const nav = performance.getEntriesByType("navigation")[0];
-      const paint = Object.fromEntries(performance.getEntriesByType("paint").map((p) => [p.name, +p.startTime.toFixed(0)]));
+      const paint = Object.fromEntries(
+        performance.getEntriesByType("paint").map((p) => [p.name, +p.startTime.toFixed(0)]),
+      );
       const res = performance.getEntriesByType("resource");
       const sum = (pred) => res.filter(pred).reduce((s, e) => s + (e.transferSize || e.encodedBodySize || 0), 0);
-      const byKind = (e) => (/\.json(\.\w+)?\.br/.test(e.name) ? "pack" : e.name.endsWith(".js") ? "js" : /fonts/.test(e.name) ? "font" : "other");
-      const packs = res.filter((e) => byKind(e) === "pack").map((e) => ({ name: e.name.split("/").pop(), bytes: e.transferSize || e.encodedBodySize, end: +e.responseEnd.toFixed(0) }));
+      const byKind = (e) =>
+        /\.json(\.\w+)?\.br/.test(e.name)
+          ? "pack"
+          : e.name.endsWith(".js")
+            ? "js"
+            : /fonts/.test(e.name)
+              ? "font"
+              : "other";
+      const packs = res
+        .filter((e) => byKind(e) === "pack")
+        .map((e) => ({
+          name: e.name.split("/").pop(),
+          bytes: e.transferSize || e.encodedBodySize,
+          end: +e.responseEnd.toFixed(0),
+        }));
       return {
         docBytes: nav.transferSize,
         domContentLoaded: +nav.domContentLoadedEventEnd.toFixed(0),
@@ -227,7 +314,12 @@ async function measureLoad(dpr, thr) {
         packs,
       };
     }, readyAt);
-    return { kind, mapReadyMs: +readyAt.toFixed(0), firstFrameMs: settledAt === null ? null : +settledAt.toFixed(0), ...r };
+    return {
+      kind,
+      mapReadyMs: +readyAt.toFixed(0),
+      firstFrameMs: settledAt === null ? null : +settledAt.toFixed(0),
+      ...r,
+    };
   };
   const cold = await one("cold");
   const warm = await one("warm");
@@ -242,7 +334,9 @@ try {
         if (SCEN.has("load")) {
           const l = await measureLoad(dpr, thr);
           loads.push({ label: LABEL, rep, ...l });
-          console.log(`[${LABEL}] rep ${rep} dpr ${dpr} x${thr} load: cold ready ${l.cold.mapReadyMs} ms (${(l.cold.bytesBeforeReady / 1024).toFixed(0)} KB before ready, ${(l.cold.bytesTotal / 1024).toFixed(0)} KB total), warm ready ${l.warm.mapReadyMs} ms`);
+          console.log(
+            `[${LABEL}] rep ${rep} dpr ${dpr} x${thr} load: cold ready ${l.cold.mapReadyMs} ms (${(l.cold.bytesBeforeReady / 1024).toFixed(0)} KB before ready, ${(l.cold.bytesTotal / 1024).toFixed(0)} KB total), warm ready ${l.warm.mapReadyMs} ms`,
+          );
         }
         const frameScen = [...SCEN].filter((s) => s !== "load" && s !== "switch");
         if (!frameScen.length && !SCEN.has("switch")) continue;
@@ -258,12 +352,21 @@ try {
           if (!(name in views)) continue;
           // every sweep starts from the loaded (origin-initial) camera
           await pg.evaluate(() => window.__mapApi.fitHome());
-          await pg.evaluate(() => { const s = window.__M.S.current; s.initialViewApplied = false; s.interacted = false; });
+          await pg.evaluate(() => {
+            const s = window.__M.S.current;
+            s.initialViewApplied = false;
+            s.interacted = false;
+          });
           if (name !== "origin-initial" && name !== "anim-peak") await views[name]();
           else await pg.evaluate(() => window.__mapApi.fitCountry());
           if (name === "origin-initial" || name === "anim-peak") {
             // the Guangzhou opening view: the same camera the page loads with
-            await pg.evaluate(() => { const s = window.__M.S.current; s.interacted = false; s.initialViewApplied = false; window.dispatchEvent(new Event("resize")); });
+            await pg.evaluate(() => {
+              const s = window.__M.S.current;
+              s.interacted = false;
+              s.initialViewApplied = false;
+              window.dispatchEvent(new Event("resize"));
+            });
             await sleep(400);
           }
           await settle(pg);
@@ -271,27 +374,47 @@ try {
           const r = await sweep(pg, start, end, FR);
           const mem = await memory(pg, cdp);
           const row = {
-            label: LABEL, rep, dpr, throttle: thr, view: name, national: NATIONAL, renderer, frames: FR, sweep: [start, end],
-            W: r.W, H: r.H, DPR: r.DPR, camera: r.view, fitScale: r.fitScale, zoomRatio: +(r.view.scale / r.fitScale).toFixed(2),
+            label: LABEL,
+            rep,
+            dpr,
+            throttle: thr,
+            view: name,
+            national: NATIONAL,
+            renderer,
+            frames: FR,
+            sweep: [start, end],
+            W: r.W,
+            H: r.H,
+            DPR: r.DPR,
+            camera: r.view,
+            fitScale: r.fitScale,
+            zoomRatio: +(r.view.scale / r.fitScale).toFixed(2),
             rafIntervalMs: stat(r.a.iv),
             droppedPct: +((100 * r.a.iv.filter((x) => x > 20).length) / r.a.iv.length).toFixed(1),
             drawJsMs: stat(r.a.dr),
             drawPlusRasterMs: stat(r.f.dr),
-            natDots: r.natDots, natFlows: r.natFlows,
+            natDots: r.natDots,
+            natFlows: r.natFlows,
             deckMetrics: r.metrics,
             memory: mem,
           };
           rows.push(row);
           console.log(
             `[${LABEL}] rep ${rep} dpr ${dpr} x${thr} ${name.padEnd(15)} raf p50/p95/max ${row.rafIntervalMs.p50}/${row.rafIntervalMs.p95}/${row.rafIntervalMs.max}  drop ${row.droppedPct}%  js p50/p95 ${row.drawJsMs.p50}/${row.drawJsMs.p95}  draw+raster p50/p95 ${row.drawPlusRasterMs.p50}/${row.drawPlusRasterMs.p95}  heap ${(mem.jsHeapUsed / 1048576).toFixed(1)} MB` +
-              (r.natDots ? ` dots ${r.natDots}` : "") + (r.natFlows ? ` flows ${r.natFlows}` : ""),
+              (r.natDots ? ` dots ${r.natDots}` : "") +
+              (r.natFlows ? ` flows ${r.natFlows}` : ""),
           );
         }
         if (SCEN.has("switch") && !NATIONAL) {
           await pg.evaluate(() => window.__mapApi.fitCountry());
           const sw = await originSwitch(pg);
           rows.push({ label: LABEL, rep, dpr, throttle: thr, view: "switch", renderer, switches: sw });
-          console.log(`[${LABEL}] rep ${rep} dpr ${dpr} x${thr} switch: ` + sw.map((s) => `${s.zh} long ${s.longTaskMs} ms (max ${s.longestTaskMs}) rafgap ${s.maxRafGapMs}`).join(" | "));
+          console.log(
+            `[${LABEL}] rep ${rep} dpr ${dpr} x${thr} switch: ` +
+              sw
+                .map((s) => `${s.zh} long ${s.longTaskMs} ms (max ${s.longestTaskMs}) rafgap ${s.maxRafGapMs}`)
+                .join(" | "),
+          );
         }
         await ctx.close();
       }
@@ -307,10 +430,32 @@ const out = {
   base: url,
   national: NATIONAL,
   renderer,
-  machine: { cpu: os.cpus()[0]?.model, cores: os.cpus().length, memGB: +(os.totalmem() / 1073741824).toFixed(0), platform: `${os.type()} ${os.release()}`, loadavg: os.loadavg().map((x) => +x.toFixed(2)), node: process.version },
-  browser: await (async () => { try { const b = await launch({}); const v = await b.version(); await b.close(); return v; } catch { return "?"; } })(),
-  frames: FR, reps: REPS, dprs, throttles, startedAt: new Date(t0).toISOString(), durationS: +((Date.now() - t0) / 1000).toFixed(0),
-  rows, loads,
+  machine: {
+    cpu: os.cpus()[0]?.model,
+    cores: os.cpus().length,
+    memGB: +(os.totalmem() / 1073741824).toFixed(0),
+    platform: `${os.type()} ${os.release()}`,
+    loadavg: os.loadavg().map((x) => +x.toFixed(2)),
+    node: process.version,
+  },
+  browser: await (async () => {
+    try {
+      const b = await launch({});
+      const v = await b.version();
+      await b.close();
+      return v;
+    } catch {
+      return "?";
+    }
+  })(),
+  frames: FR,
+  reps: REPS,
+  dprs,
+  throttles,
+  startedAt: new Date(t0).toISOString(),
+  durationS: +((Date.now() - t0) / 1000).toFixed(0),
+  rows,
+  loads,
 };
 if (opt.out) {
   fs.mkdirSync(opt.out.replace(/[^/]*$/, "") || ".", { recursive: true });

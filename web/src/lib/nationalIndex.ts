@@ -5,14 +5,7 @@
    histograms' bins). No domain logic: the pipeline wrote the bins and the
    section / city rows; this selects trains and adds their rows up.
    With no index filter active the precomputed class totals are used. */
-import type {
-  DistBinFilter,
-  DistUnit,
-  DurBinFilter,
-  NationalFlowsPack,
-  NationalIndexPack,
-  RawTrain,
-} from "../types";
+import type { DistBinFilter, DistUnit, DurBinFilter, NationalFlowsPack, NationalIndexPack, RawTrain } from "../types";
 import { requireFmt } from "./decode";
 import { flowClassIndex } from "./origin";
 import { nationalCityCounts, nationalCounts } from "./nationalFlows";
@@ -56,8 +49,14 @@ export function natFilterKey(f: NatFilter): string {
   return [
     [...new Set(f.classes)].sort().join(","),
     [...f.hours].sort((a, b) => a - b).join(","),
-    f.distBins.map((b) => b.bin).sort((a, b) => a - b).join(","),
-    f.durBins.map((b) => b.bin).sort((a, b) => a - b).join(","),
+    f.distBins
+      .map((b) => b.bin)
+      .sort((a, b) => a - b)
+      .join(","),
+    f.durBins
+      .map((b) => b.bin)
+      .sort((a, b) => a - b)
+      .join(","),
     [...f.trainCodes].sort().join(","),
     f.unit,
   ].join("|");
@@ -154,7 +153,8 @@ export function natCityCounts(
   if (!c || !ix || !sel || !natIndexActive(f)) return nationalCityCounts(nf, f.classes);
   const pos = new Map<number, number>();
   c.idx.forEach((city, i) => pos.set(city, i));
-  const dep = new Uint32Array(c.idx.length), arr = new Uint32Array(c.idx.length);
+  const dep = new Uint32Array(c.idx.length),
+    arr = new Uint32Array(c.idx.length);
   const d = decoded(ix);
   for (let t = 0; t < sel.length; t++) {
     if (!sel[t]) continue;
@@ -199,7 +199,8 @@ export function natCityEvents(
     for (let t = 0; t < ix.n_train; t++) {
       if (sel && !sel[t]) continue;
       for (const [ids, mins] of rows) {
-        const row = ids[t], m = mins[t];
+        const row = ids[t],
+          m = mins[t];
         for (let j = 0; j < row.length; j++) {
           const i = pos.get(row[j]);
           if (i !== undefined) fn(i, m[j]);
@@ -219,7 +220,8 @@ export function natCityEvents(
 
 /** Events of city `i` with minute <= t. */
 export function natCityEventsAt(ev: NatCityEvents, i: number, t: number): number {
-  let lo = ev.off[i], hi = ev.off[i + 1];
+  let lo = ev.off[i],
+    hi = ev.off[i + 1];
   const start = lo;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;

@@ -33,4 +33,6 @@ const dst = new URL("../tests/fixtures/national-trains-sample.json.br", import.m
 fs.mkdirSync(new URL(".", dst), { recursive: true });
 const br = brotliCompressSync(Buffer.from(JSON.stringify(out)), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
 fs.writeFileSync(dst, br);
-console.log(`${out.paths.filter((p) => p.length).length} of ${d.paths.filter((p) => p.length).length} trains kept; ${br.length} B brotli`);
+console.log(
+  `${out.paths.filter((p) => p.length).length} of ${d.paths.filter((p) => p.length).length} trains kept; ${br.length} B brotli`,
+);

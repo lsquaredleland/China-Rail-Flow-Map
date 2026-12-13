@@ -21,12 +21,21 @@ describe("national table", () => {
       { code: "G1", class: "G", ci: 0, days: "11" },
       { code: "K2", class: "K", ci: 6, days: "10" },
     ];
-    const st = [{ zh: "甲", en: "A" }, { zh: "乙", en: "B" }];
+    const st = [
+      { zh: "甲", en: "A" },
+      { zh: "乙", en: "B" },
+    ];
     const sched = {
       extra_stations: ["丙"],
       schedules: [
-        [[0, -1, 600, 0, 0], [1, 700, 700, 0, 300]],
-        [[1, -1, 1380, 0, 0], [2, 60, 60, 1, 120.5]],
+        [
+          [0, -1, 600, 0, 0],
+          [1, 700, 700, 0, 300],
+        ],
+        [
+          [1, -1, 1380, 0, 0],
+          [2, 60, 60, 1, 120.5],
+        ],
       ],
     } as any;
     const rows = buildNatRows(tt, st, sched);

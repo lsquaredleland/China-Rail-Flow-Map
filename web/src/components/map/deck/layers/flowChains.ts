@@ -40,7 +40,6 @@ export function pathColor(pd: Pick<DrawData, "rgba">, alphaK = 1) {
   };
 }
 
-
 /** `pd` with consecutive paths of the same count and colour joined into one
     path wherever exactly two of them meet at a point (so the joint is a mitre
     inside one path, with no seam), and every chain end pushed out by half its
@@ -90,7 +89,10 @@ export function chainedDraw(pd: DrawData, fitScale: number): DrawData {
       const y = other(x);
       if (y < 0) break;
       const q = y >> 1;
-      if (q === p0) { ring = true; break; }
+      if (q === p0) {
+        ring = true;
+        break;
+      }
       x = q * 2 + (1 - (y & 1)); // leave q through its other end
     }
     // x is the free end of the start path: traverse forward from it
@@ -155,7 +157,11 @@ export function chainedDraw(pd: DrawData, fitScale: number): DrawData {
   });
   const d: DrawData = {
     id: newDrawId(),
-    data: { length: chains.length, startIndices: starts, attributes: { getPath: { value: out.subarray(0, w), size: 2 } } },
+    data: {
+      length: chains.length,
+      startIndices: starts,
+      attributes: { getPath: { value: out.subarray(0, w), size: 2 } },
+    },
     n,
     rgba,
   };

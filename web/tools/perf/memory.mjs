@@ -16,9 +16,38 @@ import fs from "node:fs";
 import puppeteer from "puppeteer-core";
 import { launch, parseArgs, resolveBase, sleep } from "../common.mjs";
 
-const HOP = ["上海", "广州", "深圳", "成都", "重庆", "武汉", "西安", "杭州", "南京", "郑州",
-  "长沙", "天津", "济南", "合肥", "福州", "南昌", "昆明", "贵阳", "南宁", "沈阳",
-  "哈尔滨", "长春", "石家庄", "太原", "兰州", "乌鲁木齐", "厦门", "青岛", "大连", "苏州"];
+const HOP = [
+  "上海",
+  "广州",
+  "深圳",
+  "成都",
+  "重庆",
+  "武汉",
+  "西安",
+  "杭州",
+  "南京",
+  "郑州",
+  "长沙",
+  "天津",
+  "济南",
+  "合肥",
+  "福州",
+  "南昌",
+  "昆明",
+  "贵阳",
+  "南宁",
+  "沈阳",
+  "哈尔滨",
+  "长春",
+  "石家庄",
+  "太原",
+  "兰州",
+  "乌鲁木齐",
+  "厦门",
+  "青岛",
+  "大连",
+  "苏州",
+];
 
 const { pos, opt } = parseArgs(process.argv.slice(2), ["scenarios", "hop", "runs", "out", "browser-url"]);
 const scenarios = (opt.scenarios || "out,in,flip,hop,national").split(",");
@@ -40,18 +69,24 @@ async function run(name) {
   await pg.setViewport({ width: 1280, height: 800 });
   const dir = name === "in" ? "in" : "out";
   await pg.evaluateOnNewDocument((d) => {
-    try { localStorage.setItem("crfa-direction", d); } catch {}
+    try {
+      localStorage.setItem("crfa-direction", d);
+    } catch {}
   }, dir);
   const cdp = await pg.createCDPSession();
   await cdp.send("Runtime.enable");
-  let peakJs = 0, peakAll = 0, sampling = true;
+  let peakJs = 0,
+    peakAll = 0,
+    sampling = true;
   const sample = async () => {
     while (sampling) {
       try {
         const h = await cdp.send("Runtime.getHeapUsage");
         peakJs = Math.max(peakJs, h.usedSize);
         peakAll = Math.max(peakAll, h.usedSize + (h.backingStorageSize || 0));
-      } catch { /* navigation in progress */ }
+      } catch {
+        /* navigation in progress */
+      }
       await sleep(20);
     }
   };
@@ -95,9 +130,14 @@ async function run(name) {
   await cdp.send("HeapProfiler.collectGarbage");
   const h = await cdp.send("Runtime.getHeapUsage");
   const res = {
-    scenario: name, hopped, ms: Date.now() - t0, errors: errs,
-    peakJsMB: peakJs / 1e6, peakAllMB: peakAll / 1e6,
-    settledJsMB: h.usedSize / 1e6, settledAllMB: (h.usedSize + (h.backingStorageSize || 0)) / 1e6,
+    scenario: name,
+    hopped,
+    ms: Date.now() - t0,
+    errors: errs,
+    peakJsMB: peakJs / 1e6,
+    peakAllMB: peakAll / 1e6,
+    settledJsMB: h.usedSize / 1e6,
+    settledAllMB: (h.usedSize + (h.backingStorageSize || 0)) / 1e6,
     backingStorage: h.backingStorageSize !== undefined,
   };
   await ctx.close();
@@ -108,14 +148,22 @@ const rows = [];
 try {
   for (const s of scenarios) for (let r = 0; r < runs; r++) rows.push(await run(s));
 } finally {
-  if (opt["browser-url"]) await browser.disconnect(); else await browser.close();
+  if (opt["browser-url"]) await browser.disconnect();
+  else await browser.close();
   await close();
 }
 const f = (x) => x.toFixed(1).padStart(7);
 console.log(`\n${url}\nscenario   peak JS  peak JS+AB  settled JS  settled JS+AB  (MB)`);
 for (const r of rows) {
-  console.log(r.scenario.padEnd(9), f(r.peakJsMB), f(r.peakAllMB).padStart(11), f(r.settledJsMB).padStart(11),
-    f(r.settledAllMB).padStart(14), r.hopped ? ` hops ${r.hopped}` : "", r.errors.length ? ` ERR ${r.errors[0]}` : "");
+  console.log(
+    r.scenario.padEnd(9),
+    f(r.peakJsMB),
+    f(r.peakAllMB).padStart(11),
+    f(r.settledJsMB).padStart(11),
+    f(r.settledAllMB).padStart(14),
+    r.hopped ? ` hops ${r.hopped}` : "",
+    r.errors.length ? ` ERR ${r.errors[0]}` : "",
+  );
 }
 if (!rows.every((r) => r.backingStorage)) console.log("note: this Chrome has no backingStorageSize; JS+AB = JS");
 if (opt.out) fs.writeFileSync(opt.out, JSON.stringify(rows, null, 1));

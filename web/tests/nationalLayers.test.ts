@@ -2,13 +2,44 @@
 // layer props, and the ?natSynth load. No GPU.
 import { describe, expect, test } from "bun:test";
 import { pickNationalCity } from "../src/components/map/interaction";
-import { DATA_FMT, NAT_CITY_ALL_ZOOM, NAT_CITY_TOP, NAT_WIDTH_FACTOR, natCityTier, placeLabels, NAT_CITY_R_MIN, WIDTH_K, flowUnits, natCityCounts, natCityR, natPositions, natSelect, natTrainVM, stationR, tooltipHtml } from "../src/lib";
+import {
+  DATA_FMT,
+  NAT_CITY_ALL_ZOOM,
+  NAT_CITY_TOP,
+  NAT_WIDTH_FACTOR,
+  natCityTier,
+  placeLabels,
+  NAT_CITY_R_MIN,
+  WIDTH_K,
+  flowUnits,
+  natCityCounts,
+  natCityR,
+  natPositions,
+  natSelect,
+  natTrainVM,
+  stationR,
+  tooltipHtml,
+} from "../src/lib";
 import { nationalFlowsPair, propsOf } from "./fixture";
 import type { NatFilter } from "../src/lib";
 
 const NOF: NatFilter = { classes: [], hours: [], distBins: [], durBins: [], trainCodes: [], unit: "km" };
 import type { NationalTrainsData } from "../src/types";
-import { LABEL_TRAINS_PER_UNIT, maxDots, natView, nationalCityDots, nationalInfraLayers, nationalLabelPoints, nationalFlowLayers, nationalFrame, nationalHighlight, nationalKeep, nationalLayers, nationalTimeline, synthNational } from "../src/components/map/deck/layers/national";
+import {
+  LABEL_TRAINS_PER_UNIT,
+  maxDots,
+  natView,
+  nationalCityDots,
+  nationalInfraLayers,
+  nationalLabelPoints,
+  nationalFlowLayers,
+  nationalFrame,
+  nationalHighlight,
+  nationalKeep,
+  nationalLayers,
+  nationalTimeline,
+  synthNational,
+} from "../src/components/map/deck/layers/national";
 import { isoFlowAlpha, mapStyle } from "../src/lib";
 import { glowOf } from "../src/components/map/deck/layers/trains";
 import { nationalTrains, pack } from "./fixture";
@@ -30,7 +61,8 @@ describe("national layers", () => {
     const ref = new Float32Array(maxDots(tl) * 6);
     expect(f.count).toBe(natPositions(tl, atlas, 1095, ref));
     expect(f.pos.length).toBeGreaterThanOrEqual(f.count * 6);
-    let dwell = 0, moving = 0;
+    let dwell = 0,
+      moving = 0;
     for (let i = 0; i < f.count; i++) {
       const flags = f.pos[i * 6 + 5];
       const g = glowOf(["G", "K", ""][flags & 15], PAPER);
@@ -51,7 +83,8 @@ describe("national layers", () => {
     const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
     const [tails, dots, rings] = nationalLayers(f, false, false, PAPER);
     expect([tails.id, dots.id, rings.id]).toEqual(["nat-tails", "nat-trains", "nat-dwell"]);
-    const pos = (dots.props.data as { attributes: { getPosition: { stride: number; value: Float32Array } } }).attributes.getPosition;
+    const pos = (dots.props.data as { attributes: { getPosition: { stride: number; value: Float32Array } } }).attributes
+      .getPosition;
     expect([pos.stride, pos.value]).toEqual([24, f.pos]);
     expect(dots.props.pickable).toBe(false);
     expect(nationalLayers(f, true, false, PAPER)[1].props.pickable).toBe(true);
@@ -72,7 +105,8 @@ describe("national layers", () => {
     expect(s.n).toBe(tl.n * 2 + 5);
     expect(s.start[tl.n]).toBe(tl.start[0] + 37);
     expect(s.end[2 * tl.n + 4]).toBe(tl.end[4] + 74);
-    const a = new Float32Array(maxDots(s) * 6), b = new Float32Array(maxDots(tl) * 6);
+    const a = new Float32Array(maxDots(s) * 6),
+      b = new Float32Array(maxDots(tl) * 6);
     // copy k at m + 37k is the original at m
     const ca = natPositions(s, atlas, 600, a);
     const cb = natPositions(tl, atlas, 600, b);
@@ -97,13 +131,36 @@ describe("national layers", () => {
       const k = Math.ceil((tl.start[q] - 1095) / 1440);
       let first = i;
       while (first > 0 && f.qOf[first - 1] === q) first--;
-      const vm = natTrainVM(tl, atlas, data.schedules, q, 1095 + 1440 * (k + i - first), f.pos[i * 6], f.pos[i * 6 + 1], f.pos[i * 6 + 2], f.pos[i * 6 + 3]);
+      const vm = natTrainVM(
+        tl,
+        atlas,
+        data.schedules,
+        q,
+        1095 + 1440 * (k + i - first),
+        f.pos[i * 6],
+        f.pos[i * 6 + 1],
+        f.pos[i * 6 + 2],
+        f.pos[i * 6 + 3],
+      );
       expect(vm.code).toBe(atlas.data.train_table[tl.tIdx[q]].code);
       expect(vm.progressPct).toBeGreaterThanOrEqual(0);
       expect(vm.progressPct).toBeLessThanOrEqual(100);
       expect(vm.fromStation).not.toBe("");
       expect(!!vm.isDwelling).toBe((f.pos[i * 6 + 5] & 16) !== 0);
-      expect(tooltipHtml({ kind: "train", train: vm }, { data: atlas.data, cur: null as never, direction: "out", distUnit: "km", panelDest: null, style: mapStyle("paper", "light"), ferry: false })).toContain(vm.code);
+      expect(
+        tooltipHtml(
+          { kind: "train", train: vm },
+          {
+            data: atlas.data,
+            cur: null as never,
+            direction: "out",
+            distUnit: "km",
+            panelDest: null,
+            style: mapStyle("paper", "light"),
+            ferry: false,
+          },
+        ),
+      ).toContain(vm.code);
     }
   });
 });
@@ -124,12 +181,36 @@ describe("national class filter on the dots", () => {
   });
   test("frames hold only the selected classes' dots; the classes partition the all-class frame", () => {
     const all = nationalFrame(tl, atlas, 1095, 100, null, PAPER).count;
-    const g = nationalFrame(tl, atlas, 1095, 100, nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })), PAPER).count;
-    const rest = nationalFrame(tl, atlas, 1095, 100, nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["D", "C", "S", "Z", "T", "K", "plain"] })), PAPER).count;
+    const g = nationalFrame(
+      tl,
+      atlas,
+      1095,
+      100,
+      nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })),
+      PAPER,
+    ).count;
+    const rest = nationalFrame(
+      tl,
+      atlas,
+      1095,
+      100,
+      nationalKeep(
+        tl,
+        natSelect(atlas.data.train_table, null, { ...NOF, classes: ["D", "C", "S", "Z", "T", "K", "plain"] }),
+      ),
+      PAPER,
+    ).count;
     expect(g).toBeGreaterThan(0);
     expect(g).toBeLessThan(all);
     expect(g + rest).toBe(all);
-    const f = nationalFrame(tl, atlas, 1095, 100, nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })), PAPER);
+    const f = nationalFrame(
+      tl,
+      atlas,
+      1095,
+      100,
+      nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })),
+      PAPER,
+    );
     for (let i = 0; i < f.count; i++) expect(atlas.data.train_table[tl.tIdx[f.qOf[i]]].ci).toBe(0);
   });
 });
@@ -151,7 +232,15 @@ describe("national city circles", () => {
     },
   };
   test("a pack without cities draws none", () => {
-    expect(nationalCityDots(atlas, { ...nf, cities: undefined }, natCityCounts(nf, null, { ...NOF, classes: [] }, null), 0, 4)).toBeNull();
+    expect(
+      nationalCityDots(
+        atlas,
+        { ...nf, cities: undefined },
+        natCityCounts(nf, null, { ...NOF, classes: [] }, null),
+        0,
+        4,
+      ),
+    ).toBeNull();
   });
   test("radius from departures + arrivals, empty cities left out, class filter applied", () => {
     const d = nationalCityDots(atlas, nf, natCityCounts(nf, null, { ...NOF, classes: [] }, null), 0, 4)!;
@@ -161,14 +250,20 @@ describe("national city circles", () => {
     const g = nationalCityDots(atlas, nf, natCityCounts(nf, null, { ...NOF, classes: ["G"] }, null), 0, 4)!;
     expect([g.dep[0], g.arr[0]]).toEqual([100, 20]);
     expect(g.r[0]).toBeLessThan(d.r[0]);
-    expect(nationalCityDots(atlas, nf, natCityCounts(nf, null, { ...NOF, classes: ["D"] }, null), 0, 4)!.idx).toEqual([0]);
-    expect(nationalCityDots(atlas, nf, natCityCounts(nf, null, { ...NOF, classes: ["C"] }, null), 0, 4)!.idx).toEqual([]);
+    expect(nationalCityDots(atlas, nf, natCityCounts(nf, null, { ...NOF, classes: ["D"] }, null), 0, 4)!.idx).toEqual([
+      0,
+    ]);
+    expect(nationalCityDots(atlas, nf, natCityCounts(nf, null, { ...NOF, classes: ["C"] }, null), 0, 4)!.idx).toEqual(
+      [],
+    );
   });
   test("tooltip: city name, departures and arrivals", () => {
     const html = tooltipHtml({ kind: "natCity", idx: 0, dep: 1234, arr: 1 }, { data: atlas.data } as never);
     const c = atlas.data.city_table[0];
     expect(html).toContain("<span>" + c.zh + " " + c.en + "</span>");
-    expect(html).toContain("<div class='nc-cell'><div class='sc-n'>1,234</div><div class='tc-kicker'>departures</div></div>");
+    expect(html).toContain(
+      "<div class='nc-cell'><div class='sc-n'>1,234</div><div class='tc-kicker'>departures</div></div>",
+    );
     expect(html).toContain("<div class='nc-cell'><div class='sc-n'>1</div><div class='tc-kicker'>arrival</div></div>");
   });
 });
@@ -177,7 +272,17 @@ describe("national flow picking and circle size", () => {
   const pair = nationalFlowsPair();
   const nfReal = pair.flows;
   const view = natView(atlas, nfReal, null, NOF);
-  const out = nationalFlowLayers({ atlas, nf: nfReal, ne: null, minute: null, classes: [], view, style: mapStyle("paper", "light"), scale: 100, fitScale: 100 });
+  const out = nationalFlowLayers({
+    atlas,
+    nf: nfReal,
+    ne: null,
+    minute: null,
+    classes: [],
+    view,
+    style: mapStyle("paper", "light"),
+    scale: 100,
+    fitScale: 100,
+  });
   test("the flows come with a hairline pick proxy mapping paths to sections", () => {
     const pick = out.layers.find((l) => l.id === "pick-flows-national")!;
     expect(pick).toBeDefined();
@@ -189,7 +294,18 @@ describe("national flow picking and circle size", () => {
     expect(out.counts[idxToSec[0]]).toBe(Math.max(...Array.from(out.counts)));
   });
   test("an isolated train fades the flows (isoFlowAlpha) instead of hiding them", () => {
-    const faded = nationalFlowLayers({ atlas, nf: nfReal, ne: null, minute: null, classes: [], view, style: mapStyle("paper", "light"), scale: 100, fitScale: 100, alpha: isoFlowAlpha(mapStyle("paper", "light")) });
+    const faded = nationalFlowLayers({
+      atlas,
+      nf: nfReal,
+      ne: null,
+      minute: null,
+      classes: [],
+      view,
+      style: mapStyle("paper", "light"),
+      scale: 100,
+      fitScale: 100,
+      alpha: isoFlowAlpha(mapStyle("paper", "light")),
+    });
     expect(isoFlowAlpha(mapStyle("paper", "light"))).toBe(0.08);
     expect(isoFlowAlpha(mapStyle("paper", "dark"))).toBe(0.06);
     expect(faded.sections).toBe(out.sections);
@@ -199,7 +315,8 @@ describe("national flow picking and circle size", () => {
       return (propsOf(l).getColor as (d: unknown, i: { index: number }) => number[])(null, { index: 0 });
     };
     // faded towards the paper (white): lighter than the full-strength colour
-    const full = col(out.layers), fade = col(faded.layers);
+    const full = col(out.layers),
+      fade = col(faded.layers);
     expect(fade[0] + fade[1] + fade[2]).toBeGreaterThan(full[0] + full[1] + full[2]);
   });
   test("the hover highlight is one wider path on the hovered section", () => {
@@ -230,7 +347,13 @@ describe("national city tiers, labels and infrastructure", () => {
   const idx = Array.from({ length: n }, (_, i) => i);
   // city i has (i + 1) departures and none arriving: strictly ranked, all with trains
   const counts = { idx, dep: Uint32Array.from(idx, (i) => i + 1), arr: new Uint32Array(n) };
-  const nf = { fmt: DATA_FMT, trains: 0, total: [], by_class: [], cities: { idx, dep: [], arr: [], dep_by_class: [], arr_by_class: [] } };
+  const nf = {
+    fmt: DATA_FMT,
+    trains: 0,
+    total: [],
+    by_class: [],
+    cities: { idx, dep: [], arr: [], dep_by_class: [], arr_by_class: [] },
+  };
   const shown = (zoom: number) => nationalCityDots(atlas, nf, counts, 0, zoom)!;
 
   test("tier: the top 120 at the fit, monotone in zoom, every city by x4", () => {
@@ -247,7 +370,9 @@ describe("national city tiers, labels and infrastructure", () => {
     expect(natCityTier(80, 1)).toBe(80); // fewer cities than the top: all of them
   });
   test("the circles are the busiest cities, nested as the zoom grows", () => {
-    const a = shown(1), b = shown(2), c = shown(NAT_CITY_ALL_ZOOM);
+    const a = shown(1),
+      b = shown(2),
+      c = shown(NAT_CITY_ALL_ZOOM);
     expect(a.idx.length).toBe(Math.min(n, NAT_CITY_TOP));
     expect(c.idx.length).toBe(n);
     expect(a.idx[0]).toBe(n - 1); // the busiest first
@@ -280,7 +405,14 @@ describe("national city tiers, labels and infrastructure", () => {
     expect(pts.map((p) => p.idx)).toEqual(d.idx);
     const view = { scale: 10, tx: 0, ty: 500 };
     const place = (showDest: boolean) =>
-      placeLabels(pts, view, 5000, 5000, (t) => t.length * 6, { origin: null, panelDest: null, showDest, fitScale: 10, sk: 0, radius: (t) => natCityR(t * LABEL_TRAINS_PER_UNIT) });
+      placeLabels(pts, view, 5000, 5000, (t) => t.length * 6, {
+        origin: null,
+        panelDest: null,
+        showDest,
+        fitScale: 10,
+        sk: 0,
+        radius: (t) => natCityR(t * LABEL_TRAINS_PER_UNIT),
+      });
     expect(place(false)).toEqual([]);
     const on = place(true);
     expect(on.length).toBeGreaterThan(0);

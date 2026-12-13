@@ -84,17 +84,9 @@ export {
   requireFmt,
 } from "./decode";
 export type { Columns } from "./decode";
-export {
-  haversineKm,
-} from "./geo";
-export {
-  FLOW_CLASSES,
-  buildOrigin,
-} from "./origin";
-export {
-  trainDistAt,
-  trainSpeedFrac,
-} from "./timeline";
+export { haversineKm } from "./geo";
+export { FLOW_CLASSES, buildOrigin } from "./origin";
+export { trainDistAt, trainSpeedFrac } from "./timeline";
 export { buildNational, natMotion, natPositions, natState, natXY, requireNationalTrains } from "./national";
 export type { NatMotion } from "./national";
 export { natTrainVM } from "./natTrain";
@@ -128,16 +120,9 @@ export {
   requireNationalEntries,
   requireNationalFlows,
 } from "./nationalFlows";
-export {
-  destWindow,
-  stopArrivalTimes,
-  trainShownAt,
-} from "./stopEffects";
+export { destWindow, stopArrivalTimes, trainShownAt } from "./stopEffects";
 export type { DestWindow } from "./stopEffects";
-export {
-  filterOrigin,
-  filterOriginByClasses,
-} from "./filter";
+export { filterOrigin, filterOriginByClasses } from "./filter";
 export {
   fitCountryView,
   fitExtentView,
@@ -169,20 +154,8 @@ export {
   pickableChords,
   pickableFlows,
 } from "./mapModel";
-export type {
-  FlowItem,
-  FlowPass,
-  InfraPass,
-  ModelCaches,
-  ModelState,
-} from "./mapModel";
-export {
-  getSelCache,
-  isTrainShown,
-  isolatedCityIdxs,
-  originIsolatedCities,
-  stationStates,
-} from "./mapModel";
+export type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "./mapModel";
+export { getSelCache, isTrainShown, isolatedCityIdxs, originIsolatedCities, stationStates } from "./mapModel";
 export type { SelCache, SelInput, StationInput, StationState } from "./mapModel";
 export { CLOSEUP_Z, cityStations, dotPlaces, retarget, scaleOfZoom, splitK, splitRadius } from "./closeups";
 export type { CloseupStation, DotPlace, SplitAnim } from "./closeups";

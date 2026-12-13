@@ -2,8 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { mapKeyAction } from "../src/components/map/keyboard";
 
-const k = (key: string, mods: Partial<{ shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }> = {}) =>
-  mapKeyAction({ key, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...mods });
+const k = (
+  key: string,
+  mods: Partial<{ shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }> = {},
+) => mapKeyAction({ key, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...mods });
 
 describe("map keys", () => {
   test("arrows and WASD pan", () => {

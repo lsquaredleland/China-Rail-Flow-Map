@@ -1,13 +1,6 @@
 /* Display strings: city names, HTML escaping, clock / duration / distance
    formatting and the tooltip row builders. */
-import type {
-  DecodedAtlas,
-  DestVM,
-  DistUnit,
-  ScheduleStop,
-  SchedulesData,
-  SrcVM,
-} from "../types";
+import type { DecodedAtlas, DestVM, DistUnit, ScheduleStop, SchedulesData, SrcVM } from "../types";
 
 /* ---------- names & escaping ---------- */
 
@@ -32,10 +25,7 @@ const trainOriginIndex = new WeakMap<object, Map<string, number[]>>();
 /** Train code (lowercased) -> origin indices whose dep rows (outbound) or
     arr rows (inbound) include it. Built once per atlas and direction; call
     only after that direction's tables have loaded. */
-export function trainOrigins(
-  atlas: DecodedAtlas,
-  dir: "out" | "in",
-): Map<string, number[]> {
+export function trainOrigins(atlas: DecodedAtlas, dir: "out" | "in"): Map<string, number[]> {
   const key = dir === "out" ? atlas.data.origins : atlas.data.train_table;
   const cached = trainOriginIndex.get(key);
   if (cached) return cached;
@@ -59,12 +49,8 @@ export function trainOrigins(
 export function esc(s: string): string {
   // Defensive: untyped pack strings may arrive as numbers at runtime.
   // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-
 
 /** How a station's two names read: "zh-en" 重庆北 Chongqing North, "en-zh"
     Chongqing North 重庆北, "zh-paren" 重庆北 (Chongqing North). One name when
@@ -100,9 +86,7 @@ export function formatHoursLabel(hours: number[]): string {
     return `${pad2(h)}:00–${pad2(h + 1)}:00`;
   }
   const sorted = [...hours].sort((a, b) => a - b);
-  const isConsecutive = sorted.every(
-    (h, i) => i === 0 || h === sorted[i - 1] + 1,
-  );
+  const isConsecutive = sorted.every((h, i) => i === 0 || h === sorted[i - 1] + 1);
   if (isConsecutive) {
     return `${pad2(sorted[0])}:00–${pad2(sorted[sorted.length - 1] + 1)}:00`;
   }
@@ -123,8 +107,7 @@ export function fmtClock(m: number | null | undefined): string {
 // as an em dash.
 export function fmtDist(km: number | null | undefined, unit: DistUnit): string {
   if (km === null || km === undefined || km < 0 || isNaN(km)) return "—";
-  if (unit === "mi")
-    return Math.round(km * 0.621371).toLocaleString("en-US") + " mi";
+  if (unit === "mi") return Math.round(km * 0.621371).toLocaleString("en-US") + " mi";
   return km.toLocaleString("en-US") + " km";
 }
 
@@ -134,11 +117,7 @@ export function fmtSpeed(kmh: number, unit: DistUnit): string {
 }
 
 /** The fact rows shared by the hover city card and the pinned detail panel. */
-export function stationRows(
-  c: DestVM,
-  originEn: string,
-  unit: DistUnit,
-): [string, string][] {
+export function stationRows(c: DestVM, originEn: string, unit: DistUnit): [string, string][] {
   return [
     ["Direct trains / day", String(c.trains)],
     ["of which fast (G/D/C/S)", String(c.fast)],
@@ -151,11 +130,7 @@ export function stationRows(
 }
 
 /** The mirrored fact rows for a source city in inbound mode. */
-export function sourceRows(
-  c: SrcVM,
-  destEn: string,
-  unit: DistUnit,
-): [string, string][] {
+export function sourceRows(c: SrcVM, destEn: string, unit: DistUnit): [string, string][] {
   return [
     ["Direct trains / day", String(c.trains)],
     ["of which fast (G/D/C/S)", String(c.fast)],
@@ -185,15 +160,12 @@ export function formatScheduleStops(
       stEn = stationTable[stIdx].en;
     } else {
       const extraIdx = stIdx - stationTable.length;
-      stZh =
-        schedulesData.extra_stations[extraIdx] ||
-        (extraIdx >= 0 ? `Station ${stIdx}` : "");
+      stZh = schedulesData.extra_stations[extraIdx] || (extraIdx >= 0 ? `Station ${stIdx}` : "");
       stEn = stZh;
     }
     const arr = arrMins >= 0 ? fmtClock(arrMins) : "—";
     const dep = depMins >= 0 ? fmtClock(depMins) : "—";
-    const dwellMins =
-      arrMins >= 0 && depMins >= 0 ? Math.max(0, depMins - arrMins) : 0;
+    const dwellMins = arrMins >= 0 && depMins >= 0 ? Math.max(0, depMins - arrMins) : 0;
     return {
       stIdx,
       stZh,
