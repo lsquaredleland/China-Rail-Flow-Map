@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import Histograms, { Chart } from "../src/components/Histograms";
 import type { HistRow } from "../src/lib";
+import { emptyFilters } from "../src/hooks/filters";
 
 describe("Histograms component", () => {
   test("renders 3 figures for outbound departures", () => {
@@ -54,7 +55,9 @@ describe("Histograms component", () => {
       { time: "08:15", distKm: 100, dur: 60, cls: "G" },
       { time: "12:00", distKm: 200, dur: 120, cls: "D" },
     ];
-    const h = renderToStaticMarkup(<Histograms rows={rows} where="China" unit="km" direction="out" selectedHour={8} />);
+    const h = renderToStaticMarkup(
+      <Histograms rows={rows} where="China" unit="km" direction="out" filters={{ ...emptyFilters(), hours: [8] }} />,
+    );
     expect(h).toContain("is-selected");
     expect(h).toContain("is-dimmed");
     expect(h).toContain("Click to clear filter");
@@ -69,7 +72,13 @@ describe("Histograms component", () => {
     expect(all).toContain("08:00–09:00 · 2 trains");
 
     const gOnly = renderToStaticMarkup(
-      <Histograms rows={rows} where="China" unit="km" direction="out" selectedClasses={["G"]} />,
+      <Histograms
+        rows={rows}
+        where="China"
+        unit="km"
+        direction="out"
+        filters={{ ...emptyFilters(), classes: ["G"] }}
+      />,
     );
     // Sub-bar / filtered count indicates 1 G train out of 2 total
     expect(gOnly).toContain("1 G (of 2 trains)");

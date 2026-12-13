@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type Dispatch } from "react";
 import type { CityPointVM, Direction, DistBinFilter, DistUnit, DurBinFilter } from "../types";
 import type { HistRow } from "../lib";
+import { emptyFilters } from "../hooks/filters";
+import type { FilterAction, FilterState } from "../hooks/filters";
 
 export type { DistBinFilter, DurBinFilter };
 
@@ -14,19 +16,10 @@ interface Props {
   unit: DistUnit;
   direction: Direction;
   panelCity?: Pick<CityPointVM, "en"> | null | undefined;
-  selectedClasses?: string[] | undefined;
-  selectedHour?: number | null | undefined;
-  selectedHours?: number[] | undefined;
-  onSelectHour?: ((hour: number | null) => void) | undefined;
-  onSelectHours?: ((hours: number[]) => void) | undefined;
-  selectedDistBin?: DistBinFilter | null | undefined;
-  selectedDistBins?: DistBinFilter[] | undefined;
-  onSelectDistBin?: ((bin: DistBinFilter | null) => void) | undefined;
-  onSelectDistBins?: ((bins: DistBinFilter[]) => void) | undefined;
-  selectedDurBin?: DurBinFilter | null | undefined;
-  selectedDurBins?: DurBinFilter[] | undefined;
-  onSelectDurBin?: ((bin: DurBinFilter | null) => void) | undefined;
-  onSelectDurBins?: ((bins: DurBinFilter[]) => void) | undefined;
+  /** The class and histogram filters (none when absent). */
+  filters?: FilterState | undefined;
+  /** Bar clicks dispatch the filter actions; without it the bars do nothing. */
+  dispatch?: Dispatch<FilterAction> | undefined;
 }
 
 const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif';
@@ -224,6 +217,8 @@ function trainsWord(n: number): string {
   return n === 1 ? " train" : " trains";
 }
 
+const NO_FILTERS: FilterState = emptyFilters();
+
 export default function Histograms({
   rows,
   subRows,
@@ -231,43 +226,13 @@ export default function Histograms({
   unit,
   direction,
   panelCity,
-  selectedClasses,
-  selectedHour,
-  selectedHours,
-  onSelectHour,
-  onSelectHours,
-  selectedDistBin,
-  selectedDistBins,
-  onSelectDistBin,
-  onSelectDistBins,
-  selectedDurBin,
-  selectedDurBins,
-  onSelectDurBin,
-  onSelectDurBins,
+  filters = NO_FILTERS,
+  dispatch,
 }: Props) {
   const inbound = direction === "in";
-  const hasClassFilter = !!selectedClasses && selectedClasses.length > 0;
+  const { classes: selectedClasses, hours: activeHours, distBins: activeDistBins, durBins: activeDurBins } = filters;
+  const hasClassFilter = selectedClasses.length > 0;
   const clsText = hasClassFilter ? selectedClasses.map((c) => (c === "plain" ? "普" : c)).join("/") : "";
-
-  // Memoised so the histogram memo below (which depends on them) hits when the
-  // selection has not changed; plain arrays would be new on every render.
-  const activeHours = useMemo(
-    () =>
-      selectedHours !== undefined
-        ? selectedHours
-        : selectedHour !== null && selectedHour !== undefined
-          ? [selectedHour]
-          : [],
-    [selectedHours, selectedHour],
-  );
-  const activeDistBins = useMemo(
-    () => (selectedDistBins !== undefined ? selectedDistBins : selectedDistBin ? [selectedDistBin] : []),
-    [selectedDistBins, selectedDistBin],
-  );
-  const activeDurBins = useMemo(
-    () => (selectedDurBins !== undefined ? selectedDurBins : selectedDurBin ? [selectedDurBin] : []),
-    [selectedDurBins, selectedDurBin],
-  );
 
   const lastHourRef = useRef<number | null>(null);
   const lastDistRef = useRef<number | null>(null);
@@ -505,120 +470,66 @@ export default function Histograms({
       : null;
 
   const handleHourClick = (h: number, e: React.MouseEvent) => {
-    if (onSelectHours) {
-      if (e.shiftKey && lastHourRef.current !== null) {
-        const start = Math.min(lastHourRef.current, h);
-        const end = Math.max(lastHourRef.current, h);
-        const range: number[] = [];
-        for (let i = start; i <= end; i++) range.push(i);
-        onSelectHours(range);
-      } else if (e.metaKey || e.ctrlKey) {
-        const next = activeHours.includes(h)
-          ? activeHours.filter((item) => item !== h)
-          : [...activeHours, h].sort((a, b) => a - b);
-        onSelectHours(next);
-        lastHourRef.current = h;
-      } else {
-        if (activeHours.length === 1 && activeHours[0] === h) {
-          onSelectHours([]);
-          lastHourRef.current = null;
-        } else {
-          onSelectHours([h]);
-          lastHourRef.current = h;
-        }
-      }
-    } else if (onSelectHour) {
-      onSelectHour(selectedHour === h ? null : h);
+    if (!dispatch) return;
+    if (e.shiftKey && lastHourRef.current !== null) {
+      const start = Math.min(lastHourRef.current, h);
+      const end = Math.max(lastHourRef.current, h);
+      const range: number[] = [];
+      for (let i = start; i <= end; i++) range.push(i);
+      dispatch({ type: "setHours", hours: range });
+    } else if (e.metaKey || e.ctrlKey) {
+      dispatch({ type: "toggleHour", hour: h });
+      lastHourRef.current = h;
+    } else {
+      // A plain click on the only selected bar clears it.
+      lastHourRef.current = activeHours.length === 1 && activeHours[0] === h ? null : h;
+      dispatch({ type: "selectHour", hour: h });
     }
   };
 
   const handleDistClick = (b: number, e: React.MouseEvent) => {
-    if (onSelectDistBins) {
-      const makeBin = (binIdx: number): DistBinFilter => ({
-        bin: binIdx,
-        nb: distNb,
-        size: distBinSize,
-        label: distRanges[binIdx] || `${binIdx * distBinSize}–${(binIdx + 1) * distBinSize} ${unit}`,
-      });
-      if (e.shiftKey && lastDistRef.current !== null) {
-        const start = Math.min(lastDistRef.current, b);
-        const end = Math.max(lastDistRef.current, b);
-        const range: DistBinFilter[] = [];
-        for (let i = start; i <= end; i++) range.push(makeBin(i));
-        onSelectDistBins(range);
-      } else if (e.metaKey || e.ctrlKey) {
-        const exists = activeDistBins.some((item) => item.bin === b);
-        const next = exists
-          ? activeDistBins.filter((item) => item.bin !== b)
-          : [...activeDistBins, makeBin(b)].sort((x, y) => x.bin - y.bin);
-        onSelectDistBins(next);
-        lastDistRef.current = b;
-      } else {
-        const isSingle = activeDistBins.length === 1 && activeDistBins[0].bin === b;
-        if (isSingle) {
-          onSelectDistBins([]);
-          lastDistRef.current = null;
-        } else {
-          onSelectDistBins([makeBin(b)]);
-          lastDistRef.current = b;
-        }
-      }
-    } else if (onSelectDistBin) {
-      if (selectedDistBin && selectedDistBin.bin === b) {
-        onSelectDistBin(null);
-      } else {
-        onSelectDistBin({
-          bin: b,
-          nb: distNb,
-          size: distBinSize,
-          label: distRanges[b],
-        });
-      }
+    if (!dispatch) return;
+    const makeBin = (binIdx: number): DistBinFilter => ({
+      bin: binIdx,
+      nb: distNb,
+      size: distBinSize,
+      label: distRanges[binIdx] || `${binIdx * distBinSize}–${(binIdx + 1) * distBinSize} ${unit}`,
+    });
+    if (e.shiftKey && lastDistRef.current !== null) {
+      const start = Math.min(lastDistRef.current, b);
+      const end = Math.max(lastDistRef.current, b);
+      const range: DistBinFilter[] = [];
+      for (let i = start; i <= end; i++) range.push(makeBin(i));
+      dispatch({ type: "setDistBins", bins: range });
+    } else if (e.metaKey || e.ctrlKey) {
+      dispatch({ type: "toggleDistBin", bin: makeBin(b) });
+      lastDistRef.current = b;
+    } else {
+      lastDistRef.current = activeDistBins.length === 1 && activeDistBins[0].bin === b ? null : b;
+      dispatch({ type: "selectDistBin", bin: makeBin(b) });
     }
   };
 
   const handleDurClick = (b: number, e: React.MouseEvent) => {
-    if (onSelectDurBins) {
-      const makeBin = (binIdx: number): DurBinFilter => ({
-        bin: binIdx,
-        nb: durNb,
-        size: durBinSize,
-        label: durRanges[binIdx] || `${binIdx}h–${binIdx + 1}h`,
-      });
-      if (e.shiftKey && lastDurRef.current !== null) {
-        const start = Math.min(lastDurRef.current, b);
-        const end = Math.max(lastDurRef.current, b);
-        const range: DurBinFilter[] = [];
-        for (let i = start; i <= end; i++) range.push(makeBin(i));
-        onSelectDurBins(range);
-      } else if (e.metaKey || e.ctrlKey) {
-        const exists = activeDurBins.some((item) => item.bin === b);
-        const next = exists
-          ? activeDurBins.filter((item) => item.bin !== b)
-          : [...activeDurBins, makeBin(b)].sort((x, y) => x.bin - y.bin);
-        onSelectDurBins(next);
-        lastDurRef.current = b;
-      } else {
-        const isSingle = activeDurBins.length === 1 && activeDurBins[0].bin === b;
-        if (isSingle) {
-          onSelectDurBins([]);
-          lastDurRef.current = null;
-        } else {
-          onSelectDurBins([makeBin(b)]);
-          lastDurRef.current = b;
-        }
-      }
-    } else if (onSelectDurBin) {
-      if (selectedDurBin && selectedDurBin.bin === b) {
-        onSelectDurBin(null);
-      } else {
-        onSelectDurBin({
-          bin: b,
-          nb: durNb,
-          size: durBinSize,
-          label: durRanges[b],
-        });
-      }
+    if (!dispatch) return;
+    const makeBin = (binIdx: number): DurBinFilter => ({
+      bin: binIdx,
+      nb: durNb,
+      size: durBinSize,
+      label: durRanges[binIdx] || `${binIdx}h–${binIdx + 1}h`,
+    });
+    if (e.shiftKey && lastDurRef.current !== null) {
+      const start = Math.min(lastDurRef.current, b);
+      const end = Math.max(lastDurRef.current, b);
+      const range: DurBinFilter[] = [];
+      for (let i = start; i <= end; i++) range.push(makeBin(i));
+      dispatch({ type: "setDurBins", bins: range });
+    } else if (e.metaKey || e.ctrlKey) {
+      dispatch({ type: "toggleDurBin", bin: makeBin(b) });
+      lastDurRef.current = b;
+    } else {
+      lastDurRef.current = activeDurBins.length === 1 && activeDurBins[0].bin === b ? null : b;
+      dispatch({ type: "selectDurBin", bin: makeBin(b) });
     }
   };
 
@@ -646,7 +557,6 @@ export default function Histograms({
           titles={hourTitles}
           barClass="bar-h"
           subBarClass="bar-h-sub"
-          selectedBin={selectedHour}
           selectedBins={activeHours}
           onSelectBin={handleHourClick}
           ariaLabel={
@@ -685,7 +595,6 @@ export default function Histograms({
           titles={distTitles}
           barClass="bar-d"
           subBarClass="bar-d-sub"
-          selectedBin={selectedDistBin ? selectedDistBin.bin : null}
           selectedBins={activeDistBins.map((b) => b.bin)}
           onSelectBin={handleDistClick}
           ariaLabel={
@@ -730,7 +639,6 @@ export default function Histograms({
             const h = (i * durBinSize) / 60;
             return h < 4 ? "bar-t-sub bar-t-petrol" : h < 12 ? "bar-t-sub bar-t-saffron" : "bar-t-sub bar-t-ultra";
           }}
-          selectedBin={selectedDurBin ? selectedDurBin.bin : null}
           selectedBins={activeDurBins.map((b) => b.bin)}
           onSelectBin={handleDurClick}
           ariaLabel={

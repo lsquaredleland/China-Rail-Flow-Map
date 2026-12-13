@@ -104,9 +104,10 @@ export default function App() {
   );
 
   const filters = useFilters(cur, distUnit);
-  const { viewCur, selectedClasses, setSelectedClasses, clearFilters } = filters;
+  const { viewCur, dispatch: dispatchFilters } = filters;
+  const { classes: selectedClasses, trainCodes: selectedTrainCodes } = filters.filters;
   // National mode's filters: class plus the index-answered ones.
-  const { hours, distBins, durBins, selectedTrainCodes } = filters;
+  const { hours, distBins, durBins } = filters;
   const natFilter: NatFilter = useMemo(
     () => ({ classes: selectedClasses, hours, distBins, durBins, trainCodes: selectedTrainCodes, unit: distUnit }),
     [selectedClasses, hours, distBins, durBins, selectedTrainCodes, distUnit],
@@ -136,7 +137,7 @@ export default function App() {
     direction,
     outTablesReady,
     inTablesReady,
-    setSelectedClasses,
+    dispatchFilters,
     mapRef,
     national,
   });
@@ -239,7 +240,7 @@ export default function App() {
   /* ---------- actions ---------- */
   const selectOrigin = (idx: number) => {
     setPanelCity(null);
-    clearFilters();
+    dispatchFilters({ type: "clearAll" });
     setOriginIdx(idx);
     syncUrl(idx);
     const o = atlas?.data.origins[idx];
@@ -271,7 +272,7 @@ export default function App() {
       const nextIdx = origins.findIndex((o) => o.zh === d.zh);
       if (nextIdx >= 0) {
         selectOrigin(nextIdx);
-        setSelectedClasses([]);
+        dispatchFilters({ type: "setClasses", classes: [] });
         mapRef.current?.fitCountry();
       } else {
         setPanelCity(null);
@@ -295,7 +296,7 @@ export default function App() {
       ensureOutTables();
     }
     setPanelCity(null);
-    clearFilters();
+    dispatchFilters({ type: "clearAll" });
     prefs.setDirection(d);
     track("direction_switch", { direction: d });
   };
@@ -347,7 +348,7 @@ export default function App() {
           distUnit={distUnit}
           selectedClasses={selectedClasses}
           hasHistFilter={filters.hasHistFilter}
-          selectedTrainCodes={filters.selectedTrainCodes}
+          selectedTrainCodes={selectedTrainCodes}
           outTablesReady={outTablesReady}
           inTablesReady={inTablesReady}
           trainCount={national && natStats ? natStats.trains : atlas ? atlas.data.train_table.length : 0}
@@ -363,10 +364,10 @@ export default function App() {
           direction={direction}
           onSetDirection={setDirection}
           selectedClasses={selectedClasses}
-          onClearClasses={() => setSelectedClasses([])}
+          onClearClasses={() => dispatchFilters({ type: "setClasses", classes: [] })}
           onToggleClass={(cls) => {
             if (!selectedClasses.includes(cls)) track("class_filter", { train_class: cls });
-            filters.toggleClass(cls);
+            dispatchFilters({ type: "toggleClass", cls });
           }}
           availableClasses={availableClasses}
           panelCity={panelCity}
@@ -402,9 +403,7 @@ export default function App() {
           }}
           activeFilterCount={
             selectedClasses.length +
-            [filters.hours, filters.distBins, filters.durBins, filters.selectedTrainCodes].filter(
-              (a) => a && a.length > 0,
-            ).length
+            [hours, distBins, durBins, selectedTrainCodes].filter((a) => a && a.length > 0).length
           }
         />
 
@@ -454,25 +453,16 @@ export default function App() {
           )}
           <ActiveFilterBar
             classes={selectedClasses}
-            hours={filters.hours}
-            distBins={filters.distBins}
-            durBins={filters.durBins}
-            trainCodes={filters.selectedTrainCodes}
-            onClearClass={(cls) => setSelectedClasses((prev) => prev.filter((c) => c !== cls))}
-            onClearHours={() => {
-              filters.setSelectedHours([]);
-              filters.setSelectedHour(null);
-            }}
-            onClearDist={() => {
-              filters.setSelectedDistBins([]);
-              filters.setSelectedDistBin(null);
-            }}
-            onClearDur={() => {
-              filters.setSelectedDurBins([]);
-              filters.setSelectedDurBin(null);
-            }}
-            onClearTrains={() => filters.setSelectedTrainCodes([])}
-            onClearAll={clearFilters}
+            hours={hours}
+            distBins={distBins}
+            durBins={durBins}
+            trainCodes={selectedTrainCodes}
+            onClearClass={(cls) => dispatchFilters({ type: "removeClass", cls })}
+            onClearHours={() => dispatchFilters({ type: "setHours", hours: [] })}
+            onClearDist={() => dispatchFilters({ type: "setDistBins", bins: [] })}
+            onClearDur={() => dispatchFilters({ type: "setDurBins", bins: [] })}
+            onClearTrains={() => dispatchFilters({ type: "setTrainCodes", codes: [] })}
+            onClearAll={() => dispatchFilters({ type: "clearAll" })}
           />
           <DestinationPanel
             point={national ? natPoint : panelCity}
@@ -533,35 +523,21 @@ export default function App() {
         unit={distUnit}
         direction={direction}
         panelCity={panelCity}
-        selectedClasses={selectedClasses}
-        onSelectClasses={setSelectedClasses}
+        filters={filters.filters}
+        dispatch={dispatchFilters}
         outTablesReady={outTablesReady}
         inTablesReady={inTablesReady}
         atlas={atlas}
         onSelectOrigin={selectOrigin}
         onClearFilter={() => {
           closePanel();
-          filters.setSelectedTrainCodes([]);
+          dispatchFilters({ type: "setTrainCodes", codes: [] });
         }}
         onSelectTrain={openTrain}
         onToggleIsolate={toggleIsolate}
         isolatedTrainCode={isolatedTrainCode}
         onClearTrainIsolation={() => setIsolatedTrainCode(null)}
         onSelectCity={(c) => handleSelectDest(c)}
-        selectedHour={filters.selectedHour}
-        selectedHours={filters.selectedHours}
-        onSelectHour={filters.setSelectedHour}
-        onSelectHours={filters.setSelectedHours}
-        selectedDistBin={filters.selectedDistBin}
-        selectedDistBins={filters.selectedDistBins}
-        onSelectDistBin={filters.setSelectedDistBin}
-        onSelectDistBins={filters.setSelectedDistBins}
-        selectedDurBin={filters.selectedDurBin}
-        selectedDurBins={filters.selectedDurBins}
-        onSelectDurBin={filters.setSelectedDurBin}
-        onSelectDurBins={filters.setSelectedDurBins}
-        selectedTrainCodes={filters.selectedTrainCodes}
-        onSelectTrainCodes={filters.setSelectedTrainCodes}
       />
 
       <footer id="pageFooter">{atlas ? atlas.data.about : ""}</footer>
