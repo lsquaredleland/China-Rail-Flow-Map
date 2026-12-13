@@ -48,8 +48,19 @@ interface RawChord {
   g: string; // encoded straight-line geometry
 }
 
-/** [section index, trains/day, g?, d?, c?, s?, z?, t?, k?, plain?] */
-export type RawFlow = number[];
+/** [section index, trains/day, then per-class trains/day g, d, c, s, z, t, k, plain]; column names in lib/pack/columns.ts. */
+export type RawFlow = [
+  sec: number,
+  trains: number,
+  g?: number,
+  d?: number,
+  c?: number,
+  s?: number,
+  z?: number,
+  t?: number,
+  k?: number,
+  plain?: number,
+];
 
 /** One train calling at a destination city:
     [dep index into the same origin's deps, arrival minutes at the city,
@@ -57,7 +68,7 @@ export type RawFlow = number[];
      1 if the train terminates in this city else 0,
      optional sec_cnt (number of section indices from origin to this stop)].
     Clock times are integer minutes since midnight. */
-export type RawCall = [number, number, number, number, number, number?];
+export type RawCall = [dep: number, arrMin: number, depMin: number, dayOff: number, term: number, secCnt?: number];
 
 /** [city index, trains, fast, terminating, fastest min, median min, crow km, rail km]
     rail km is -1 when unknown (e.g. Hong Kong's unrouted tunnel leg). */
@@ -72,7 +83,15 @@ type RawSrc = RawDest;
      arrival minutes in the origin city, arrival day offset from boarding day,
      1 if the train originates in the source city else 0, boarding-station index,
      optional sec_cnt (number of section indices from boarding stop to origin)]. */
-export type RawInCall = [number, number, number, number, number, number, number?];
+export type RawInCall = [
+  arr: number,
+  boardMin: number,
+  arrMin: number,
+  dayOff: number,
+  started: number,
+  boardSta: number,
+  secCnt?: number,
+];
 
 /** One train arriving in the origin city, positional:
     [train-table index, origin-station index (where the train truly starts),
@@ -80,14 +99,34 @@ export type RawInCall = [number, number, number, number, number, number, number?
      arrival-station index in this city, arrival minutes in this city,
      duration minutes origin to this city, stops before this city,
      rail journey km from the origin; -1 when unknown]. */
-export type RawArr = [number, number, number, number, number, number, number, number, number];
+export type RawArr = [
+  train: number,
+  fromSta: number,
+  fromCity: number,
+  depMin: number,
+  arrSta: number,
+  arrMin: number,
+  dur: number,
+  stops: number,
+  km: number,
+];
 
 /** One train departing the origin city, positional:
     [train-table index, from-station index, departure minutes,
      to-station index, to-city index, arrival minutes,
      duration minutes, stops,
      exact journey distance by rail to the final stop; -1 when any leg is unrouted]. */
-export type RawDep = [number, number, number, number, number, number, number, number, number];
+export type RawDep = [
+  train: number,
+  fromSta: number,
+  depMin: number,
+  toSta: number,
+  toCity: number,
+  arrMin: number,
+  dur: number,
+  stops: number,
+  km: number,
+];
 
 /** One origin city, assembled by merging four staged files by index:
     the identity + outbound map fields ship in atlas-v2-out-map.json,

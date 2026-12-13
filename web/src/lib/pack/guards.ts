@@ -1,0 +1,122 @@
+/* Structural guards for the origin pack files, run once per file at load.
+   Each check is O(1) or O(origins): the required keys exist, the arrays
+   have the lengths the format ties together, and `fmt` matches. No row is
+   validated (the files are tens of MB). A failure throws a FmtError, the
+   error the load path already reports as "rebuild the data pack". */
+import type { InMapData, OutMapData, SharedData } from "../../types";
+import { requireFmt } from "../decode";
+import type { Columns } from "../decode";
+import { CALL, DEP, IN_CALL } from "./columns";
+
+type Obj = Record<string, unknown>;
+
+function fail(url: string, what: string): never {
+  const err = new Error(`${url}: ${what}; rebuild the data pack`);
+  err.name = "FmtError";
+  throw err;
+}
+
+function isObj(d: unknown): d is Obj {
+  return typeof d === "object" && d !== null && !Array.isArray(d);
+}
+
+function arrays(o: Obj, keys: readonly string[]): boolean {
+  return keys.every((k) => Array.isArray(o[k]));
+}
+
+/** An object whose `fmt` is the supported pack format. */
+function header(d: unknown, url: string): Obj {
+  if (!isObj(d)) fail(url, "not a pack object");
+  requireFmt(d["fmt"], url);
+  return d;
+}
+
+/** Throw a FmtError unless `d` is a JSON pack file of the supported format.
+    Header only: the file's own guard (requireNational*, octi) checks the rest. */
+// T names the file being loaded; only its header is checked here.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
+export function requirePackHeader<T>(d: unknown, url: string): asserts d is T {
+  header(d, url);
+}
+
+const SHARED_TABLES = [
+  "city_table",
+  "station_table",
+  "train_table",
+  "sections",
+  "in_sections",
+  "network",
+  "throats",
+] as const;
+
+/** Throw a FmtError unless `d` is an atlas-v2-shared.json: every table present. */
+export function requireShared(d: unknown, url: string): asserts d is SharedData {
+  const o = header(d, url);
+  if (!arrays(o, SHARED_TABLES)) fail(url, `shared pack needs ${SHARED_TABLES.join(", ")}`);
+}
+
+/** `origins`: a non-empty array of objects that each carry `keys` as arrays. */
+function requireOrigins(o: Obj, keys: readonly string[], url: string): void {
+  const origins = o["origins"];
+  const ok = Array.isArray(origins) && origins.length > 0 && origins.every((x) => isObj(x) && arrays(x, keys));
+  if (!ok) fail(url, `every origin needs ${keys.join(", ")}`);
+}
+
+/** Throw a FmtError unless `d` is an atlas-v2-out-map.json. */
+export function requireOutMap(d: unknown, url: string): asserts d is OutMapData {
+  requireOrigins(header(d, url), ["dests", "flows", "chords"], url);
+}
+
+/** Throw a FmtError unless `d` is an atlas-v2-in-map.json. */
+export function requireInMap(d: unknown, url: string): asserts d is InMapData {
+  requireOrigins(header(d, url), ["srcs", "in_flows"], url);
+}
+
+/** Throw a FmtError unless `t` is the `pack` tables file ("out-tables" or
+    "in-tables"): its columns present with their widths, and every offset
+    column as long as the table it indexes (docs/PACK_FORMAT.md). */
+function requireTables(t: Columns, pack: "out-tables" | "in-tables", url: string): void {
+  requireFmt(t.fmt, url);
+  if (t.pack !== pack) fail(url, `expected ${pack}, got ${t.pack}`);
+  const out = pack === "out-tables";
+  const [rowsKey, markKey, listsKey] = out ? ["deps", "dep_off", "calls"] : ["arrs", "arr_len", "in_calls"];
+  const rowWidth = Object.keys(DEP).length; // RawDep and RawArr are both 9 wide
+  const callWidth = Object.keys(out ? CALL : IN_CALL).length;
+  const col = (name: string, width = 1) => {
+    const c = t.cols[name];
+    if (!c || c.width !== width) fail(url, `no ${name} column of width ${width}`);
+    return c.v;
+  };
+  const last = (v: ArrayLike<number>) => v[v.length - 1];
+  const pathOff = col("path_off");
+  const rowOff = col("row_off");
+  const listOff = col("list_off");
+  const callOff = col("call_off");
+  const chordOff = col("chord_off");
+  const rows = col(rowsKey, rowWidth);
+  const lists = col(listsKey, callWidth);
+  const legs = col("chord_legs", 3);
+  const nRows = last(rowOff);
+  const ok =
+    rowOff.length > 1 &&
+    listOff.length === rowOff.length &&
+    rows.length === nRows * rowWidth &&
+    col(markKey).length === nRows &&
+    callOff.length === last(listOff) + 1 &&
+    lists.length === last(callOff) * callWidth &&
+    col("paths").length === last(pathOff) &&
+    chordOff.length === col("chord_train").length + 1 &&
+    legs.length === last(chordOff) * 3 &&
+    (!out || (col("stop_off").length === pathOff.length && col("stop_pos").length === last(col("stop_off"))));
+  if (!ok) fail(url, "column lengths do not match their offsets");
+}
+
+/** Throw a FmtError unless `t` is an atlas-v2-out-tables.safetensors. */
+export function requireOutTables(t: Columns, url: string): void {
+  requireTables(t, "out-tables", url);
+}
+
+/** Throw a FmtError unless `t` is an atlas-v2-in-tables.safetensors. */
+export function requireInTables(t: Columns, url: string): void {
+  requireTables(t, "in-tables", url);
+}

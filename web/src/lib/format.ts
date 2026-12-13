@@ -1,6 +1,7 @@
 /* Display strings: city names, HTML escaping, clock / duration / distance
    formatting and the tooltip row builders. */
 import type { DecodedAtlas, DestVM, DistUnit, ScheduleStop, SchedulesData, SrcVM } from "../types";
+import { DEP } from "./pack/columns";
 
 /* ---------- names & escaping ---------- */
 
@@ -14,10 +15,9 @@ export function enName(en: string): string {
   return EN_FIX[en] || en;
 }
 
-/** Train-table index of a raw dep/arr row. The one place that knows the
-    row layout, so a row-format change only touches this. */
+/** Train-table index of a raw dep/arr row (DEP.train and ARR.train are the same column). */
 function rowTrainIdx(row: readonly unknown[]): number {
-  return row[0] as number;
+  return row[DEP.train] as number;
 }
 
 const trainOriginIndex = new WeakMap<object, Map<string, number[]>>();

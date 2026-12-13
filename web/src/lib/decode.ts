@@ -17,6 +17,7 @@ import type {
   RawFlow,
   RawInCall,
 } from "../types";
+import { ARR, DEP, FLOW } from "./pack/columns";
 
 /* ---------- polyline decoding ---------- */
 
@@ -187,8 +188,8 @@ export function decodeFlows(rows: RawFlow[] | undefined): void {
   if (!rows) return;
   let id = 0;
   for (let i = 0; i < rows.length; i++) {
-    id += rows[i][0];
-    rows[i][0] = id;
+    id += rows[i][FLOW.sec];
+    rows[i][FLOW.sec] = id;
   }
 }
 
@@ -271,14 +272,14 @@ function outOrigins<Row extends RawDep, Call>(s: TableSource<Row, Call>) {
       const dep_chord_legs: ChordLeg[][] = [];
       const dep_stop_pos: number[][] = [];
       for (let i = 0; i < deps.length; i++) {
-        const t = deps[i][0];
+        const t = deps[i][DEP.train];
         const d = off[i];
         dep_secs.push(slice(s.path(t), d));
         dep_chord_legs.push(
           (chords().get(t) || []).filter((l) => l[1] >= d).map((l): ChordLeg => [l[0], l[1] - d, l[2] - d]),
         );
         const sp = s.stopPos(t);
-        dep_stop_pos.push(slice(sp, sp.length - deps[i][7]).map((p) => p - d));
+        dep_stop_pos.push(slice(sp, sp.length - deps[i][DEP.stops]).map((p) => p - d));
       }
       return { dep_secs, dep_chord_legs, dep_stop_pos };
     });
@@ -303,7 +304,7 @@ function inOrigins<Row extends RawArr, Call>(s: TableSource<Row, Call>) {
       const arr_secs: number[][] = [];
       const arr_chord_legs: ChordLeg[][] = [];
       for (let i = 0; i < arrs.length; i++) {
-        const t = arrs[i][0];
+        const t = arrs[i][ARR.train];
         arr_secs.push(slice(s.path(t), 0, len[i]));
         arr_chord_legs.push((chords().get(t) || []).filter((l) => l[2] <= len[i]));
       }
