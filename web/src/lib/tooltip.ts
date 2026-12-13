@@ -1,6 +1,7 @@
 /* Tooltip HTML builders (pure). */
-import type { AtlasData, CityPointVM, DecodedAtlas, DestVM, Direction, DistUnit, Hit, OriginVM, SrcVM } from "../types";
+import type { AtlasData, CityPointVM, DecodedAtlas, Direction, DistUnit, Hit, OriginVM } from "../types";
 import { esc, fmtSpeed, sourceRows, stationRows } from "./format";
+import { asDest, asSrc } from "./cityPoint";
 import { rampColor } from "./palette";
 import { stationLabel } from "./geo";
 import type { MapStyle } from "./skin";
@@ -102,7 +103,7 @@ function cityTitleHtml(c: { zh: string; en: string }): string {
     the city's dot) and distances. */
 function cityCardHtml(c: CityPointVM, t: TooltipInput): string {
   const out = t.direction === "out";
-  const rows = out ? stationRows(c as DestVM, t.cur.en, t.distUnit) : sourceRows(c as SrcVM, t.cur.en, t.distUnit);
+  const rows = out ? stationRows(asDest(c), t.cur.en, t.distUnit) : sourceRows(asSrc(c), t.cur.en, t.distUnit);
   const row = ([k, v]: [string, string], swatch = "", accent = false) =>
     "<div class='cc-row'><span>" +
     esc(k) +
@@ -112,7 +113,7 @@ function cityCardHtml(c: CityPointVM, t: TooltipInput): string {
     swatch +
     esc(v) +
     "</b></div>";
-  const fastest = (c as DestVM | SrcVM).fastest;
+  const fastest = c.fastest;
   const swatch =
     fastest > 0 ? "<i class='cc-swatch' style='background:" + rampColor(fastest, t.style.pal) + "'></i>" : "";
   return (

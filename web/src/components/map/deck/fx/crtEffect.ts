@@ -58,5 +58,8 @@ const crtModule = {
 export function crtEffect(dpr: number): Effect {
   // a light, tight bloom: the lines stay crisp, the channel split carries the look
   const props: CrtProps = { split: 1.5 * dpr, glow: 0.15, radius: 1.25 * dpr };
+  // PostProcessEffect is generic over a luma ShaderModule whose uniform typing this
+  // module (plain props) does not satisfy; deck validates it at run time.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return new PostProcessEffect(crtModule as never, props as never);
 }

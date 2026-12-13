@@ -29,14 +29,14 @@ export const newDrawId = (): number => nextId++;
 /** A deck getColor accessor reading each path's RGBA from `pd`, its alpha
     scaled by `alphaK`. */
 export function pathColor(pd: Pick<DrawData, "rgba">, alphaK = 1) {
-  return (_: unknown, { index, target }: { index: number; target?: number[] }): RGBA => {
-    const t = target ?? [0, 0, 0, 0];
+  return (_: unknown, { index, target }: { index: number; target?: RGBA }): RGBA => {
+    const t: RGBA = target ?? [0, 0, 0, 0];
     t[0] = pd.rgba[index * 4];
     t[1] = pd.rgba[index * 4 + 1];
     t[2] = pd.rgba[index * 4 + 2];
     const a = pd.rgba[index * 4 + 3];
     t[3] = alphaK === 1 ? a : Math.round(a * alphaK);
-    return t as unknown as RGBA;
+    return t;
   };
 }
 

@@ -20,9 +20,13 @@ import type { Fx, MapStyle, Mode, SkinDef, SkinId, SkinLook } from "./types";
    skin added to the manifest fails the typecheck until it is listed here. */
 const LOOKS: Readonly<Record<SkinId, SkinLook>> = { paper: PAPER, terminal: TERMINAL };
 
+// Object.keys is typed string[]; SKIN_MANIFEST is keyed by SkinId.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const SKIN_IDS = Object.keys(SKIN_MANIFEST) as SkinId[];
 
 /** Every skin by id: its manifest entry (modes, screen effect) plus its look. */
+// Object.fromEntries is typed by string keys; the entries cover every SkinId.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 export const SKINS: Readonly<Record<SkinId, SkinDef>> = Object.fromEntries(
   SKIN_IDS.map((id): [SkinId, SkinDef] => {
     const { mode, fx } = SKIN_MANIFEST[id];
@@ -52,10 +56,14 @@ export function resolveMode(skin: SkinId, requested: Mode): Mode {
   return def.modes.includes(requested) ? requested : def.defaultMode;
 }
 
+function isSkinId(s: string | null | undefined): s is SkinId {
+  return !!s && Object.prototype.hasOwnProperty.call(SKINS, s);
+}
+
 /** A skin id from untrusted text (`?skin=`, storage): a registered id as is,
     anything else (unknown, empty, null) `fallback` (the default skin). */
 export function parseSkin(s: string | null | undefined, fallback: SkinId = DEFAULT_SKIN): SkinId {
-  return s && Object.prototype.hasOwnProperty.call(SKINS, s) ? (s as SkinId) : fallback;
+  return isSkinId(s) ? s : fallback;
 }
 
 /** True when the skin supports both modes, i.e. the day/night toggle applies. */
@@ -74,7 +82,7 @@ const memo = new Map<string, MapStyle>();
    shared rgba() cache entries that layers already pass to deck as is. */
 function freezeDeep<T extends object>(o: T): T {
   for (const v of Object.values(o))
-    if (v && typeof v === "object" && !Array.isArray(v) && !Object.isFrozen(v)) freezeDeep(v as object);
+    if (v && typeof v === "object" && !Array.isArray(v) && !Object.isFrozen(v)) freezeDeep(v);
   return Object.freeze(o);
 }
 

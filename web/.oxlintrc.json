@@ -11,9 +11,9 @@
     "react-hooks/exhaustive-deps": "warn",
     // Module graph stays acyclic (checked on 2026-12-13: no cycles).
     "import/no-cycle": "error",
-    // Size ratchet: the largest function is about 500 lines today (TrainScheduleModal). Lower
-    // this as the big components are split (TODO.md, wave 3).
-    "max-lines-per-function": ["error", { "max": 550, "skipBlankLines": true, "skipComments": true }],
+    // Size ratchet: the largest function is App (495 lines, 2026-12-13; then useAtlasData 411,
+    // buildDayTimeline 377). Lower this as the big ones are split; never raise it.
+    "max-lines-per-function": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
 
     // `new Array(n).fill(0)` is the codebase's preallocation idiom.
     "unicorn/no-new-array": "off",
@@ -45,9 +45,10 @@
     "typescript/await-thenable": "error",
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/no-unnecessary-type-assertion": "error",
-    // 65 casts, mostly where pack JSON enters typed code; wave 3 types that boundary
-    // (named pack columns, structural guards) and turns this on.
-    "typescript/no-unsafe-type-assertion": "off",
+    // On for src since wave 3 (67 findings, then 17): each remaining cast carries an
+    // oxlint-disable-next-line with its reason (pack boundary, deck.gl typings,
+    // Object.keys / fromEntries). Tests and tools are exempt below.
+    "typescript/no-unsafe-type-assertion": "error",
     // Effects return a cleanup on some paths and nothing on others by design.
     "typescript/consistent-return": "off"
   },
@@ -95,8 +96,16 @@
         "typescript/no-unnecessary-type-assertion": "off",
         // untyped .mjs: template expressions over values the checker cannot see
         "typescript/restrict-template-expressions": "off",
-        "typescript/no-unnecessary-template-expression": "off"
+        "typescript/no-unnecessary-template-expression": "off",
+        // fixtures and page handles are cast to the types under test
+        "typescript/no-unsafe-type-assertion": "off"
       }
+    },
+    {
+      // The loader (useAtlasData) is being rewritten in its own PR, which owns its 7
+      // pack-boundary casts; remove this override when that lands.
+      "files": ["src/hooks/useAtlasData.ts"],
+      "rules": { "typescript/no-unsafe-type-assertion": "off" }
     }
   ],
   "ignorePatterns": ["dist/**", "public/**", "shots-out/**"]

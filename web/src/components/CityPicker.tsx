@@ -58,7 +58,7 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
   useEffect(() => {
     const onDocMouseDown = (e: MouseEvent) => {
       if (!open) return;
-      const t = e.target as HTMLElement | null;
+      const t = e.target instanceof Element ? e.target : null;
       if (t && t.closest && t.closest(".combo")) return;
       if (cur) setValue(display(cur));
       setOpen(false);
@@ -135,7 +135,7 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
         hidden={!open}
         ref={listRef}
         onMouseDown={(e) => {
-          const t = e.target as HTMLElement | null;
+          const t = e.target instanceof Element ? e.target : null;
           const opt = t && t.closest ? t.closest(".opt") : null;
           if (!opt) return;
           e.preventDefault(); // keep focus until we've chosen

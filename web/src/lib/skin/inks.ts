@@ -37,5 +37,7 @@ const PALETTE_KEYS = [
 /** Every Palette colour as an ink of the same name, so `ink.x` and `pal.x`
     can never disagree. */
 export function palInks(pal: Palette): PaletteInks {
+  // Object.fromEntries is typed by string keys; PALETTE_KEYS covers every PaletteInks key.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return Object.fromEntries(PALETTE_KEYS.map((k) => [k, ink(pal[k])])) as unknown as PaletteInks;
 }

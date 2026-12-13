@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { Dispatch, RefObject } from "react";
-import type { CityPointVM, DestVM, Direction, DistUnit, OriginVM, SrcVM } from "../types";
-import { FLOW_CLASSES, filterOrigin } from "../lib";
+import type { CityPointVM, Direction, DistUnit, OriginVM } from "../types";
+import { FLOW_CLASSES, asDest, asSrc, filterOrigin } from "../lib";
 import type { MapApi } from "../components/MapHost";
 import { emptyFilters, filtersReducer } from "./filters";
 import type { FilterAction } from "./filters";
@@ -101,13 +101,13 @@ export function useCityPanel({
       const baseCity = baseList.find((c) => c.idx === panelCity.idx);
       if (direction === "out" && outTablesReady && baseCity) {
         const set = new Set<string>();
-        for (const c of (baseCity as DestVM).calls) {
+        for (const c of asDest(baseCity).calls) {
           if (c.dep) set.add(FLOW_CLASSES[c.dep.ci]);
         }
         return set;
       } else if (direction === "in" && inTablesReady && baseCity) {
         const set = new Set<string>();
-        for (const c of (baseCity as SrcVM).inCalls) {
+        for (const c of asSrc(baseCity).inCalls) {
           if (c.arr) set.add(FLOW_CLASSES[c.arr.ci]);
         }
         return set;
@@ -140,7 +140,7 @@ export function useCityPanel({
         setPanelCity(
           direction === "out"
             ? ({
-                ...(base as DestVM),
+                ...base,
                 trains: 0,
                 fast: 0,
                 endpoint: 0,
@@ -148,7 +148,7 @@ export function useCityPanel({
                 calls: [],
               } as CityPointVM)
             : ({
-                ...(base as SrcVM),
+                ...base,
                 trains: 0,
                 fast: 0,
                 endpoint: 0,

@@ -147,6 +147,8 @@ function pipelinesReady(deck: DeckInternals): boolean {
   try {
     for (const layer of deck.layerManager?.getLayers() ?? []) {
       const models =
+        // deck types getModels as protected; read it for the link status only.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         (layer as unknown as { getModels?: () => { pipeline?: { linkStatus?: string } }[] }).getModels?.() ?? [];
       for (const m of models) if (m.pipeline && m.pipeline.linkStatus === "pending") return false;
     }
@@ -224,6 +226,9 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     });
     const { S } = M;
     const st = S.current;
+    // DeckProps types `layerFilter` and the callbacks narrowly; DeckInternals is the
+    // protected slice of Deck used here (see its comment).
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     deck = new Deck({
       canvas: cv,
       width: null,
@@ -270,6 +275,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
         stats.settled = sigStreak >= 2 && pipelinesReady(deck);
       },
     } as ConstructorParameters<typeof Deck>[0]) as unknown as DeckInternals;
+    // The debug handle is the real Deck instance behind the DeckInternals view.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     w.__deck = deck as unknown as Deck;
   }
 

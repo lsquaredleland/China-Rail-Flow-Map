@@ -160,6 +160,7 @@ export {
 export type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "./mapModel";
 export { getSelCache, isTrainShown, stationStates } from "./mapModel";
 export type { SelCache, SelInput, StationInput, StationState } from "./mapModel";
+export { asDest, asSrc } from "./cityPoint";
 export { CLOSEUP_Z, cityStations, dotPlaces, retarget, scaleOfZoom, splitK, splitRadius } from "./closeups";
 export type { CloseupStation, DotPlace, SplitAnim } from "./closeups";
 export { placeLabels } from "./labels";

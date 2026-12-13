@@ -152,7 +152,7 @@ export function nationalInfraLayers(
   if (!passes) {
     const sections: { s: number }[] = [];
     for (let s = 0; s < counts.length; s++) if (counts[s] > 0) sections.push({ s });
-    passes = [{ alpha, sections: sections as InfraPass["sections"] }];
+    passes = [{ alpha, sections }];
     byAlpha.set(alpha, passes);
   }
   return infraLayers(atlas.sec, passes, style);

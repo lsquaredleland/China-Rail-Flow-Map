@@ -208,6 +208,8 @@ export function pick(M: MapCtx, px: number, py: number): Hit | null {
     if (!layer || info.index < 0) continue;
     if (layer.id === PICK_CHORDS) {
       if (direction !== "out" || destSecCounts) continue;
+      // deck types PickingInfo.object as any; the chord pick layers draw ChordItems.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const ch = (info.object as { ch?: ChordVM } | null)?.ch;
       if (!ch) continue;
       chordList ??= pickableChords(modelState(M), st);

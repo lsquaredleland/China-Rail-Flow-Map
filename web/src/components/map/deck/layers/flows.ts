@@ -533,8 +533,7 @@ export interface ChordItem {
 const chordItemCache = new WeakMap<ChordVM, ChordItem>();
 function chordItem(ch: ChordVM): ChordItem {
   let it = chordItemCache.get(ch);
-  if (!it)
-    chordItemCache.set(ch, (it = { ch, path: Array.prototype.slice.call(ch.flat, 0, ch.count * 2) as number[] }));
+  if (!it) chordItemCache.set(ch, (it = { ch, path: ch.flat.slice(0, ch.count * 2) }));
   return it;
 }
 
