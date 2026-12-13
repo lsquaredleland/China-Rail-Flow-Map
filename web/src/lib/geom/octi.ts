@@ -1,0 +1,122 @@
+/* Schematic (octilinear) geometry: the offline LOOM octi layout of the whole
+   network (scripts/octi, docs/OCTI.md), shipped as atlas-v2-octi.json. It is
+   a geometry twin of the shared pack: the same section, throat, station and
+   city ids with schematic positions, so flows, paths, trains and tables are
+   untouched. The client only swaps the arrays before decoding. */
+import type { NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../../types";
+import type { Geom } from "../skin";
+
+export const OCTI_URL = "assets/atlas-v2-octi.json";
+
+/** A URL (path + query + hash) with `geom` set, for the toggle's reload. */
+export function urlWithGeom(href: string, geom: Geom): string {
+  const u = new URL(href);
+  if (geom === "octi") u.searchParams.set("geom", "octi");
+  else u.searchParams.delete("geom");
+  return u.pathname + u.search + u.hash;
+}
+
+export interface OctiPack {
+  fmt: number;
+  build: unknown;
+  layout: string;
+  /** "lon-mercdeg": points are (lon, mercator y in degrees), so the layout's
+      0/45/90 degree legs stay exact on the client's equirectangular plane. */
+  plane: string;
+  n_sec: number;
+  n_in: number;
+  n_thr: number;
+  n_extra: number;
+  n_station: number;
+  n_city: number;
+  sections: string[];
+  in_sections: string[];
+  network: string[];
+  throats: string[];
+  extra: string[];
+  station_pt: ([number, number] | null)[];
+  city_pt: [number, number][];
+  /** One point per out-map origin (same order): its city's schematic point. */
+  origin_pt: [number, number][];
+  /** The coastline outline on the schematic's plane, encoded like the outline pack. */
+  outline: OutlineData;
+  /** How the layout was built; the sha256 values are of the decompressed packs. */
+  octi: {
+    loom_rev: string;
+    grid_m: number;
+    seeds: number;
+    stub_km: number;
+    partition_sha256: string;
+    shared_sha256: string;
+    national_trains_sha256: string;
+  };
+}
+
+/** Throw a FmtError unless `o` was built from this shared pack: same format,
+    same build stamp, one entry per section, throat, station and city. */
+export function requireOcti(o: OctiPack, shared: SharedData, url: string = OCTI_URL): void {
+  const build = (shared as SharedData & { build?: unknown }).build;
+  const ok =
+    o.fmt === shared.fmt &&
+    o.plane === "lon-mercdeg" &&
+    JSON.stringify(o.build) === JSON.stringify(build) &&
+    o.n_sec === shared.sections.length &&
+    o.sections.length === o.n_sec &&
+    o.n_in === shared.in_sections.length &&
+    o.in_sections.length === o.n_in &&
+    o.n_thr === shared.throats.length &&
+    o.throats.length === o.n_thr &&
+    o.extra.length === o.n_extra &&
+    o.n_station === shared.station_table.length &&
+    o.station_pt.length === o.n_station &&
+    o.n_city === shared.city_table.length &&
+    o.city_pt.length === o.n_city;
+  if (ok) return;
+  const err = new Error(`${url}: schematic layout does not match the shared pack; rebuild it (scripts/octi/build.sh)`);
+  err.name = "FmtError";
+  throw err;
+}
+
+/** A copy of `shared` drawn on the schematic: section, in-section, network
+    and throat geometry, station and city points swapped; everything else
+    (ids, lines, speeds, tables) shared with the original. */
+export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
+  return {
+    ...shared,
+    sections: shared.sections.map((s, i) => ({ ...s, g: o.sections[i] })),
+    in_sections: shared.in_sections.map((s, i) => ({ ...s, g: o.in_sections[i] })),
+    network: o.network,
+    throats: o.throats,
+    station_table: shared.station_table.map((t, i) => {
+      const p = o.station_pt[i];
+      return p ? { ...t, pt: p } : t;
+    }),
+    city_table: shared.city_table.map((c, i) => ({ ...c, pt: o.city_pt[i] })),
+  };
+}
+
+/** National trains with their extra throat pieces on the schematic. Throws
+    a FmtError when the counts disagree. */
+export function applyOctiTrains(t: NationalTrainsPack, o: OctiPack, url: string = OCTI_URL): NationalTrainsPack {
+  if (t.extra.length !== o.n_extra) {
+    const err = new Error(`${url}: schematic layout does not match the national trains; rebuild it (scripts/octi/build.sh)`);
+    err.name = "FmtError";
+    throw err;
+  }
+  return { ...t, extra: o.extra };
+}
+
+/** The origins (out-map) on the schematic, in place: origin i takes
+    origin_pt[i] (its city's schematic point), so markers, labels and the home
+    view sit on the drawn hub. Throws a FmtError when the counts disagree. */
+export function applyOctiOrigins(origins: RawOrigin[], o: OctiPack, url: string = OCTI_URL): void {
+  if (o.origin_pt.length !== origins.length) {
+    const err = new Error(`${url}: schematic layout does not match the origins; rebuild it (scripts/octi/build.sh)`);
+    err.name = "FmtError";
+    throw err;
+  }
+  origins.forEach((og, i) => {
+    const p = o.origin_pt[i];
+    og.pt = [p[0], p[1]];
+  });
+}

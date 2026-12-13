@@ -44,8 +44,10 @@ import {
   fetchInMap,
   fetchColumns,
   fetchOutMap,
+  loadGeom,
 } from "../data";
 import { initialDirection, matchesCity } from "./useUrlState";
+import type { GeomAdapter } from "../lib/geom";
 
 /* Staged data loading (see the phase notes in ../data.ts). Each staged
    file merges into the origins in place once fetched (object identity is
@@ -333,9 +335,10 @@ export function useAtlasData({
       if (flights.nationalTrains) return;
       flights.nationalTrains = true;
       setNationalTrainsFailed(false);
-      Promise.all([fetchData<NationalTrainsPack>(NATIONAL_TRAINS_URL), loadSchedules()])
-        .then(([d, sched]) => {
-          requireFmt(d.fmt, NATIONAL_TRAINS_URL);
+      Promise.all([fetchData<NationalTrainsPack>(NATIONAL_TRAINS_URL), loadSchedules(), loadGeom()])
+        .then(([raw, sched, geom]) => {
+          requireFmt(raw.fmt, NATIONAL_TRAINS_URL);
+          const d = geom.trains(raw);
           if (!sched) throw new Error(SCHEDULES_URL + ": not loaded");
           setSchedulesData(sched);
           nationalTrainsRef.current = { trains: d, schedules: sched.schedules };
@@ -422,9 +425,9 @@ export function useAtlasData({
   /* ---------- load (phase 1) ---------- */
   useEffect(() => {
     let cancelled = false;
-    fetchData<OutlineData>(OUTLINE_URL)
-      .then((d) => {
-        if (!cancelled) setOutline(prepOutline(d));
+    Promise.all([fetchData<OutlineData>(OUTLINE_URL), loadGeom()])
+      .then(([d, geom]) => {
+        if (!cancelled) setOutline(geom.outline(prepOutline(d)));
       })
       .catch(() => {});
     // A persisted inbound direction paints its map in phase 1 too, so
@@ -435,19 +438,24 @@ export function useAtlasData({
       Promise<SharedData>,
       Promise<OutMapData>,
       Promise<InMapData | null> | null,
+      Promise<GeomAdapter>,
     ] = [
-      fetchData<SharedData>(SHARED_URL).then((d) => {
+      // The session's geometry swaps the shared geometry before decoding.
+      Promise.all([fetchData<SharedData>(SHARED_URL), loadGeom()]).then(([d, geom]) => {
         requireFmt(d.fmt, SHARED_URL);
-        return d;
+        return geom.shared(d);
       }),
       fetchOutMap(),
       // A failed in-map fetch must not sink phase 1: it resolves to
       // null here and the staged loader retries it below.
       persistedIn ? fetchInMap().catch(() => null) : null,
+      loadGeom(),
     ];
     Promise.all(phase1)
-      .then(([shared, outMap, inMap]) => {
+      .then(([shared, outMap, inMap, geom]) => {
         if (cancelled) return;
+        // The origins' own points follow the geometry too.
+        geom.origins(outMap.origins, shared);
         const data: AtlasData = {
           ...shared,
           about: aboutText(shared),

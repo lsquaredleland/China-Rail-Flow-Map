@@ -47,6 +47,7 @@ export {
   resolveMode,
   resolveSession,
   skinHasModeToggle,
+  skinOffersGeom,
   speedBand,
 } from "./skin";
 export type {
@@ -54,6 +55,7 @@ export type {
   Encodings,
   FontStyle,
   Fx,
+  Geom,
   GlowStyle,
   Ink,
   Inks,

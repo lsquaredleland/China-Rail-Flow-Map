@@ -18,6 +18,8 @@ export type SkinId = "paper" | "terminal";
     misconverged glyphs, bloom, a post pass over the map) or none. */
 export type Fx = "crt" | null;
 
+/** The track geometry a session draws: real (OSM) or the octi schematic. */
+export type Geom = "real" | "octi";
 
 /** One colour in both forms: `css` for Canvas 2D, SVG and HTML, `rgba` (0-255,
     from the same `rgba()` parse) for deck.gl. Never mutate `rgba`. */
@@ -213,6 +215,8 @@ export interface SkinDef {
   readonly defaultMode: Mode;
   /** The screen effect this skin draws unless the URL turns it off (?fx=off). */
   readonly fx: Fx;
+  /** The toolbar offers the real / schematic geometry toggle. */
+  readonly offersGeom: boolean;
   /** Builds the style for a supported mode (called once per mode, memoised). */
   build(mode: Mode): Omit<MapStyle, "skin" | "mode" | "fx" | "key">;
 }

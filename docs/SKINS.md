@@ -16,12 +16,12 @@ screen effects. Two exist: `paper` (the original, light and dark) and
    dumb-client rule in `docs/THIN_CLIENT.md`.
 2. **`lib/skin` is the only place skins differ.** Each skin is one file in
    `web/src/lib/skin/skins/`, declaring its modes, default screen effect,
-   and a `build(mode)` that
+   whether it offers the schematic geometry toggle, and a `build(mode)` that
    returns a `MapStyle`. Map layers, labels, the legend and panels read the
    `MapStyle`; they never test a skin id. Panel styling lives in the skin's
    stylesheet (see "CSS" below).
 3. **A page load is resolved in one function.** `resolveSession(search,
-   storedSkin)` gives the skin and the screen effect, fixed for
+   storedSkin)` gives the skin, the screen effect and the geometry, fixed for
    the page's life; `requestedMode` gives the starting light or dark mode. The
    pre-paint script in `web/index.template.html` mirrors both so the first
    paint is already right, and a test runs both on the same inputs.
@@ -35,6 +35,7 @@ screen effects. Two exist: `paper` (the original, light and dark) and
 | `?skin=` | `paper`, `terminal` | The skin; kept for the browser session (`crfa-skin`). Unknown values are paper. |
 | `?theme=` | `light`/`day`, `dark`/`night` | The requested mode; a single-mode skin ignores it. |
 | `?fx=off` | `off`, `none` | Turns off the skin's screen effect (terminal: the CRT look). |
+| `?geom=octi` | `octi` | Draws the octilinear schematic (`docs/OCTI.md`) instead of real track. |
 
 ## CSS
 
