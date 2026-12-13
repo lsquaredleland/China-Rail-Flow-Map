@@ -25,6 +25,8 @@ export type FilterAction =
   | { type: "selectHour"; hour: number }
   | { type: "toggleHour"; hour: number }
   | { type: "setDistBins"; bins: DistBinFilter[] }
+  /** The km/mi unit changed: distance bins are sized in the old unit, so they no longer apply. */
+  | { type: "unitChanged" }
   | { type: "selectDistBin"; bin: DistBinFilter }
   | { type: "toggleDistBin"; bin: DistBinFilter }
   | { type: "setDurBins"; bins: DurBinFilter[] }
@@ -75,6 +77,8 @@ export function filtersReducer(s: FilterState, a: FilterAction): FilterState {
       };
     case "setDistBins":
       return { ...s, distBins: a.bins };
+    case "unitChanged":
+      return s.distBins.length === 0 ? s : { ...s, distBins: [] };
     case "selectDistBin":
       return { ...s, distBins: selectBin(s.distBins, a.bin) };
     case "toggleDistBin":
