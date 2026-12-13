@@ -309,25 +309,25 @@ export default function DeparturesTable({
     }
     if (activeDistBins.length > 0) {
       const v = unit === "km" ? distKm : distKm * 0.621371;
-      const matched = activeDistBins.some((bin) => {
+      const inDist = activeDistBins.some((bin) => {
         const b = Math.min(
           bin.nb - 1,
           Math.max(0, Math.floor(v / bin.size)),
         );
         return b === bin.bin;
       });
-      if (!matched) return false;
+      if (!inDist) return false;
     }
     if (activeDurBins.length > 0) {
       if (durMins < 0) return false;
-      const matched = activeDurBins.some((bin) => {
+      const inDur = activeDurBins.some((bin) => {
         const b = Math.min(
           bin.nb - 1,
           Math.max(0, Math.floor(durMins / bin.size)),
         );
         return b === bin.bin;
       });
-      if (!matched) return false;
+      if (!inDur) return false;
     }
     return true;
   };

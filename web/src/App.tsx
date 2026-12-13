@@ -17,7 +17,7 @@ import Legend, { type LegendHandle } from "./components/Legend";
 import DestinationPanel from "./components/DestinationPanel";
 import DeparturesTable from "./components/DeparturesTable";
 import Footnote from "./components/Footnote";
-import TimelineScrubber from "./components/TimelineScrubber";
+import { TimelineScrubber } from "./components/TimelineScrubber";
 import TrainScheduleModal from "./components/TrainScheduleModal";
 import AppHeader, { compactStats } from "./components/AppHeader";
 import Toolbar from "./components/Toolbar";

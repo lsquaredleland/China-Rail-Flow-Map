@@ -441,8 +441,8 @@ function columnsSource<Row, Call>(t: Columns, rowsKey: string, markKey: string, 
       return out;
     },
     mark: (o) => mark.subarray(rowOff[o], rowOff[o + 1]),
-    path: (t) => paths.subarray(pathOff[t], pathOff[t + 1]),
-    stopPos: (t) => (stop ? stop.v.subarray(stop.off[t], stop.off[t + 1]) : []),
+    path: (train) => paths.subarray(pathOff[train], pathOff[train + 1]),
+    stopPos: (train) => (stop ? stop.v.subarray(stop.off[train], stop.off[train + 1]) : []),
     chords,
   };
 }
