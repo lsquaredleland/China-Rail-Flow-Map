@@ -13,6 +13,7 @@ import {
   isSafetensors,
   readSafetensors,
 } from "../src/lib";
+import type { InTablesPack, OutTablesPack } from "../src/types";
 import { ASSETS, loadJson } from "./fixture";
 import { staleDecision } from "../src/staleReload";
 
@@ -23,7 +24,7 @@ describe("safetensors tables", () => {
     const t = cols("atlas-v2-out-tables.safetensors");
     expect(t.fmt).toBe(6);
     const a = expandOutColumns(t).origins;
-    const b = expandOutTables(loadJson("atlas-v2-out-tables.json")).origins;
+    const b = expandOutTables(loadJson<OutTablesPack>("atlas-v2-out-tables.json")).origins;
     expect(a.length).toBe(b.length);
     for (let i = 0; i < a.length; i++) {
       for (const k of ["deps", "calls", "dep_secs", "dep_chord_legs", "dep_stop_pos"] as const)
@@ -34,7 +35,7 @@ describe("safetensors tables", () => {
   test("in tables: every origin's fields equal the JSON tables'", () => {
     const t = cols("atlas-v2-in-tables.safetensors");
     const a = expandInColumns(t).origins;
-    const b = expandInTables(loadJson("atlas-v2-in-tables.json")).origins;
+    const b = expandInTables(loadJson<InTablesPack>("atlas-v2-in-tables.json")).origins;
     expect(a.length).toBe(b.length);
     for (let i = 0; i < a.length; i++) {
       for (const k of ["arrs", "in_calls", "arr_secs", "arr_chord_legs"] as const)
@@ -46,7 +47,7 @@ describe("safetensors tables", () => {
     const t = cols("atlas-v2-out-tables.safetensors");
     const bufs = new Set(Object.values(t.cols).map((c) => c.v.buffer));
     expect(bufs.size).toBe(1);
-    expect(t.cols.paths.v).toBeInstanceOf(Int16Array);
+    expect(t.cols["paths"].v).toBeInstanceOf(Int16Array);
   });
 
   test("an unaligned buffer is read too", () => {
@@ -72,24 +73,24 @@ describe("lazy per-origin expansion", () => {
     let reads = 0;
     const t = cols("atlas-v2-out-tables.safetensors");
     const d = expandOutColumns(t);
-    const path = t.cols.paths.v;
+    const path = t.cols["paths"].v;
     // Count path reads through a proxy-free hook: wrap subarray.
     const sub = path.subarray.bind(path);
-    (path as { subarray: typeof path.subarray }).subarray = (a?: number, b?: number) => {
+    (path as unknown as { subarray: (a?: number, b?: number) => unknown }).subarray = (a?: number, b?: number) => {
       reads++;
       return sub(a, b);
     };
     const targets = d.origins.map(() => ({ zh: "x" }) as Record<string, unknown>);
     d.origins.forEach((o, i) => copyFields(targets[i], o));
     expect(reads).toBe(0);
-    const secs = targets[5].dep_secs as number[][];
+    const secs = targets[5]["dep_secs"] as number[][];
     expect(reads).toBe(secs.length);
     expect(Object.getOwnPropertyDescriptor(targets[5], "dep_secs")?.value).toBe(secs);
     expect(Object.getOwnPropertyDescriptor(targets[6], "dep_secs")?.get).toBeDefined();
   });
 
   test("a lazy field can be assigned", () => {
-    const o = expandInTables(loadJson("atlas-v2-in-tables.json")).origins[0];
+    const o = expandInTables(loadJson<InTablesPack>("atlas-v2-in-tables.json")).origins[0];
     o.arr_secs = [];
     expect(o.arr_secs).toEqual([]);
   });
@@ -100,9 +101,9 @@ describe("review fixes", () => {
     const d = expandOutColumns(cols("atlas-v2-out-tables.safetensors"));
     const target: Record<string, unknown> = {};
     copyFields(target, d.origins[2]);
-    const first = target.calls;
+    const first = target["calls"];
     copyFields(target, d.origins[2]);
-    expect(target.calls).toBe(first);
+    expect(target["calls"]).toBe(first);
   });
 });
 

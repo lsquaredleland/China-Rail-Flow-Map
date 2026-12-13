@@ -247,15 +247,14 @@ export default function App() {
   const debugRef = useRef({ atlas, selectOrigin, setDark });
   debugRef.current = { atlas, selectOrigin, setDark };
   useEffect(() => {
-    const w = window as unknown as Record<string, unknown>;
-    w.__mapApi = mapRef.current;
-    w.__selectOrigin = (zh: string) => {
+    window.__mapApi = mapRef.current;
+    window.__selectOrigin = (zh: string) => {
       const origins = debugRef.current.atlas?.data.origins || [];
       const idx = origins.findIndex((o) => o.zh === zh);
       if (idx >= 0) debugRef.current.selectOrigin(idx);
     };
-    w.__setShowOutline = setShowOutline;
-    w.__setDark = (d: boolean) => debugRef.current.setDark(d);
+    window.__setShowOutline = setShowOutline;
+    window.__setDark = (d: boolean) => debugRef.current.setDark(d);
   }, []);
 
   const handleSelectDest = (d: CityPointVM | null) => {

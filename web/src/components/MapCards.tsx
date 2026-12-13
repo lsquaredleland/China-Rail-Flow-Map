@@ -48,12 +48,12 @@ export function CityCard({
 }: {
   en: string;
   zh: string;
-  sub?: string; // text before the count ("from Chongqing"); empty for none
-  count?: number;
-  countLabel?: string;
-  onExpand?: () => void; // no expanded panel (national): no Details button
+  sub?: string | undefined; // text before the count ("from Chongqing"); empty for none
+  count?: number | undefined;
+  countLabel?: string | undefined;
+  onExpand?: (() => void) | undefined; // no expanded panel (national): no Details button
   onClose: () => void;
-  expandRef?: React.Ref<HTMLButtonElement>;
+  expandRef?: React.Ref<HTMLButtonElement> | undefined;
 }) {
   return (
     <InSlot>
@@ -125,7 +125,7 @@ export function TrainCard({
   state: TrainCardState;
   leg: string;
   band: string; // the train's fastest-time band colour
-  isolated?: boolean;
+  isolated?: boolean | undefined;
   onTimetable: () => void;
   onClose: () => void;
   closeLabel: string;

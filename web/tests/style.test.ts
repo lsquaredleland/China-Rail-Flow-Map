@@ -227,7 +227,7 @@ describe("session", () => {
     const win = { location: { search, hostname }, matchMedia: () => ({ matches: prefersDark }) };
     const doc = {
       documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) },
-      write: (h: string) => (attrs.written = h),
+      write: (h: string) => (attrs["written"] = h),
     };
     const ss = { getItem: (k: string) => (k in store ? store[k] : null) };
     new Function("window", "document", "sessionStorage", body)(win, doc, ss);

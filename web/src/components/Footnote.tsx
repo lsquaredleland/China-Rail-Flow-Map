@@ -1,7 +1,7 @@
 /* The page's closing footnote: the last content on the page, below the
    departures section. It carries the OpenStreetMap attribution and, in
    national mode, a one-line key to the circles and flows. */
-export default function Footnote({ national = false }: { national?: boolean }) {
+export default function Footnote({ national = false }: { national?: boolean | undefined }) {
   return (
     <div id="legendNotes">
       {national && (

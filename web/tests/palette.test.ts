@@ -19,7 +19,7 @@ for (const dark of [false, true]) {
     const css = palette(dark) as unknown as Record<string, unknown>;
     const inks = mapStyle("paper", dark ? "dark" : "light").ink as unknown as Record<string, { rgba: number[] }>;
     for (const [k, v] of Object.entries(css)) if (typeof v === "string" && k in inks) expect(inks[k].rgba).toEqual(parse(v));
-    expect(inks.ferry.rgba).toEqual(parse(dark ? "#38BDF8" : "#0284C7"));
+    expect(inks["ferry"].rgba).toEqual(parse(dark ? "#38BDF8" : "#0284C7"));
   });
 }
 

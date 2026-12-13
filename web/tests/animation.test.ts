@@ -206,8 +206,8 @@ describe("tail taper (presentation only)", () => {
 
 describe("isolated train loops the clock", () => {
   const g = globalThis as unknown as Record<string, unknown>;
-  g.requestAnimationFrame ??= () => 0;
-  g.cancelAnimationFrame ??= () => {};
+  g["requestAnimationFrame"] ??= () => 0;
+  g["cancelAnimationFrame"] ??= () => {};
   const ref = <T,>() => ({ current: null as T | null });
   const ctx = (national: boolean, iso: string | null): MapCtx =>
     createMapCtx(
@@ -272,8 +272,8 @@ describe("isolated train loops the clock", () => {
 describe("national clock (P2.2)", () => {
   // The clock code needs rAF; the test drives animLoop by hand.
   const g = globalThis as unknown as Record<string, unknown>;
-  g.requestAnimationFrame ??= () => 0;
-  g.cancelAnimationFrame ??= () => {};
+  g["requestAnimationFrame"] ??= () => 0;
+  g["cancelAnimationFrame"] ??= () => {};
   const ref = <T,>() => ({ current: null as T | null });
   const ctx = (national: boolean): MapCtx => {
     const P = {

@@ -336,7 +336,7 @@ export function flowPasses(s: ModelState, caches: ModelCaches): FlowPass[] {
     (`to`). Empty when nothing is lit yet. */
 interface IsolatedCorridor {
   color: string;
-  secs: { s: number; rev: boolean; end?: { lon: number; lat: number } }[];
+  secs: { s: number; rev: boolean; end?: { lon: number; lat: number } | undefined }[];
   chord?: { chord: ChordVM; to?: { lon: number; lat: number } };
 }
 
@@ -588,7 +588,7 @@ export function highlightSegN(
 export interface SelInput {
   cur: OriginVM | null;
   panelDest: CityPointVM | null;
-  isolatedTrainCode?: string | null;
+  isolatedTrainCode?: string | null | undefined;
   direction: Direction;
 }
 

@@ -43,23 +43,23 @@ export default function FilterToolbar({
   selectedClasses: string[];
   onSelectClasses: (classes: string[]) => void;
   classCounts: Record<string, number>;
-  isolatedTrainCode?: string | null;
-  onClearTrainIsolation?: () => void;
+  isolatedTrainCode?: string | null | undefined;
+  onClearTrainIsolation?: (() => void) | undefined;
   chipNode: ReactNode;
   selectedTrainCodes: string[];
-  onSelectTrainCodes?: (codes: string[]) => void;
+  onSelectTrainCodes?: ((codes: string[]) => void) | undefined;
   activeHours: number[];
-  onSelectHours?: (hours: number[]) => void;
+  onSelectHours?: ((hours: number[]) => void) | undefined;
   setSelectedHour: (h: number | null) => void;
   activeDistBins: DistBinFilter[];
-  onSelectDistBins?: (bins: DistBinFilter[]) => void;
+  onSelectDistBins?: ((bins: DistBinFilter[]) => void) | undefined;
   setSelectedDistBin: (b: DistBinFilter | null) => void;
   activeDurBins: DurBinFilter[];
-  onSelectDurBins?: (bins: DurBinFilter[]) => void;
+  onSelectDurBins?: ((bins: DurBinFilter[]) => void) | undefined;
   setSelectedDurBin: (b: DurBinFilter | null) => void;
   showingNote: string;
   /** National mode: the toolbar's class filter offers all classes, so does this one. */
-  allClasses?: boolean;
+  allClasses?: boolean | undefined;
 }) {
   const toggleClass = (cls: string) => {
     onSelectClasses(

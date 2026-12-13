@@ -7,15 +7,15 @@ interface Props {
   point: Pick<CityPointVM, "idx" | "zh" | "en" | "trains"> | null;
   /** The table rows. Default: the origin view's rows for `point` (a DestVM
       outbound, a SrcVM inbound); national mode passes its own. */
-  rows?: [string, string][];
+  rows?: [string, string][] | undefined;
   direction: Direction;
   /** The selected city (origin outbound, destination inbound); none in national mode. */
-  cityEn?: string;
-  cityZh?: string;
+  cityEn?: string | undefined;
+  cityZh?: string | undefined;
   unit: DistUnit;
   /** Minimised card line before the count; national mode has no origin
       ("120 departures · 98 arrivals"). Default: "from <city>". */
-  sub?: string;
+  sub?: string | undefined;
   /** Replaces the "See all N trains" link (national: jump to that city's origin view). */
   link?: { label: string; onClick: () => void } | null;
   onClose: () => void;

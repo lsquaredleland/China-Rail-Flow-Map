@@ -8,25 +8,25 @@ interface Props {
   /** The trains to bin: the origin's departures or arrivals, or every national train. */
   rows: HistRow[];
   /** The pinned city's calls, binned beside `rows` (given with `panelCity`). */
-  subRows?: HistRow[];
+  subRows?: HistRow[] | undefined;
   /** The place the trains run from or to, for the captions ("Guangzhou", "China"). */
   where: string;
   unit: DistUnit;
   direction: Direction;
-  panelCity?: Pick<CityPointVM, "en"> | null;
-  selectedClasses?: string[];
-  selectedHour?: number | null;
-  selectedHours?: number[];
-  onSelectHour?: (hour: number | null) => void;
-  onSelectHours?: (hours: number[]) => void;
-  selectedDistBin?: DistBinFilter | null;
-  selectedDistBins?: DistBinFilter[];
-  onSelectDistBin?: (bin: DistBinFilter | null) => void;
-  onSelectDistBins?: (bins: DistBinFilter[]) => void;
-  selectedDurBin?: DurBinFilter | null;
-  selectedDurBins?: DurBinFilter[];
-  onSelectDurBin?: (bin: DurBinFilter | null) => void;
-  onSelectDurBins?: (bins: DurBinFilter[]) => void;
+  panelCity?: Pick<CityPointVM, "en"> | null | undefined;
+  selectedClasses?: string[] | undefined;
+  selectedHour?: number | null | undefined;
+  selectedHours?: number[] | undefined;
+  onSelectHour?: ((hour: number | null) => void) | undefined;
+  onSelectHours?: ((hours: number[]) => void) | undefined;
+  selectedDistBin?: DistBinFilter | null | undefined;
+  selectedDistBins?: DistBinFilter[] | undefined;
+  onSelectDistBin?: ((bin: DistBinFilter | null) => void) | undefined;
+  onSelectDistBins?: ((bins: DistBinFilter[]) => void) | undefined;
+  selectedDurBin?: DurBinFilter | null | undefined;
+  selectedDurBins?: DurBinFilter[] | undefined;
+  onSelectDurBin?: ((bin: DurBinFilter | null) => void) | undefined;
+  onSelectDurBins?: ((bins: DurBinFilter[]) => void) | undefined;
 }
 
 const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif';
@@ -58,14 +58,14 @@ export function Chart({
   ariaLabel,
 }: {
   counts: number[];
-  subCounts?: number[] | null;
+  subCounts?: number[] | null | undefined;
   ticks: Tick[];
   titles: string[];
   barClass: string | ((i: number) => string);
-  subBarClass?: string | ((i: number) => string);
-  selectedBin?: number | null;
-  selectedBins?: number[] | null;
-  onSelectBin?: (bin: number, e: React.MouseEvent) => void;
+  subBarClass?: string | ((i: number) => string) | undefined;
+  selectedBin?: number | null | undefined;
+  selectedBins?: number[] | null | undefined;
+  onSelectBin?: ((bin: number, e: React.MouseEvent) => void) | undefined;
   ariaLabel: string;
 }) {
   const [hoveredBin, setHoveredBin] = useState<number | null>(null);

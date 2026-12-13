@@ -15,8 +15,8 @@ export interface TimelineScrubberProps {
   /** The resolved map style (skin × mode). */
   style: MapStyle;
   direction: Direction;
-  originZh?: string;
-  onCollapse?: () => void;
+  originZh?: string | undefined;
+  onCollapse?: (() => void) | undefined;
 }
 
 // 75% of slider track visual width is dedicated to Day 1 (0–24h)

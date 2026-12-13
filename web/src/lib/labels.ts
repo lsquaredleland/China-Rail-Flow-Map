@@ -42,7 +42,7 @@ interface LabelOptions {
   origin: { zh: string; en: string; pt: [number, number] } | null;
   /** Radius (px, at the national fit) of the circle drawn for a point of `trains`;
       the origin dots' stationR when omitted. */
-  radius?: (trains: number) => number;
+  radius?: ((trains: number) => number) | undefined;
   panelDest: { zh: string; en: string; pt: [number, number]; trains: number } | null;
   /** Destination labels on; off leaves only the origin (and selected city). */
   showDest: boolean;
@@ -52,7 +52,7 @@ interface LabelOptions {
   /** City close-ups: the cities (zh) whose own label gives way to their
       stations' labels, and those labels (`off`: the dot's radius plus gap),
       placed after the origin's and the selected city's whatever `showDest` says. */
-  closeups?: { skip: Set<string>; stations: CloseupLabel[] };
+  closeups?: { skip: Set<string>; stations: CloseupLabel[] } | undefined;
 }
 
 export interface CloseupLabel {

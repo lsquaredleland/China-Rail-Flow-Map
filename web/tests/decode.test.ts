@@ -42,9 +42,9 @@ describe("pack decode", () => {
     expect(p.map.origins.length).toBe(102);
     for (let i = 0; i < p.map.origins.length; i++) {
       const o = p.atlas.data.origins[i];
-      expect(o.dep_secs.length).toBe(o.deps.length);
-      expect(o.dep_chord_legs.length).toBe(o.deps.length);
-      expect(o.dep_stop_pos.length).toBe(o.deps.length);
+      expect(o.dep_secs?.length).toBe(o.deps?.length);
+      expect(o.dep_chord_legs?.length).toBe(o.deps?.length);
+      expect(o.dep_stop_pos?.length).toBe(o.deps?.length);
     }
   });
 

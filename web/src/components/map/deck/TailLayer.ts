@@ -5,8 +5,8 @@
 import { LineLayer } from "@deck.gl/layers";
 
 export class TailLayer<DataT = unknown> extends LineLayer<DataT> {
-  static layerName = "TailLayer";
-  getShaders() {
+  static override layerName = "TailLayer";
+  override getShaders() {
     const shaders = super.getShaders();
     return {
       ...shaders,

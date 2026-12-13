@@ -27,12 +27,12 @@ export default function NatTable({
   onSort: (k: NatSortKey) => void;
   unit: DistUnit;
   trainTable: readonly RawTrain[];
-  calendar?: readonly string[];
+  calendar?: readonly string[] | undefined;
   /** The schedules the rows are read from have loaded. */
   loaded: boolean;
-  onSelectTrain?: (code: string) => void;
+  onSelectTrain?: ((code: string) => void) | undefined;
   /** A row click isolates the train on the map; the train link opens its timetable. */
-  onToggleIsolate?: (code: string) => void;
+  onToggleIsolate?: ((code: string) => void) | undefined;
 }) {
   const th = (k: NatSortKey, label: string, cls?: string) => (
     <th

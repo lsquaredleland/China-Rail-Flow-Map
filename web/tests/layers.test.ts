@@ -9,7 +9,7 @@ import { stationDots, stationLayers, stationRipples, stationRings } from "../src
 import { buildTrainBuffers, glowOf, shownTrains, tailLength, trainLayers } from "../src/components/map/deck/layers/trains";
 import { BOX_DIST, BoxLayer, CIRCLE_DIST } from "../src/components/map/deck/BoxLayer";
 import { ScatterplotLayer } from "@deck.gl/layers";
-import { origin, pack } from "./fixture";
+import { origin, pack, propsOf } from "./fixture";
 
 const PAPER = mapStyle("paper", "light");
 
@@ -127,7 +127,7 @@ describe("buildPassData", () => {
     expect((proxies[0].props as any).idxToSec).toBe(buildPassData(set, passes[1].items, style, 1, passes[1].maxN).idxToSec);
     const l: any = flows[1];
     const pdf = buildPassData(set, passes[1].items, style, 1, passes[1].maxN);
-    expect(l.props.getWidth(undefined, { index: 0 })).toBeCloseTo((flowUnits(pdf.n[0]) * WIDTH_K) / 12.5, 9);
+    expect(propsOf(l).getWidth(undefined, { index: 0 })).toBeCloseTo((flowUnits(pdf.n[0]) * WIDTH_K) / 12.5, 9);
     expect(l.props.data).toBe(pdf.data);
   });
 
@@ -149,10 +149,10 @@ describe("buildPassData", () => {
     expect(g.props.jointRounded).toBe(false);
     expect(g.props.pickable).toBe(false);
     expect(g.props.widthMinPixels).toBe(glow.minPixels);
-    const w0 = f.props.getWidth(undefined, { index: 0 });
-    expect(g.props.getWidth(undefined, { index: 0 })).toBeCloseTo(w0 * glow.widthScale, 9);
-    const fc = f.props.getColor(undefined, { index: 0 });
-    const c = g.props.getColor(undefined, { index: 0 });
+    const w0 = propsOf(f).getWidth(undefined, { index: 0 });
+    expect(propsOf(g).getWidth(undefined, { index: 0 })).toBeCloseTo(w0 * glow.widthScale, 9);
+    const fc = propsOf(f).getColor(undefined, { index: 0 });
+    const c = propsOf(g).getColor(undefined, { index: 0 });
     expect(Array.from(c.slice(0, 3))).toEqual(Array.from(fc.slice(0, 3)));
     expect(c[3]).toBe(Math.round(fc[3] * glow.alpha));
   });
@@ -172,7 +172,7 @@ describe("buildPassData", () => {
     // every chain keeps one count and colour, taken from a section of the pass
     const counts = new Set(Array.from(pdf.n));
     for (let i = 0; i < d.length; i++) {
-      const w = f.props.getWidth(undefined, { index: i }) * 12.5 / WIDTH_K;
+      const w = propsOf(f).getWidth(undefined, { index: i }) * 12.5 / WIDTH_K;
       expect([...counts].some((n) => Math.abs(flowUnits(n) - w) < 1e-6)).toBe(true);
     }
     // vertices: each chain has its sections' vertices minus the shared joints
@@ -251,9 +251,9 @@ describe("station layers", () => {
 
   test("layer ids and origin disc", () => {
     const states = stationStates({ ...stIn(0, null), animEnabled: false }, null);
-    const ls = stationLayers({ states, style, hasDest: false, originPt: [1, 2], panelDest: null, hoverStation: null, hoverOrigin: false, sk: 0.5, key: "k", posKey: "p" });
+    const ls = stationLayers({ states, style, hasDest: false, originPt: [1, 2], originPlaces: [[1, 2]], panelDest: null, hoverStation: null, hoverOrigin: false, sk: 0.5, closeup: null, key: "k", posKey: "p" });
     expect(ls.map((l) => l.id)).toEqual(["stations", "ripples", "origin", "rings"]);
-    expect(ls[2].props.getRadius).toBe(9);
+    expect(propsOf(ls[2]).getRadius).toBe(9);
     // paper draws discs: the plain ScatterplotLayer, never the box subclass
     for (const l of ls) expect(l).not.toBeInstanceOf(BoxLayer);
   });
@@ -278,13 +278,13 @@ describe("station layers", () => {
     expect(ls.map((l) => l.id)).toEqual(["stations", "ripples", "origin", "rings"]);
     for (const l of ls) expect(l).toBeInstanceOf(BoxLayer);
     const dots = stationDots(states, box, false);
-    const getR = ls[0].props.getRadius as (d: unknown) => number;
+    const getR = propsOf(ls[0]).getRadius as (d: unknown) => number;
     for (let i = 0; i < dots.length; i += 37) {
       const half = getR(dots[i]);
       expect(half).toBeCloseTo((dots[i].r * Math.sqrt(Math.PI)) / 2, 9);
       expect((2 * half) ** 2).toBeCloseTo(Math.PI * dots[i].r ** 2, 6); // same area as the disc
     }
-    expect(ls[2].props.getRadius).toBeCloseTo((9 * Math.sqrt(Math.PI)) / 2, 9);
+    expect(propsOf(ls[2]).getRadius).toBeCloseTo((9 * Math.sqrt(Math.PI)) / 2, 9);
     const rings = stationRings({ panelDest: dest, hoverStation: null, hoverOrigin: false, originPt: [0, 0], sk: 0.5, style: box });
     const g = stationR(dest.trains) * stationZoomK(stationR(dest.trains), 0.5);
     expect(rings[0].r).toBeCloseTo(boxSide(g) / 2 + 3.8, 9);
@@ -333,12 +333,12 @@ describe("train layers", () => {
     const mk = (iso: string | null) =>
       trainLayers({ trains: act, scale: 100, isolatedCode: iso, selectedCode: null, hoveredCode: null, animTime: 600, style: PAPER });
     const dot = mk(null).find((l) => l.id === "trains")!;
-    expect(dot.props.getRadius).toBe(3);
-    expect(dot.props.getLineWidth).toBe(2);
-    expect((dot.props.getRadius as number) + (dot.props.getLineWidth as number) / 2).toBe(4);
+    expect(propsOf(dot).getRadius).toBe(3);
+    expect(propsOf(dot).getLineWidth).toBe(2);
+    expect((propsOf(dot).getRadius as number) + (propsOf(dot).getLineWidth as number) / 2).toBe(4);
     const isoDot = mk(act[0].code).find((l) => l.id === "trains")!;
-    expect(isoDot.props.getRadius).toBe(4.15);
-    expect(isoDot.props.getLineWidth).toBe(2.7);
+    expect(propsOf(isoDot).getRadius).toBe(4.15);
+    expect(propsOf(isoDot).getLineWidth).toBe(2.7);
     expect(mk(null).map((l) => l.id)).toEqual(["tails", "trains", "dwell", "trainring"]);
     // Trains are picked on the CPU: no picking proxy, nothing pickable.
     expect(dot.props.pickable).toBe(false);

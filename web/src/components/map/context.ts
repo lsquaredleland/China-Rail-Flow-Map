@@ -62,9 +62,9 @@ export interface MapApi {
 
 export interface Props {
   atlas: DecodedAtlas | null;
-  outline?: DecodedOutline | null;
-  showOutline?: boolean;
-  baseCur?: OriginVM | null;
+  outline?: DecodedOutline | null | undefined;
+  showOutline?: boolean | undefined;
+  baseCur?: OriginVM | null | undefined;
   cur: OriginVM | null;
   direction: Direction;
   /** The resolved map style (skin × mode). */
@@ -78,30 +78,30 @@ export interface Props {
   distUnit: DistUnit;
   panelDest: CityPointVM | null;
   loadError: string | null;
-  onRetry?: () => void;
+  onRetry?: (() => void) | undefined;
   /** True while the lazily-fetched inbound map file is still in
       flight: the map shows the standard loading affordance over the
       canvas. */
   inLoading: boolean;
   /** National mode (D13, map-only): every national train, no origin state drawn. */
-  national?: boolean;
+  national?: boolean | undefined;
   /** The national trains file and its schedules, once loaded. */
-  nationalTrains?: NationalTrainsData | null;
+  nationalTrains?: NationalTrainsData | null | undefined;
   /** National mode: the day's flows (B), the trains (A), or both (A+B). */
-  nationalLayers?: NatLayers;
+  nationalLayers?: NatLayers | undefined;
   /** The national flows file (B) and its entry ticks (A+B), once loaded. */
-  nationalFlows?: NationalFlowsPack | null;
-  nationalEntries?: NationalEntriesPack | null;
+  nationalFlows?: NationalFlowsPack | null | undefined;
+  nationalEntries?: NationalEntriesPack | null | undefined;
   /** The national filters (class, hour, distance, duration, train code) that
       the flows, city circles and dots follow; `nationalIndex` answers all but
       the class filter once loaded. */
-  nationalFilter?: NatFilter;
-  nationalIndex?: NationalIndexPack | null;
+  nationalFilter?: NatFilter | undefined;
+  nationalIndex?: NationalIndexPack | null | undefined;
   onSelectDest: (d: CityPointVM | null) => void;
-  selectedTrainCode?: string | null;
-  onSelectTrain?: (code: string | null) => void;
-  isolatedTrainCode?: string | null;
-  onSelectIsolatedTrain?: (code: string | null) => void;
+  selectedTrainCode?: string | null | undefined;
+  onSelectTrain?: ((code: string | null) => void) | undefined;
+  isolatedTrainCode?: string | null | undefined;
+  onSelectIsolatedTrain?: ((code: string | null) => void) | undefined;
   /** National mode: a click on a city circle (null on empty map). */
   onSelectNatCity?: (c: { idx: number; dep: number; arr: number } | null) => void;
   legendRef: RefObject<LegendHandle | null>;
@@ -112,7 +112,7 @@ export interface Props {
     zoom: number;
     scale: number;
   }) => void;
-  children?: ReactNode;
+  children?: ReactNode | undefined;
 }
 
 export interface View {
@@ -238,7 +238,7 @@ export interface MapCtx {
   syncRendererSize: () => void;
   /* The deck renderer's handle while it is mounted (the host sets and clears
      it); interaction.ts pick() asks it for GPU candidates. */
-  deck?: DeckHandle;
+  deck?: DeckHandle | undefined;
 }
 
 type MapRefs = Pick<

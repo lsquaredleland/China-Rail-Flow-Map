@@ -46,7 +46,7 @@ interface LegendProps {
   // National mode: no travel-time bands (there is no origin), widths on the
   // national factor in steps of 10 / 100 / 300 / 500 trains/day, and circles
   // sized by a city's departures + arrivals.
-  national?: boolean;
+  national?: boolean | undefined;
   // The resolved style, for what the legend shows rather than how it is
   // sized: a speedLimit line colour shows the speed bands (and no volume
   // ramp), a box marker shows box samples, a node colour other than

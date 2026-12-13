@@ -2,14 +2,14 @@ import type { DecodedAtlas, Direction, OriginVM } from "../../types";
 import { enName, trainOrigins } from "../../lib";
 
 export interface EmptyProps {
-  atlas?: DecodedAtlas | null;
+  atlas?: DecodedAtlas | null | undefined;
   cur: OriginVM | null;
   direction: Direction;
   /** The raw search box text. */
   query: string;
   /** The active direction's per-train tables have landed. */
   tablesLoaded: boolean;
-  onSelectOrigin?: (idx: number) => void;
+  onSelectOrigin?: ((idx: number) => void) | undefined;
 }
 
 /* Empty-state text. A train-code search with no rows here points at the

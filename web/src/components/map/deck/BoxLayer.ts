@@ -16,8 +16,8 @@ export const CIRCLE_DIST = "length(unitPosition)";
 export const BOX_DIST = "max(abs(unitPosition.x), abs(unitPosition.y))";
 
 export class BoxLayer<DataT = unknown, ExtraPropsT extends {} = {}> extends ScatterplotLayer<DataT, ExtraPropsT> {
-  static layerName = "BoxLayer";
-  getShaders() {
+  static override layerName = "BoxLayer";
+  override getShaders() {
     const shaders = super.getShaders();
     // Fail loudly if a deck.gl upgrade renames the expression (tests run this).
     if (!shaders.fs.includes(CIRCLE_DIST)) throw new Error("BoxLayer: ScatterplotLayer fragment shader changed");

@@ -31,9 +31,9 @@ interface TooltipInput {
   /** The hovered section is the Qiongzhou Strait ferry corridor. */
   ferry: boolean;
   /** The hovered section's OSM line names `[name, name:en]`. */
-  lines?: [string, string][];
+  lines?: [string, string][] | undefined;
   /** The hovered section's posted speed limit, km/h. */
-  speed?: number;
+  speed?: number | undefined;
 }
 
 /** Flow section `s`'s OSM line names and posted speed limit (undefined when
@@ -41,9 +41,9 @@ interface TooltipInput {
     the inbound view `in_sections` / `inSec`. */
 export function sectionInfo(
   atlas: Pick<DecodedAtlas, "data" | "sec" | "inSec">,
-  view: { national?: boolean; direction: Direction },
+  view: { national?: boolean | undefined; direction: Direction },
   s: number,
-): { lines: [string, string][]; speed?: number } {
+): { lines: [string, string][]; speed?: number | undefined } {
   const out = view.national || view.direction === "out";
   const sec = (out ? atlas.data.sections : atlas.data.in_sections)[s];
   const names = atlas.data.lines ?? [];

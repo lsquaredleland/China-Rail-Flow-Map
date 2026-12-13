@@ -443,25 +443,25 @@ export interface ActiveTrainVM {
   cls: string;     // train class e.g. "G", "D", "K", etc.
   code: string;
   fromStation: string;
-  fromStationEn?: string;
+  fromStationEn?: string | undefined;
   toStation: string;
-  toStationEn?: string;
+  toStationEn?: string | undefined;
   depTime: string;
   arrTime: string;
   durMins: number;
   progressPct: number;
-  isDwelling?: boolean;
-  dwellStation?: string;
-  dwellStationEn?: string;
-  dwellStatus?: "origin" | "stop" | "dest";
-  dwellDetail?: string;
-  speedFrac?: number;
+  isDwelling?: boolean | undefined;
+  dwellStation?: string | undefined;
+  dwellStationEn?: string | undefined;
+  dwellStatus?: "origin" | "stop" | "dest" | undefined;
+  dwellDetail?: string | undefined;
+  speedFrac?: number | undefined;
   /** Moving: the current leg's timetable average speed, km/h. */
-  legKmh?: number;
+  legKmh?: number | undefined;
   /** On a flow section: its signed speed limit (OSM maxspeed), km/h. */
-  trackKmh?: number;
-  curDist?: number;
-  onChord?: boolean; // on a leg with no track geometry (straight-line stand-in)
+  trackKmh?: number | undefined;
+  curDist?: number | undefined;
+  onChord?: boolean | undefined; // on a leg with no track geometry (straight-line stand-in)
 }
 
 export interface ScheduleStop {
@@ -515,9 +515,9 @@ export interface PrepTrain {
   code: string;
   cls: string;
   fromStation: string;
-  fromStationEn?: string;
+  fromStationEn?: string | undefined;
   toStation: string;
-  toStationEn?: string;
+  toStationEn?: string | undefined;
   depTime: string;
   arrTime: string;
   depMins: number;
@@ -527,9 +527,9 @@ export interface PrepTrain {
   secs: number[]; // flow sections only, as DepVM.secs
   secStarts: Float64Array; // route distance where each of `secs` starts
   secRevs: Uint8Array;
-  stops?: PrepTrainStop[];
-  chordSpans?: ChordSpan[];
-  throatSpans?: ThroatSpan[];
+  stops?: PrepTrainStop[] | undefined;
+  chordSpans?: ChordSpan[] | undefined;
+  throatSpans?: ThroatSpan[] | undefined;
 }
 
 export interface DayTimelineVM {
@@ -604,7 +604,7 @@ export interface NatLayers {
 export type Hit =
   | { kind: "origin" }
   | { kind: "station"; station: CityPointVM }
-  | { kind: "seg"; s: number; n: number; subN?: number }
+  | { kind: "seg"; s: number; n: number; subN?: number | undefined }
   | { kind: "chord"; chord: ChordVM }
   | { kind: "train"; train: ActiveTrainVM }
   | { kind: "natCity"; idx: number; dep: number; arr: number };
@@ -675,7 +675,7 @@ export interface NationalFlowsPack {
   total: number[];
   by_class: number[][];
   /** Trains starting / ending at each city (optional: older packs lack it). */
-  cities?: NationalCities;
+  cities?: NationalCities | undefined;
 }
 
 /** Per-city departures and arrivals of the national flows file: `idx[i]` is a
@@ -712,8 +712,8 @@ export interface NationalIndexPack {
   /** Optional (newer packs): per train, aligned with `dep` / `arr` (so not
       delta-coded), the minute of day 0..1439 of its departure from / arrival
       at that city. */
-  dep_min?: number[][];
-  arr_min?: number[][];
+  dep_min?: number[][] | undefined;
+  arr_min?: number[][] | undefined;
 }
 
 /** atlas-v2-national-entries.json (P3.3), as shipped: when each national

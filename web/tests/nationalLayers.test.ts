@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { pickNationalCity } from "../src/components/map/interaction";
 import { DATA_FMT, NAT_CITY_ALL_ZOOM, NAT_CITY_TOP, NAT_WIDTH_FACTOR, natCityTier, placeLabels, NAT_CITY_R_MIN, WIDTH_K, flowUnits, natCityCounts, natCityR, natPositions, natSelect, natTrainVM, stationR, tooltipHtml } from "../src/lib";
-import { nationalFlowsPair } from "./fixture";
+import { nationalFlowsPair, propsOf } from "./fixture";
 import type { NatFilter } from "../src/lib";
 
 const NOF: NatFilter = { classes: [], hours: [], distBins: [], durBins: [], trainCodes: [], unit: "km" };
@@ -61,10 +61,10 @@ describe("national layers", () => {
   test("an isolated train's dot and tail match the origin view's isolated marks", () => {
     const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
     const [tails, dots] = nationalLayers(f, false, true, PAPER);
-    expect([dots.props.getRadius, dots.props.getLineWidth]).toEqual([4.15, 2.7]);
-    expect(tails.props.getWidth).toBe(3.5);
+    expect([propsOf(dots).getRadius, propsOf(dots).getLineWidth]).toEqual([4.15, 2.7]);
+    expect(propsOf(tails).getWidth).toBe(3.5);
     const [, plain] = nationalLayers(f, false, false, PAPER);
-    expect([plain.props.getRadius, plain.props.getLineWidth]).toEqual([3, 2]);
+    expect([propsOf(plain).getRadius, propsOf(plain).getLineWidth]).toEqual([3, 2]);
   });
 
   test("natSynth: copies shifted by 37 min, positions of the originals unchanged", () => {
@@ -196,7 +196,7 @@ describe("national flow picking and circle size", () => {
     expect(faded.layers.some((l) => l.id.startsWith("pick-"))).toBe(false);
     const col = (ls: typeof out.layers) => {
       const l = ls.find((x) => x.id === "flows-national")!;
-      return (l.props.getColor as (d: unknown, i: { index: number }) => number[])(null, { index: 0 });
+      return (propsOf(l).getColor as (d: unknown, i: { index: number }) => number[])(null, { index: 0 });
     };
     // faded towards the paper (white): lighter than the full-strength colour
     const full = col(out.layers), fade = col(faded.layers);
@@ -206,7 +206,7 @@ describe("national flow picking and circle size", () => {
     const n = 40;
     const [h] = nationalHighlight(atlas, 0, n, 100, 100, mapStyle("paper", "light"));
     expect(h.id).toBe("nat-seg-highlight");
-    expect(h.props.getWidth).toBeCloseTo(Math.max(0.5, flowUnits(n) * WIDTH_K * NAT_WIDTH_FACTOR) + 1.6, 9);
+    expect(propsOf(h).getWidth).toBeCloseTo(Math.max(0.5, flowUnits(n) * WIDTH_K * NAT_WIDTH_FACTOR) + 1.6, 9);
   });
   test("natCityR: ~11 px for the busiest hubs, ~2 px for the smallest, monotone, never above the origin's", () => {
     expect(natCityR(3000)).toBeGreaterThan(10);

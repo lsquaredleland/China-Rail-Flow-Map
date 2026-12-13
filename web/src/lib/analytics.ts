@@ -12,14 +12,14 @@ type Params = Record<string, string | number | boolean>;
 
 export function initAnalytics(): void {
   if (!PROD_HOSTS.includes(window.location.hostname)) return;
-  const w = window as unknown as { dataLayer: unknown[]; gtag: Gtag };
-  w.dataLayer = w.dataLayer || [];
+  const dataLayer: unknown[] = (window.dataLayer = window.dataLayer || []);
   // gtag.js reads the `arguments` object, not an array.
-  w.gtag = function () {
-    w.dataLayer.push(arguments);
+  const gtag: Gtag = function () {
+    dataLayer.push(arguments);
   };
-  w.gtag("js", new Date());
-  w.gtag("config", GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+  window.gtag = gtag;
+  gtag("js", new Date());
+  gtag("config", GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
   const s = document.createElement("script");
   s.async = true;
   s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
@@ -28,6 +28,6 @@ export function initAnalytics(): void {
 
 /** Send one GA4 event; a no-op without a Measurement ID. */
 export function track(name: string, params?: Params): void {
-  const g = (window as unknown as { gtag?: Gtag }).gtag;
+  const g = window.gtag;
   if (g) g("event", name, params ?? {});
 }
