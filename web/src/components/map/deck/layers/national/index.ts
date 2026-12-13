@@ -5,16 +5,17 @@
      ./flows.ts     the flows (B / A+B), the section highlight, the infrastructure overlay
      ./cities.ts    the city circles, their growth and the label candidates
 
-   Module-level memos (each is private to this chunk, C23) and what invalidates it:
+   Memos (each is private to this chunk, C23) and what invalidates it. The
+   single-slot ones live in the deck host's LayerCaches (../caches.ts):
 
-     timeline.ts  built       (atlas, trains file) identity
-                  viewMemo    (atlas, flows pack, index pack, filter key)
-                  keepMemo    (timeline, selection) identity
-                  isoMemo     (timeline, train code)
-     trains.ts    pool        timeline identity (buffers regrow with it)
+     timeline.ts  natTimeline.built  (atlas, trains file) identity
+                  natTimeline.view   (atlas, flows pack, index pack, filter key)
+                  natTimeline.keep   (timeline, selection) identity
+                  natTimeline.iso    (timeline, train code)
+     trains.ts    natFrame.pool      timeline identity (buffers regrow with it)
                   corridorMemo  WeakMap timeline -> train row -> sampled path
-     flows.ts     dayMemo     (flows pack, view key, style)
-                  atMemo      (day pass, entries pack, entry tick)
+     flows.ts     natFlows.day       (flows pack, view key, style)
+                  natFlows.at        (day pass, entries pack, entry tick)
                   infraMemo   WeakMap by the drawn counts array
      cities.ts    eventsMemo  WeakMap by the view
                   rankMemo    WeakMap by the counts object
@@ -26,6 +27,7 @@ import { natTrainEnds } from "../../../../../lib/nationalIndex";
 import type { NatFilter } from "../../../../../lib/nationalIndex";
 import type { MapCtx } from "../../../context";
 import type { DeckStats } from "../../DeckHost";
+import type { LayerCaches } from "../caches";
 import { nationalCityDots, nationalCityLayers, natViewEvents } from "./cities";
 import { nationalFlowLayers, nationalHighlight, nationalInfraLayers } from "./flows";
 import { nationalIsolated, nationalKeep, nationalTimeline, natView } from "./timeline";
@@ -41,7 +43,7 @@ const NO_FILTER: NatFilter = { classes: [], hours: [], distBins: [], durBins: []
 /** The national view's layers over the backdrop (D13 map-only mode): the national flows
     (B / A+B), the city circles and every national train; no origin flows, stations,
     selection or isolation. Also refreshes the national fields of the shared state and stats. */
-export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
+export function nationalBuildLayers(M: MapCtx, lc: LayerCaches, stats: DeckStats): Layer[] {
   const { P, S } = M;
   const atlas = P.current.atlas;
   if (!atlas) return [];
@@ -51,15 +53,15 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
   const { flows: withFlows, trains: withTrains } = P.current.nationalLayers ?? { flows: true, trains: false };
   const nf = P.current.nationalFlows;
   const filter = P.current.nationalFilter ?? NO_FILTER;
-  const view = natView(atlas, nf ?? null, P.current.nationalIndex ?? null, filter);
+  const view = natView(lc.natTimeline, atlas, nf ?? null, P.current.nationalIndex ?? null, filter);
   stats.natFlows = 0;
   st.natCities = null;
   st.natCounts = null;
   st.natLoop = null;
   // An isolated train: its run and its dot over the faded flows, with only its two end cities, as in the origin view.
   const isoCode = P.current.isolatedTrainCode;
-  const tlAll = isoCode ? nationalTimeline(atlas, P.current.nationalTrains) : null;
-  const iso = isoCode && tlAll ? nationalIsolated(atlas, tlAll.tl, isoCode) : null;
+  const tlAll = isoCode ? nationalTimeline(lc.natTimeline, atlas, P.current.nationalTrains) : null;
+  const iso = isoCode && tlAll ? nationalIsolated(lc.natTimeline, atlas, tlAll.tl, isoCode) : null;
   if (iso && tlAll) st.natLoop = { start: tlAll.tl.start[iso.q], dur: tlAll.tl.end[iso.q] - tlAll.tl.start[iso.q] };
   const flowAlpha = iso ? isoFlowAlpha(style) : 1;
   if (withFlows && nf && (!withTrains || P.current.nationalEntries)) {
@@ -69,7 +71,7 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     const tpm = P.current.nationalEntries?.ticks_per_min ?? 1;
     const minute =
       withTrains && !view.indexed ? Math.min(1440, Math.floor(Math.max(0, st.animTime) * tpm) / tpm) : null;
-    const fl = nationalFlowLayers({
+    const fl = nationalFlowLayers(lc.natFlows, {
       atlas,
       nf,
       ne: P.current.nationalEntries ?? null,
@@ -115,14 +117,22 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     if (st.natCities)
       layers.push(...nationalCityLayers(st.natCities, style, hv && hv.kind === "natCity" ? hv.idx : -1));
   }
-  const built = withTrains ? nationalTimeline(atlas, P.current.nationalTrains) : null;
+  const built = withTrains ? nationalTimeline(lc.natTimeline, atlas, P.current.nationalTrains) : null;
   if (!built) {
     st.natN = st.natRunning = stats.natDots = 0;
     st.natPick = null;
     return layers;
   }
-  const keep = iso ? iso.keep : nationalKeep(built.tl, view.sel);
-  const f = nationalFrame(built.tl, atlas, ((st.animTime % 1440) + 1440) % 1440, st.view.scale, keep, style);
+  const keep = iso ? iso.keep : nationalKeep(lc.natTimeline, built.tl, view.sel);
+  const f = nationalFrame(
+    lc.natFrame,
+    built.tl,
+    atlas,
+    ((st.animTime % 1440) + 1440) % 1440,
+    st.view.scale,
+    keep,
+    style,
+  );
   let kept = built.tl.n;
   if (keep) {
     kept = 0;

@@ -16,6 +16,8 @@ import { viewToViewState } from "../../../lib/camera";
 import type { MapCtx } from "../context";
 import { drawLabelsOverlay } from "./labelsOverlay";
 import { backdropLayers } from "./layers/backdrop";
+import { newLayerCaches } from "./layers/caches";
+import type { LayerCaches } from "./layers/caches";
 import { nationalBuildLayers } from "./layers/national";
 import { originLayers } from "./layers/origin";
 import { PICK_PREFIX } from "./layers/pickIds";
@@ -121,7 +123,7 @@ function devicePixels(M: MapCtx): number {
 }
 
 /** The backdrop, then the view's own layers (origin or national). */
-function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
+function buildLayers(M: MapCtx, lc: LayerCaches, stats: DeckStats): Layer[] {
   const { P, S } = M;
   const atlas = P.current.atlas;
   if (!atlas) return [];
@@ -135,7 +137,7 @@ function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
       style: P.current.style,
       scale: S.current.view.scale,
     }),
-    ...viewLayers(M, stats),
+    ...viewLayers(M, lc, stats),
   ];
 }
 
@@ -169,6 +171,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     natFlowsUpdates: 0,
   });
 
+  // The layers' single-slot memos and buffer pools, for this host's lifetime.
+  const caches = newLayerCaches();
   let canvas: HTMLCanvasElement;
   let deck: DeckInternals;
   let destroyed = false;
@@ -305,7 +309,7 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     // overlay and frameTail (legend, scale bar, view report) wait for it too.
     if (!P.current.atlas || !P.current.cur || !deck.isInitialized) return;
     canvas.style.background = P.current.style.ink.paper.css;
-    const layers = buildLayers(M, stats);
+    const layers = buildLayers(M, caches, stats);
     const sig = layers.map((l) => l.id).join("|");
     if (sig !== layerSig) {
       layerSig = sig;

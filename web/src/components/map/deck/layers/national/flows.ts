@@ -41,50 +41,54 @@ interface NationalFlows {
 }
 
 /* B's pass per (file, class filter, style). Its paint order (widest first by
-   the day's counts) is also A+B's, so A+B keeps the geometry and recounts. */
-let dayMemo: {
-  nf: NationalFlowsPack;
-  cls: string;
-  style: MapStyle;
-  alpha: number;
-  pd: PassData;
-  maxN: number;
-  sections: number;
-} | null = null;
-let atMemo: {
-  day: PassData;
-  ne: NationalEntriesPack;
-  minute: number;
-  pd: PassData;
-  sections: number;
-  counts: Uint32Array;
-} | null = null;
+   the day's counts) is also A+B's, so A+B keeps the geometry and recounts.
+   Both slots live in LayerCaches.natFlows. */
+export interface NatFlowCache {
+  day: {
+    nf: NationalFlowsPack;
+    cls: string;
+    style: MapStyle;
+    alpha: number;
+    pd: PassData;
+    maxN: number;
+    sections: number;
+  } | null;
+  at: {
+    day: PassData;
+    ne: NationalEntriesPack;
+    minute: number;
+    pd: PassData;
+    sections: number;
+    counts: Uint32Array;
+  } | null;
+}
 
 /** The national flow layers (under the dots): B draws the day's totals; A+B
     the same paths with each section's trains entered by `minute`, recounted
     only when the minute, class filter, style or file changes. */
-export function nationalFlowLayers(inp: NationalFlowsInput): NationalFlows {
+export function nationalFlowLayers(c: NatFlowCache, inp: NationalFlowsInput): NationalFlows {
   const { atlas, nf, ne, minute, classes, view, style, scale, fitScale, alpha = 1 } = inp;
   const cls = view.key;
   let updateMs = 0;
-  if (!dayMemo || dayMemo.nf !== nf || dayMemo.cls !== cls || dayMemo.style !== style || dayMemo.alpha !== alpha) {
+  let day = c.day;
+  if (!day || day.nf !== nf || day.cls !== cls || day.style !== style || day.alpha !== alpha) {
     const t0 = performance.now();
     const pass = nationalFlowPasses(view.counts)[0];
     const pd = buildPassData(atlas.sec, pass.items, style, alpha, pass.maxN);
-    dayMemo = { nf, cls, style, alpha, pd, maxN: pass.maxN, sections: pass.items.length };
+    day = c.day = { nf, cls, style, alpha, pd, maxN: pass.maxN, sections: pass.items.length };
     updateMs = performance.now() - t0;
   }
-  const day = dayMemo;
   let pd = day.pd;
   let sections = day.sections;
   let drawnCounts: Uint32Array | number[] = view.counts;
   if (minute !== null && ne) {
+    let atMemo = c.at;
     if (!atMemo || atMemo.day !== day.pd || atMemo.ne !== ne || atMemo.minute !== minute) {
       const t0 = performance.now();
       const counts = nationalCountsAt(ne, classes, minute);
       let drawn = 0;
       for (let s = 0; s < counts.length; s++) if (counts[s] > 0) drawn++;
-      atMemo = {
+      atMemo = c.at = {
         day: day.pd,
         ne,
         minute,

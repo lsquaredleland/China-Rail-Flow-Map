@@ -43,21 +43,24 @@ import {
 import { isoFlowAlpha, mapStyle } from "../src/lib";
 import { glowOf } from "../src/components/map/deck/layers/trains";
 import { nationalTrains, pack } from "./fixture";
+import { newLayerCaches } from "../src/components/map/deck/layers/caches";
+
+const lc = newLayerCaches();
 
 const PAPER = mapStyle("paper", "light");
 
 const { atlas } = pack();
 const data: NationalTrainsData = { trains: nationalTrains().data, schedules: atlas.schedules! };
-const { tl } = nationalTimeline(atlas, data)!;
+const { tl } = nationalTimeline(lc.natTimeline, atlas, data)!;
 
 describe("national layers", () => {
   test("the timeline is built once per (atlas, file)", () => {
-    expect(nationalTimeline(atlas, data)!.tl).toBe(tl);
-    expect(nationalTimeline(atlas, null)).toBeNull();
+    expect(nationalTimeline(lc.natTimeline, atlas, data)!.tl).toBe(tl);
+    expect(nationalTimeline(lc.natTimeline, atlas, null)).toBeNull();
   });
 
   test("frame: every dot coloured by class, tails for movers, rings for dwellers", () => {
-    const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
+    const f = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER);
     const ref = new Float32Array(maxDots(tl) * 6);
     expect(f.count).toBe(natPositions(tl, atlas, 1095, ref));
     expect(f.pos.length).toBeGreaterThanOrEqual(f.count * 6);
@@ -80,7 +83,7 @@ describe("national layers", () => {
   });
 
   test("layers: strided dot positions, pickable only when asked", () => {
-    const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
+    const f = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER);
     const [tails, dots, rings] = nationalLayers(f, false, false, PAPER);
     expect([tails.id, dots.id, rings.id]).toEqual(["nat-tails", "nat-trains", "nat-dwell"]);
     const pos = (dots.props.data as { attributes: { getPosition: { stride: number; value: Float32Array } } }).attributes
@@ -92,7 +95,7 @@ describe("national layers", () => {
   });
 
   test("an isolated train's dot and tail match the origin view's isolated marks", () => {
-    const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
+    const f = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER);
     const [tails, dots] = nationalLayers(f, false, true, PAPER);
     expect([propsOf(dots).getRadius, propsOf(dots).getLineWidth]).toEqual([4.15, 2.7]);
     expect(propsOf(tails).getWidth).toBe(3.5);
@@ -115,17 +118,17 @@ describe("national layers", () => {
     expect(synthNational(tl, tl.n)).toBe(tl);
   });
   test("running counts distinct trains: a run over 24 h shows two dots but is one train", () => {
-    const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
+    const f = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER);
     expect(f.running).toBe(new Set(f.qOf.subarray(0, f.count)).size);
     expect(f.running).toBeLessThanOrEqual(f.count);
     const long = { ...tl, end: Float32Array.from(tl.end, (e) => e + 1500) };
-    const g = nationalFrame(long, atlas, 600, 100, null, PAPER);
+    const g = nationalFrame(lc.natFrame, long, atlas, 600, 100, null, PAPER);
     expect(g.count).toBeGreaterThan(g.running);
     expect(g.running).toBe(new Set(g.qOf.subarray(0, g.count)).size);
   });
 
   test("natTrainVM: the tooltip view-model of a dot", () => {
-    const f = nationalFrame(tl, atlas, 1095, 100, null, PAPER);
+    const f = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER);
     for (let i = 0; i < f.count; i += 7) {
       const q = f.qOf[i];
       const k = Math.ceil((tl.start[q] - 1095) / 1440);
@@ -167,10 +170,12 @@ describe("national layers", () => {
 
 describe("national class filter on the dots", () => {
   test("no filter keeps everything (null mask)", () => {
-    expect(nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: [] }))).toBeNull();
+    expect(
+      nationalKeep(lc.natTimeline, tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: [] })),
+    ).toBeNull();
   });
   test("the mask is the train_table class lookup", () => {
-    const keep = nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] }))!;
+    const keep = nationalKeep(lc.natTimeline, tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] }))!;
     let g = 0;
     for (let q = 0; q < tl.n; q++) {
       expect(keep[q]).toBe(atlas.data.train_table[tl.tIdx[q]].ci === 0 ? 1 : 0);
@@ -180,21 +185,24 @@ describe("national class filter on the dots", () => {
     expect(g).toBeLessThan(tl.n);
   });
   test("frames hold only the selected classes' dots; the classes partition the all-class frame", () => {
-    const all = nationalFrame(tl, atlas, 1095, 100, null, PAPER).count;
+    const all = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER).count;
     const g = nationalFrame(
+      lc.natFrame,
       tl,
       atlas,
       1095,
       100,
-      nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })),
+      nationalKeep(lc.natTimeline, tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })),
       PAPER,
     ).count;
     const rest = nationalFrame(
+      lc.natFrame,
       tl,
       atlas,
       1095,
       100,
       nationalKeep(
+        lc.natTimeline,
         tl,
         natSelect(atlas.data.train_table, null, { ...NOF, classes: ["D", "C", "S", "Z", "T", "K", "plain"] }),
       ),
@@ -204,11 +212,12 @@ describe("national class filter on the dots", () => {
     expect(g).toBeLessThan(all);
     expect(g + rest).toBe(all);
     const f = nationalFrame(
+      lc.natFrame,
       tl,
       atlas,
       1095,
       100,
-      nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })),
+      nationalKeep(lc.natTimeline, tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: ["G"] })),
       PAPER,
     );
     for (let i = 0; i < f.count; i++) expect(atlas.data.train_table[tl.tIdx[f.qOf[i]]].ci).toBe(0);
@@ -271,8 +280,8 @@ describe("national city circles", () => {
 describe("national flow picking and circle size", () => {
   const pair = nationalFlowsPair();
   const nfReal = pair.flows;
-  const view = natView(atlas, nfReal, null, NOF);
-  const out = nationalFlowLayers({
+  const view = natView(lc.natTimeline, atlas, nfReal, null, NOF);
+  const out = nationalFlowLayers(lc.natFlows, {
     atlas,
     nf: nfReal,
     ne: null,
@@ -294,7 +303,7 @@ describe("national flow picking and circle size", () => {
     expect(out.counts[idxToSec[0]]).toBe(Math.max(...Array.from(out.counts)));
   });
   test("an isolated train fades the flows (isoFlowAlpha) instead of hiding them", () => {
-    const faded = nationalFlowLayers({
+    const faded = nationalFlowLayers(lc.natFlows, {
       atlas,
       nf: nfReal,
       ne: null,

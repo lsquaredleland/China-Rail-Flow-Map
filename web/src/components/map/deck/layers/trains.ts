@@ -10,7 +10,8 @@
    ScatterplotLayer with `getRadius 3`, `getLineWidth 2` (isolated 4.15 / 2.7):
    the stroke is centred on the radius (C17), so the ring spans 2-4 px (4.15 ±
    1.35 = 2.8-5.5 isolated) over a white core, as in Canvas. No module state
-   shared with the entry bundle (C23): the buffer pool is private to this chunk. */
+   shared with the entry bundle (C23): the buffer pool is the deck host's
+   (LayerCaches.trains). */
 import type { Layer } from "@deck.gl/core";
 import { markerLayer } from "../BoxLayer";
 import type { ActiveTrainVM } from "../../../../types";
@@ -93,12 +94,15 @@ interface TrainBuffers extends DotBuffers {
   rings: Disc[];
 }
 
-let cap = 0;
-let pool: Pick<TrainBuffers, "pos" | "line" | "fill" | "tailSrc" | "tailTgt" | "tailCol"> | null = null;
-function ensure(n: number) {
-  if (pool && n <= cap) return pool;
-  cap = Math.max(n, cap * 2, 1024);
-  pool = {
+/** The per-frame train buffers, grown (doubling, at least 1024 dots) when a frame needs more. */
+export interface TrainPool {
+  cap: number;
+  pool: Pick<TrainBuffers, "pos" | "line" | "fill" | "tailSrc" | "tailTgt" | "tailCol"> | null;
+}
+function ensure(tp: TrainPool, n: number) {
+  if (tp.pool && n <= tp.cap) return tp.pool;
+  const cap = (tp.cap = Math.max(n, tp.cap * 2, 1024));
+  tp.pool = {
     pos: new Float32Array(cap * 2),
     line: new Uint8Array(cap * 4),
     fill: new Uint8Array(cap * 4),
@@ -106,11 +110,12 @@ function ensure(n: number) {
     tailTgt: new Float32Array(cap * 2),
     tailCol: new Uint8Array(cap * 4),
   };
-  return pool;
+  return tp.pool;
 }
 
 /** Fills the pooled buffers for `trains` (already filtered by `shownTrains`). */
 export function buildTrainBuffers(
+  tp: TrainPool,
   trains: readonly ActiveTrainVM[],
   scale: number,
   isolatedCode: string | null | undefined,
@@ -118,7 +123,7 @@ export function buildTrainBuffers(
   hoveredCode: string | null,
   style: MapStyle,
 ): TrainBuffers {
-  const b = ensure(trains.length);
+  const b = ensure(tp, trains.length);
   const dwell: Disc[] = [];
   const rings: Disc[] = [];
   let tc = 0;
@@ -180,6 +185,8 @@ export function buildTrainBuffers(
 }
 
 interface TrainLayerInput {
+  /** This deck host's buffer pool (LayerCaches.trains). */
+  pool: TrainPool;
   trains: readonly ActiveTrainVM[];
   scale: number;
   isolatedCode: string | null | undefined;
@@ -262,7 +269,15 @@ export function dotLayers(
 }
 
 export function trainLayers(inp: TrainLayerInput): Layer[] {
-  const b = buildTrainBuffers(inp.trains, inp.scale, inp.isolatedCode, inp.selectedCode, inp.hoveredCode, inp.style);
+  const b = buildTrainBuffers(
+    inp.pool,
+    inp.trains,
+    inp.scale,
+    inp.isolatedCode,
+    inp.selectedCode,
+    inp.hoveredCode,
+    inp.style,
+  );
   const trig = inp.animTime + "|" + inp.scale;
   return [
     ...dotLayers("", b, { pickable: false, isolated: !!inp.isolatedCode, trigger: trig, style: inp.style }),
