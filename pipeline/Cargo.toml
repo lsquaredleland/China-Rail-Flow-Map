@@ -47,3 +47,5 @@ imprecise_flops = "allow"
 
 [profile.release]
 opt-level = 3
+# Integer overflow panics in release too: a silent wrap would corrupt the pack.
+overflow-checks = true
