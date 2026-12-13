@@ -8,7 +8,7 @@ import type { RawCity, RawStation } from "../types";
 /** URL zoom (`z`) at and above which cities split. */
 export const CLOSEUP_Z = 9;
 /** Length of the split / merge animation, ms. */
-export const CLOSEUP_MS = 450;
+const CLOSEUP_MS = 450;
 /** Smallest station dot, px (Guangzhou has 41 stations): never above the city's own. */
 const CLOSEUP_MIN_PX = 4;
 

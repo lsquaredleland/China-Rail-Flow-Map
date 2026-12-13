@@ -12,6 +12,7 @@
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives src tests tools bundle.mjs",
     "test": "bun test",
+    "knip": "knip --exclude types",
     "shots": "node tools/shots/shots.mjs",
     "shots:cmp": "node tools/shots/cmp.mjs",
     "perf": "node tools/perf/national.mjs",
@@ -22,7 +23,6 @@
   "dependencies": {
     "@deck.gl/core": "9.4.0",
     "@deck.gl/extensions": "9.4.0",
-    "@deck.gl/geo-layers": "9.4.0",
     "@deck.gl/layers": "9.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

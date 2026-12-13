@@ -369,7 +369,7 @@ function ferryDashLayer(id: string, pd: PassData, scale: number, fitScale: numbe
     lines or changes picking. Null when the style has no glow or the pass is
     faded (its colours are pre-blended over the paper and must stay flat).
     Costs one more path draw per glowing pass. */
-export function flowGlowLayer(role: string, pass: PassData, alpha: number, fitScale: number, style: MapStyle): Layer | null {
+function flowGlowLayer(role: string, pass: PassData, alpha: number, fitScale: number, style: MapStyle): Layer | null {
   const glow = style.glow;
   if (!glow || alpha < 1) return null;
   const pd = drawData(pass, fitScale, style);

@@ -3,8 +3,6 @@
    concern modules so callers import from "./lib". */
 export {
   enName,
-  esc,
-  fmtCalendarSpan,
   fmtClock,
   fmtDist,
   fmtDurationWords,
@@ -34,8 +32,6 @@ export {
 export type { RGBA } from "./palette";
 export {
   DEFAULT_SKIN,
-  HOST_SKINS,
-  hostSkin,
   LINE_COLOR,
   NODE_COLOR,
   NODE_SIZE,
@@ -83,7 +79,6 @@ export {
   expandOutTables,
   isSafetensors,
   readSafetensors,
-  flatBB,
   prepAtlas,
   prepOutline,
   requireFmt,
@@ -91,16 +86,12 @@ export {
 export type { Columns } from "./decode";
 export {
   haversineKm,
-  stationLabel,
 } from "./geo";
 export {
   FLOW_CLASSES,
   buildOrigin,
-  flowClassIndex,
 } from "./origin";
 export {
-  buildDayTimeline,
-  prepTrainPath,
   trainDistAt,
   trainSpeedFrac,
 } from "./timeline";
@@ -112,7 +103,6 @@ export type { HistRow, NatRow, NatSortKey } from "./natTable";
 export { runRank, runDays } from "./runDays";
 
 export {
-  NAT_DIST_SIZE,
   natFilterKey,
   natFlowCounts,
   natCityCounts,
@@ -169,7 +159,6 @@ export {
   chordPlan,
   chordVisible,
   flowPasses,
-  getActiveDestSectionCounts,
   getDestSectionCounts,
   highlightSegN,
   infraPasses,
