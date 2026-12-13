@@ -1,0 +1,12 @@
+China Rail Flow Map: data notices
+
+The code is MIT-licensed (LICENSE). The data it ships and draws carries these terms:
+
+- Rail track geometry is derived from OpenStreetMap (https://www.openstreetmap.org/copyright),
+  (c) OpenStreetMap contributors, and licensed under the Open Data Commons Open Database
+  License (ODbL) by the OpenStreetMap Foundation. The site credits OpenStreetMap in its
+  footer.
+- Timetable data: point-in-time schedule snapshots and a merged train export, sourced from
+  China Railway 12306, are used as inputs; only aggregated flow sections and pre-packed
+  atlas files (web/public/assets/*.br) are published. This project is not affiliated with
+  China Railway.

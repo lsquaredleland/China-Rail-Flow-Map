@@ -56,8 +56,10 @@ cd pipeline/filter && cargo run --release -- ../../china-latest.osm.pbf ../../da
 ```
 
 ### Step 2 — timetable datasets
-The included `data/raw/stops*.jsonl` and `data/raw/trains*.jsonl` files ARE the datasets
-used for everything below. Schema details are documented in `README.md`.
+The 12306 snapshots (`data/raw/stops*.jsonl`, `data/raw/trains*.jsonl`; not in git) are
+the original input format; the committed pack is built from the train export instead
+(step 5). The snapshot schema is in [Timetable input format](#timetable-input-format)
+at the end of this document.
 
 ### Step 3 — resolve, route, fill (the core deliverable)
 ```bash
@@ -365,10 +367,6 @@ goldens gate. None of that reads the build's final aggregation.
 `outline` crate (`pipeline/outline`) → `china-outline.json`. (The old `flowmap` / `flowstations`
 binaries no longer exist in this repo.)
 
-### Step 6 — spreadsheets + Chengdu workbook (removed)
-The `citypairs` and `chengdu` binaries that produced the city-pair and
-Chengdu spreadsheets are not in this repo; this step is history and cannot be
-rerun from here.
 
 ### Step 7 — the corridor-routing fix (§4) as a STAGED rebuild
 ```bash
@@ -495,3 +493,80 @@ Track geometry: OpenStreetMap contributors (ODbL), via Geofabrik. Timetables:
 point-in-time 12306 snapshots and the 2026-10-25 train export (`README.md`).
 Distances are computed from OSM geometry: engineering estimates, not official
 China Railway kilometrage.
+
+## Timetable input format
+
+The committed pack is built from a merged train export (`data/raw/train-exports-2026-10-25/trains-all.json`, 11,589 trains with an operating calendar, window 23 Oct – 6 Nov 2026; the recipe is in [`docs/PIPELINE.md`](docs/PIPELINE.md), "Train export"). The pipeline's original and still-supported input is the 12306 snapshot format below: timetable snapshots stored as JSON Lines (`.jsonl`) under `data/raw/` (e.g. `data/raw/trains.jsonl` and `data/raw/stops.jsonl` for national trunk services, and `data/raw/stops_cs.jsonl` for intercity C/S services). `data/raw/` is not tracked in git.
+
+### 1. Discovered Trains (`data/raw/trains.jsonl`)
+
+Each line is a JSON object with train identity and schedule bounds:
+
+```json
+{"train_no":"26000K773102","code":"K7731","start":"GHP","end":"QTP","start_time":"00:22","arrive_time":"02:05","duration":"01:43"}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `code` | string (required) | Train service code (e.g. `G1`, `D312`, `C2001`, `S4791`, `K7731`). The initial character indicates class (`G, D, C, S, Z, T, K`, or numeric for conventional `普`). |
+| `train_no` | string (optional) | Internal railway service identifier. |
+| `start` | string (optional) | Origin station telecode. |
+| `end` | string (optional) | Terminus station telecode. |
+| `start_time` | string (optional) | Origin departure time string (`HH:MM`). |
+| `arrive_time` | string (optional) | Terminus arrival time string (`HH:MM`). |
+| `duration` | string (optional) | Total journey duration string (`HH:MM`). |
+
+### 2. Stop Sequences & Schedules (`data/raw/stops.jsonl`)
+
+Each line is a JSON object containing the complete calling sequence for a train service:
+
+```json
+{
+  "train_no": "26000K773102",
+  "code": "K7731",
+  "start": "GHP",
+  "end": "QTP",
+  "date_used": "2026-10-21",
+  "stops": [
+    {
+      "station_name": "冠县",
+      "station_no": "01",
+      "arrive_time": "----",
+      "start_time": "16:39",
+      "stopover_time": "----"
+    },
+    {
+      "station_name": "广平",
+      "station_no": "02",
+      "arrive_time": "17:21",
+      "start_time": "17:23",
+      "stopover_time": "2分钟"
+    },
+    {
+      "station_name": "秦皇岛",
+      "station_no": "14",
+      "arrive_time": "06:33",
+      "start_time": "06:33",
+      "stopover_time": "----"
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `code` | string (required) | Display train service code matching `trains.jsonl`. |
+| `train_no` | string (required) | Internal railway service identifier. |
+| `date_used` | string (optional) | Date of timetable validity (`YYYY-MM-DD`). |
+| `stops` | array of objects (required) | Ordered sequence of stations called at from origin to terminus. |
+
+#### Stop Object Schema (`stops[i]`):
+
+| Field | Type | Description |
+|---|---|---|
+| `station_name` | string (required) | Calling station name in Simplified Chinese (e.g. `北京南`, `上海虹桥`). Whitespace is normalized during matching. |
+| `station_no` | string (required) | 2-digit 1-indexed sequential stop counter (`"01"`, `"02"`, ...). |
+| `arrive_time` | string (required) | Scheduled arrival time in `"HH:MM"` (or `"----"` for the originating station). |
+| `start_time` | string (required) | Scheduled departure time in `"HH:MM"` (or `"----"` for the terminating station). |
+| `stopover_time` | string (optional) | Dwell duration string (e.g. `"2分钟"` or `"----"`). |
+
