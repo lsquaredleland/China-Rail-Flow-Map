@@ -34,6 +34,8 @@ export {
 export type { RGBA } from "./palette";
 export {
   DEFAULT_SKIN,
+  HOST_SKINS,
+  hostSkin,
   LINE_COLOR,
   NODE_COLOR,
   NODE_SIZE,

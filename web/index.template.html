@@ -41,10 +41,13 @@
         // <style> above, so it wins ties; document.write keeps it
         // render-blocking). SKINS: per skin, its only mode ("" when it has
         // both), its default screen effect ("" for none) and its stylesheet
-        // (bundle.mjs writes the hashed name).
+        // (bundle.mjs writes the hashed name). HOSTS: lib/skin HOST_SKINS, the
+        // hosts whose default skin is not paper.
         var SKINS = { paper: ["", "", ""], terminal: ["dark", "crt", "__TERMINAL_CSS__"] };
+        var HOSTS = { "terminal.lsquared.cc": "terminal" };
         var k = "paper", d = false, fx = "";
         try {
+          if (Object.prototype.hasOwnProperty.call(HOSTS, window.location.hostname)) k = HOSTS[window.location.hostname];
           var q = new URLSearchParams(window.location.search);
           var p = q.get("theme"), sk = q.get("skin"), f = q.get("fx");
           var s = null;

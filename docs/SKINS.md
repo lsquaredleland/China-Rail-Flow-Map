@@ -45,6 +45,7 @@ loaded only when that skin is active.
 
 ## Hosting
 
-The plan for serving a skin on its own subdomain is in `docs/HOSTING.md`. In
-short: one build, and the hostname picks the default skin in
-`resolveSession`.
+One build serves every host; the hostname picks the skin a visit starts in
+(`HOST_SKINS`: `terminal.lsquared.cc` starts in `terminal`, every other host in
+`paper`), and `?skin=` still overrides it. Setup and the reasoning are in
+`docs/HOSTING.md`.

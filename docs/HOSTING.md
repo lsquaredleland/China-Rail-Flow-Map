@@ -32,6 +32,7 @@ traffic spike inside the Vercel Hobby bandwidth allowance.
 | Type | Name | Value | Proxy | Purpose |
 |---|---|---|---|---|
 | CNAME | `minard` | `c5841a8151df2015.vercel-dns-017.com` | **Proxied** | the site (target given by Vercel) |
+| CNAME | `terminal` | `c5841a8151df2015.vercel-dns-017.com` | **Proxied** | the same site, terminal skin by default (2026-12-12) |
 | TXT | `@` | `v=spf1 -all` | | no mail is sent from this domain |
 | TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` | | reject spoofed mail |
 | TXT | `*._domainkey` | `v=DKIM1; p=` | | no DKIM keys, so any signature fails |
@@ -66,7 +67,7 @@ only, so any injected or rewritten script is blocked (see "Checks" below).
 
 Caching → Cache Rules, one rule:
 
-- **If** `http.host eq "minard.lsquared.cc" and starts_with(http.request.uri.path, "/assets/")`
+- **If** `http.host in {"minard.lsquared.cc" "terminal.lsquared.cc"} and starts_with(http.request.uri.path, "/assets/")`
 - **Then** eligible for cache; edge TTL and browser TTL: respect origin
   (Vercel sends `public, max-age=31536000, immutable` for `/assets/*`).
 
@@ -79,7 +80,7 @@ renewal reaches Vercel.
 
 - Project `cr-flow-map`, root `web/`, config `web/vercel.json` (build command,
   headers, deploy rules).
-- Domains: `minard.lsquared.cc` (production). The old
+- Domains: `minard.lsquared.cc` and `terminal.lsquared.cc` (production, the same deployment). The old
   `china-rail-flow-map-web.vercel.app` redirects there permanently
   (`redirects` in `web/vercel.json`, path and query kept; the source is
   `/(.*)` because Vercel's `/:path*` does not match the bare `/`).
@@ -97,67 +98,72 @@ renewal reaches Vercel.
   requests to one host (polling with `curl`) can trigger its "Security
   Checkpoint" challenge for that client; browsers pass it, scripts do not.
 
-## Other UIs on their own subdomain (planned, 2026-12-12)
+## The terminal skin on `terminal.lsquared.cc` (2026-12-12)
 
-**Status:** decided approach, not built. The owner wants a second UI (the
-terminal skin: its own interface, look and line style) on a subdomain beside
-the original, with both using the same data.
+**Status:** live since 2026-12-12 (Vercel domain, Cloudflare record and cache
+rule set up; checks below pass on both hosts). The owner wanted a second
+UI (the terminal skin: its own interface, look and line style) on a subdomain
+beside the original, with both using the same data.
 
 **Decision: one codebase, one build, one Vercel project. The hostname picks
 the default skin.** Not a second branch or a second Vercel project.
 
-- The skin seam (`web/src/lib/style`, `SKINS`, `?skin=`) already lets a skin
-  change how things look without changing the data. A skin only changes
-  presentation: its colours, line style, CSS, panels and geometry choice.
-  Facts stay in the pack, so both UIs read the same pack files and always
-  agree on the numbers.
-- A subdomain such as `terminal.minard.lsquared.cc` (the name isn't chosen
-  yet) is added as a second domain on the same Vercel project. Both hostnames
-  serve the same deployment. At startup the client maps the hostname to a
-  default skin; `?skin=` still overrides it. Every merge to `main` ships both
-  UIs together, and a data rebuild updates both at once.
-- A skin's heavy parts (the terminal CSS, the CRT effect) are loaded with a
-  dynamic import, so paper visitors don't download them.
+- Skins are presentation only (`docs/SKINS.md`): both hosts read the same pack
+  files and always agree on the numbers. Every merge to `main` ships both, and
+  a data rebuild updates both at once.
+- `terminal.lsquared.cc` is a second domain on the same Vercel project and
+  serves the same deployment. `HOST_SKINS` in `web/src/lib/skin/registry.ts`
+  (mirrored by the pre-paint script in `web/index.template.html`, tested
+  against it) makes `terminal` its default skin. `?skin=` and the skin kept for
+  the tab still win, so `?skin=paper` works there too.
+- The terminal stylesheet and the CRT effect load only when that skin is
+  active, so paper visitors don't download them.
+- **Name:** `terminal.lsquared.cc`, not `terminal.minard.lsquared.cc`.
+  Cloudflare's free Universal SSL certificate covers `lsquared.cc` and one
+  level of subdomain only; a two-level name would need Advanced Certificate
+  Manager (paid) to stay proxied, or would have to go "DNS only" and lose the
+  Cloudflare cache that keeps traffic spikes inside the Vercel Hobby
+  bandwidth.
 - Rejected: a long-lived branch per UI, deployed as its own Vercel project.
-  Every pack rebuild and every shared fix would then have to be made twice,
-  and the branches drift apart. The data only looks shared until the two
-  sites are on different packs. `skins-crt` already shows the cost: about 45
-  commits and 7,000 lines ahead of `main`, plus a cherry-picked copy of the
-  no-metro fix.
-- Rejected: a path such as `/terminal`. It would work with the same build,
-  but a subdomain is the cleaner link to share, and it keeps the site root and
-  its `og:` tags unchanged.
+  Every pack rebuild and every shared fix would have to be made twice, and the
+  branches drift apart (the `skins-crt` branch had grown 45 commits and 7,000
+  lines away from `main` before it was cleaned up and merged).
+- Rejected: a path such as `/terminal`. A subdomain is the cleaner link to
+  share and keeps the site root unchanged.
+- Not done: per-host `og:image` / `og:url`. Both hosts share the page's tags,
+  which point at `minard.lsquared.cc`. Per-host tags need the HTML to differ by
+  host (a small per-host rewrite at Vercel; nothing at Cloudflare may rewrite
+  the HTML).
 
-**Skin-specific data.** The octi schematic (`atlas-v2-octi.json.br`, see
-`docs/OCTI.md` on the skins branches) is derived from the shared pack and
-must be rebuilt whenever the pack changes. Before it reaches `main`, the pack
-rebuild or the pack-only audit must check that it matches the current shared
-pack, so a stale schematic fails CI instead of drawing wrong lines.
+**Setup** (done 2026-12-12; the steps, for reference):
 
-**Steps when this is built** (each one a PR, with `paper` still the default
-on `minard.lsquared.cc`):
+1. Vercel: project `cr-flow-map` → Settings → Domains → add
+   `terminal.lsquared.cc` (or `vercel domains add terminal.lsquared.cc
+   --scope lsquareds-projects` from `web/`). Vercel shows the CNAME target to
+   use.
+2. Cloudflare DNS (`lsquared.cc`): add `CNAME terminal → <that target>`,
+   **Proxied**, like `minard`.
+3. Cloudflare → Caching → Cache Rules: change the rule's host condition to
+   `http.host in {"minard.lsquared.cc" "terminal.lsquared.cc"}` (keep the
+   `/assets/` path condition).
+4. Wait for Vercel to show the domain as valid (it issues the certificate
+   through the proxy, as for `minard`), then open
+   `https://terminal.lsquared.cc/` and run the checks below with that host.
 
-1. Merge the skin seam and the terminal skin from the skins branches into
-   `main` in small PRs. The live site must look the same (screenshot check).
-2. Add the hostname-to-default-skin rule, and the octi staleness check.
-3. Add the domain: a Vercel domain on `cr-flow-map`, plus a proxied
-   Cloudflare CNAME with the target Vercel gives. Extend the `/assets/*` cache
-   rule's host condition to cover the new host. Every zone setting above
-   applies, because it is the same page with the same CSP hashes.
-4. Analytics: `PROD_HOST` in `web/src/lib/analytics.ts` becomes a list (or
-   one GA stream with the hostname as a dimension), or the new host sends
-   nothing.
-5. Decide whether the subdomain gets its own `og:image` and `og:url`. That
-   needs the HTML to differ by host, so it would be a small per-host rewrite at
-   Vercel; nothing at Cloudflare may rewrite the HTML.
+Every zone setting above already applies: it is one zone and the same page
+with the same CSP hashes. Analytics: both hosts load GA (`PROD_HOSTS` in
+`web/src/lib/analytics.ts`, one stream; GA records the hostname with each page
+view).
 
-Cost: the second hostname has its own browser cache, so someone who visits
-both downloads the pack twice. Cloudflare's edge cache is still shared, and
-the Vercel bandwidth cost stays about the same.
+Cost: each hostname has its own browser cache, so someone who visits both
+downloads the pack twice. Cloudflare's edge cache serves both, so the Vercel
+bandwidth cost stays about the same.
 
 ## If the domain or host changes
 
-1. `PROD_HOST` in `web/src/lib/analytics.ts` (otherwise analytics stops).
+1. `PROD_HOSTS` in `web/src/lib/analytics.ts` (otherwise analytics stops), and
+   `HOST_SKINS` in `web/src/lib/skin/registry.ts` plus `HOSTS` in the pre-paint
+   script for the terminal host.
 2. `og:url`, `og:image`, `twitter:*` in `web/index.template.html`.
 3. The redirect in `web/vercel.json`, the README link and the GitHub repo
    homepage.

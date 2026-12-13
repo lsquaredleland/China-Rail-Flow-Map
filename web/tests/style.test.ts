@@ -27,7 +27,7 @@ import {
   stationR,
 } from "../src/lib";
 import type { Mode, SkinId } from "../src/lib";
-import { SKINS } from "../src/lib/skin/registry";
+import { HOST_SKINS, SKINS, hostSkin } from "../src/lib/skin/registry";
 
 const MODES: Mode[] = ["light", "dark"];
 
@@ -196,6 +196,19 @@ describe("session", () => {
     expect(resolveSession("?geom=other", null).geom).toBe("real");
   });
 
+  test("the hostname picks the default skin; ?skin= and the stored skin still win", () => {
+    expect(hostSkin("minard.lsquared.cc")).toBe("paper");
+    expect(hostSkin("terminal.lsquared.cc")).toBe("terminal");
+    expect(hostSkin("toString")).toBe("paper");
+    expect(resolveSession("", null, "terminal.lsquared.cc")).toEqual({ skin: "terminal", fx: "crt", geom: "real" });
+    expect(resolveSession("", null, "minard.lsquared.cc").skin).toBe("paper");
+    expect(resolveSession("?skin=paper", null, "terminal.lsquared.cc").skin).toBe("paper");
+    expect(resolveSession("", "paper", "terminal.lsquared.cc").skin).toBe("paper");
+    expect(resolveSession("?skin=bogus", "paper", "terminal.lsquared.cc").skin).toBe("terminal");
+    expect(resolveSession("?fx=off", null, "terminal.lsquared.cc").fx).toBeNull();
+    for (const sk of Object.values(HOST_SKINS)) expect(Object.keys(SKINS)).toContain(sk);
+  });
+
   test("requestedMode: ?theme= over the stored theme over the system", () => {
     expect(requestedMode("?theme=night", "light", false)).toBe("dark");
     expect(requestedMode("?theme=day", "dark", true)).toBe("light");
@@ -209,9 +222,9 @@ describe("session", () => {
      resolveMode. */
   const html = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
   const body = /<script>\s*([\s\S]*?)<\/script>/.exec(html)![1];
-  const prePaint = (search: string, store: Record<string, string>, prefersDark: boolean) => {
+  const prePaint = (search: string, store: Record<string, string>, prefersDark: boolean, hostname = "") => {
     const attrs: Record<string, string> = {};
-    const win = { location: { search }, matchMedia: () => ({ matches: prefersDark }) };
+    const win = { location: { search, hostname }, matchMedia: () => ({ matches: prefersDark }) };
     const doc = {
       documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) },
       write: (h: string) => (attrs.written = h),
@@ -220,8 +233,8 @@ describe("session", () => {
     new Function("window", "document", "sessionStorage", body)(win, doc, ss);
     return attrs;
   };
-  const expected = (search: string, store: Record<string, string>, prefersDark: boolean) => {
-    const { skin, fx } = resolveSession(search, store["crfa-skin"] ?? null);
+  const expected = (search: string, store: Record<string, string>, prefersDark: boolean, hostname = "") => {
+    const { skin, fx } = resolveSession(search, store["crfa-skin"] ?? null, hostname);
     const mode = resolveMode(skin, requestedMode(search, store["crfa-theme"] ?? null, prefersDark));
     return {
       "data-skin": skin,
@@ -241,12 +254,13 @@ describe("session", () => {
     ...Object.keys(SKINS).flatMap((k) => ["?theme=light&skin=" + k, "?skin=" + k + "&fx=off", "?skin=" + k + "&fx=none"]),
   ];
   const stores: Record<string, string>[] = [{}, { "crfa-theme": "dark" }, ...Object.keys(SKINS).map((k) => ({ "crfa-skin": k, "crfa-theme": "light" })), { "crfa-skin": "bogus" }];
-  for (const search of searches)
-    for (const store of stores)
-      for (const pd of [false, true])
-        test(`pre-paint script ${search || "(none)"} ${JSON.stringify(store)} prefersDark=${pd}`, () => {
-          expect(prePaint(search, store, pd)).toEqual(expected(search, store, pd));
-        });
+  for (const host of ["", "minard.lsquared.cc", ...Object.keys(HOST_SKINS)])
+    for (const search of searches)
+      for (const store of stores)
+        for (const pd of [false, true])
+          test(`pre-paint script ${host || "(no host)"} ${search || "(none)"} ${JSON.stringify(store)} prefersDark=${pd}`, () => {
+            expect(prePaint(search, store, pd, host)).toEqual(expected(search, store, pd, host));
+          });
 
   test("every terminal stylesheet rule is scoped to the terminal skin", () => {
     const dir = new URL("../src/styles/skins/terminal/", import.meta.url);

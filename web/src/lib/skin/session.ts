@@ -1,10 +1,10 @@
 /* Who this page load is: its skin, screen effect and geometry, fixed for the
-   page's life, and the mode it starts in. Pure functions of the URL query and
-   the stored choices; useUrlState calls them with the real window and
+   page's life, and the mode it starts in. Pure functions of the URL query,
+   the stored choices and the hostname; useUrlState calls them with the real window and
    storage. The pre-paint script in index.template.html mirrors them so the
    first paint already has the right data-skin, data-theme and data-fx (a test
    runs both on the same inputs). */
-import { SKINS, parseSkin } from "./registry";
+import { SKINS, hostSkin, parseSkin } from "./registry";
 import type { Fx, Geom, Mode, SkinId } from "./types";
 
 export interface Session {
@@ -13,14 +13,15 @@ export interface Session {
   readonly geom: Geom;
 }
 
-/** The session from the query (`?skin=`, `?fx=off`, `?geom=octi`) and the
-    skin stored for this browser session (`crfa-skin`). `?skin=` wins over the
-    stored skin; an unknown skin is the default. The skin's own screen effect
-    applies unless `?fx=off` (or `none`). */
-export function resolveSession(search: string, storedSkin: string | null): Session {
+/** The session from the query (`?skin=`, `?fx=off`, `?geom=octi`), the skin
+    stored for this browser session (`crfa-skin`) and the hostname. `?skin=`
+    wins over the stored skin; with neither (or an unknown one) the skin is
+    the host's default (hostSkin). The skin's own screen effect applies unless
+    `?fx=off` (or `none`). */
+export function resolveSession(search: string, storedSkin: string | null, hostname = ""): Session {
   const q = new URLSearchParams(search);
   const sk = q.get("skin");
-  const skin = parseSkin(sk === null ? storedSkin : sk);
+  const skin = parseSkin(sk === null ? storedSkin : sk, hostSkin(hostname));
   const fxParam = q.get("fx");
   const fx = fxParam === "off" || fxParam === "none" ? null : SKINS[skin].fx;
   const geom: Geom = q.get("geom") === "octi" ? "octi" : "real";
