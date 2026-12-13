@@ -9,20 +9,16 @@
                      (D17), never touched here except by labelsOverlay.
    The camera stays S.current.view; deck is controlled (controller: false) and
    gets viewToViewState(view) on every render(). */
-import { crtEffect } from "./fx/crtEffect";
+import { screenEffects } from "./fx";
 import { Deck, OrthographicView } from "@deck.gl/core";
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { stationT, viewToViewState } from "../../../lib/camera";
-import { dotPlaces } from "../../../lib/closeups";
-import { getSelCache, isTrainShown, originIsolatedCities, stationStates } from "../../../lib/mapModel";
-import { closeupOf, stepCloseup } from "../closeup";
+import { viewToViewState } from "../../../lib/camera";
 import type { MapCtx } from "../context";
 import { drawLabelsOverlay } from "./labelsOverlay";
 import { backdropLayers } from "./layers/backdrop";
-import { PICK_PREFIX, flowLayers } from "./layers/flows";
-import { stationLayers } from "./layers/stations";
 import { nationalBuildLayers } from "./layers/national";
-import { shownTrains, trainLayers } from "./layers/trains";
+import { originLayers } from "./layers/origin";
+import { PICK_PREFIX } from "./layers/pickIds";
 
 interface PickRectOptions {
   /** Left / top of the box, CSS px. */
@@ -124,124 +120,23 @@ function devicePixels(M: MapCtx): number {
   return Math.min(weak ? 2 : 3, dpr);
 }
 
+/** The backdrop, then the view's own layers (origin or national). */
 function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
   const { P, S } = M;
   const atlas = P.current.atlas;
   if (!atlas) return [];
-  const style = P.current.style;
-  const layers: Layer[] = backdropLayers({
-    atlas,
-    outline: P.current.outline ?? null,
-    showOutline: !!P.current.showOutline,
-    showNetwork: P.current.showNetwork,
-    style,
-    scale: S.current.view.scale,
-  });
-  if (P.current.national) return [...layers, ...nationalBuildLayers(M, stats)];
-  const set = M.flowsSet();
-  const cur = P.current.cur;
-  if (set && cur) {
-    const st = S.current;
-    const { under, over } = flowLayers({
-      set,
-      ms: {
-        cur,
-        baseCur: P.current.baseCur,
-        dir: P.current.direction,
-        animTime: st.animTime,
-        animEnabled: st.animEnabled,
-        showInfra: P.current.showInfra,
-        panelDest: P.current.panelDest,
-        iso: P.current.isolatedTrainCode,
-        style,
-      },
-      caches: st,
-      style,
-      scale: st.view.scale,
-      fitScale: st.fitScale,
-      hover: st.hover,
-      activeTrainsAt: M.activeTrainsAt,
-      chords: cur.chords,
-    });
-    layers.push(...under);
-    if (st.animEnabled) {
-      const tl = M.activeTimeline();
-      const active = tl ? M.activeTrainsAt(tl, st.animTime) : [];
-      const iso = P.current.isolatedTrainCode;
-      const shown = shownTrains(active, (code) => isTrainShown(P.current, st, st.animTime, code), iso);
-      layers.push(
-        ...trainLayers({
-          trains: shown,
-          scale: st.view.scale,
-          isolatedCode: iso,
-          selectedCode: P.current.selectedTrainCode,
-          hoveredCode: st.hover && st.hover.kind === "train" ? st.hover.train.code : null,
-          animTime: st.animTime,
-          style,
-        }),
-      );
-    }
-    layers.push(...over);
-    const sk = stationT(st.view, st.fitScale);
-    const pd = P.current.panelDest ?? null;
-    const hover = st.hover;
-    const shown = originIsolatedCities(cur, P.current.direction, P.current.isolatedTrainCode);
-    const states = stationStates(
-      {
-        shown,
-        points: M.points(),
-        panelDest: pd,
-        hoverIdx: hover && hover.kind === "station" ? hover.station.idx : -1,
-        style,
-        animEnabled: st.animEnabled,
-        animTime: st.animTime,
-        totalMins: M.activeTimeline()?.totalMins,
-        sk,
-      },
-      getSelCache(P.current, st),
-    );
-    // Picking and labels skip the cities not yet lit by the animation.
-    // (an isolated train also hides every city but its far end)
-    const litIdx = new Set(states.filter((s) => s.lit).map((s) => s.idx));
-    st.unlitCities =
-      st.animEnabled || shown
-        ? new Set(
-            M.points()
-              .filter((c) => !litIdx.has(c.idx))
-              .map((c) => c.idx),
-          )
-        : null;
-    stepCloseup(M);
-    const closeup = closeupOf(M);
-    const originPt: [number, number] = [cur.o.pt[0], cur.o.pt[1]];
-    layers.push(
-      ...stationLayers({
-        states,
-        style,
-        hasDest: !!pd,
-        originPt,
-        originPlaces: dotPlaces(originPt, closeup?.byCity.get(cur.o.zh), closeup?.k ?? 0).map((p) => p.pos),
-        panelDest: pd,
-        hoverStation: hover && hover.kind === "station" ? hover.station : null,
-        hoverOrigin: !!hover && hover.kind === "origin",
-        sk,
-        closeup,
-        key: [
-          style.key,
-          Math.round(sk * 1000),
-          st.closeupK,
-          st.animEnabled ? st.animTime : -1,
-          pd?.idx,
-          hover?.kind,
-          hover && hover.kind === "station" ? hover.station.idx : -1,
-          P.current.cur?.o.zh,
-          P.current.direction,
-        ].join("|"),
-        posKey: (cur.o.zh ?? "") + "|" + P.current.direction,
-      }),
-    );
-  }
-  return layers;
+  const viewLayers = P.current.national ? nationalBuildLayers : originLayers;
+  return [
+    ...backdropLayers({
+      atlas,
+      outline: P.current.outline ?? null,
+      showOutline: !!P.current.showOutline,
+      showNetwork: P.current.showNetwork,
+      style: P.current.style,
+      scale: S.current.view.scale,
+    }),
+    ...viewLayers(M, stats),
+  ];
 }
 
 /** True when every model of every layer has finished linking its pipeline
@@ -334,8 +229,7 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
       controller: false,
       useDevicePixels: (dpr = devicePixels(M)),
       // the style's screen effect (fixed per page load)
-      effects:
-        M.P.current.style.fx === "crt" ? [crtEffect(typeof dpr === "number" ? dpr : window.devicePixelRatio || 1)] : [],
+      effects: screenEffects(M.P.current.style.fx, typeof dpr === "number" ? dpr : window.devicePixelRatio || 1),
       deviceProps: GPU_TIME ? { debugGPUTime: true } : {},
       pickingRadius: 14,
       // Picking proxies exist for the picking passes only.
@@ -407,6 +301,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     if (destroyed || lost) return;
     const { S, P } = M;
     const st = S.current;
+    // No frame at all before the first origin is built, in either view: the labels
+    // overlay and frameTail (legend, scale bar, view report) wait for it too.
     if (!P.current.atlas || !P.current.cur || !deck.isInitialized) return;
     canvas.style.background = P.current.style.ink.paper.css;
     const layers = buildLayers(M, stats);

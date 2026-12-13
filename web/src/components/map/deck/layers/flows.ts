@@ -30,6 +30,7 @@ import type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "../
 import type { RGBA } from "../../../../lib/palette";
 import type { MapStyle } from "../../../../lib/skin";
 import { chainedDraw, newDrawId, pathColor } from "./flowChains";
+import { PICK_CHORDS, pickFlowsId } from "./pickIds";
 import type { BinaryData, DrawData } from "./flowChains";
 
 /** Infrastructure hairline width, CSS px (the former Canvas renderer's INFRA_WIDTH). */
@@ -332,12 +333,11 @@ function flowPassLayer(role: string, pass: PassData, fitScale: number, style: Ma
    of each pickable pass's geometry. Draw order is widest first and the depth test
    is strict (`less`), so where sections coincide the busiest keeps the pixel,
    which is what the Canvas picker's "busier wins" rule would choose. */
-export const PICK_PREFIX = "pick-";
 const PICK_WIDTH = 1.5;
 
 function flowPickLayer(role: string, pd: PassData) {
   return new PathLayer({
-    id: PICK_PREFIX + "flows-" + role,
+    id: pickFlowsId(role),
     data: pd.data,
     _pathType: "open",
     widthUnits: "pixels",
@@ -578,7 +578,7 @@ function chordLayers(inp: FlowLayersInput): Layer[] {
   ];
   L.push(
     new PathLayer<ChordItem>({
-      id: PICK_PREFIX + "chords",
+      id: PICK_CHORDS,
       data: pickable ?? chordMemo,
       getPath: (d: ChordItem) => d.path,
       positionFormat: "XY",
