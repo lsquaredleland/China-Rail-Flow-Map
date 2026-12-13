@@ -16,6 +16,8 @@ import { viewToViewState } from "../../../lib/camera";
 import type { MapCtx } from "../context";
 import { drawLabelsOverlay } from "./labelsOverlay";
 import { backdropLayers } from "./layers/backdrop";
+import { newLayerCaches } from "./layers/caches";
+import type { LayerCaches } from "./layers/caches";
 import { nationalBuildLayers } from "./layers/national";
 import { originLayers } from "./layers/origin";
 import { PICK_PREFIX } from "./layers/pickIds";
@@ -121,7 +123,7 @@ function devicePixels(M: MapCtx): number {
 }
 
 /** The backdrop, then the view's own layers (origin or national). */
-function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
+function buildLayers(M: MapCtx, lc: LayerCaches, stats: DeckStats): Layer[] {
   const { P, S } = M;
   const atlas = P.current.atlas;
   if (!atlas) return [];
@@ -135,7 +137,7 @@ function buildLayers(M: MapCtx, stats: DeckStats): Layer[] {
       style: P.current.style,
       scale: S.current.view.scale,
     }),
-    ...viewLayers(M, stats),
+    ...viewLayers(M, lc, stats),
   ];
 }
 
@@ -145,6 +147,8 @@ function pipelinesReady(deck: DeckInternals): boolean {
   try {
     for (const layer of deck.layerManager?.getLayers() ?? []) {
       const models =
+        // deck types getModels as protected; read it for the link status only.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         (layer as unknown as { getModels?: () => { pipeline?: { linkStatus?: string } }[] }).getModels?.() ?? [];
       for (const m of models) if (m.pipeline && m.pipeline.linkStatus === "pending") return false;
     }
@@ -169,6 +173,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     natFlowsUpdates: 0,
   });
 
+  // The layers' single-slot memos and buffer pools, for this host's lifetime.
+  const caches = newLayerCaches();
   let canvas: HTMLCanvasElement;
   let deck: DeckInternals;
   let destroyed = false;
@@ -220,6 +226,9 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     });
     const { S } = M;
     const st = S.current;
+    // DeckProps types `layerFilter` and the callbacks narrowly; DeckInternals is the
+    // protected slice of Deck used here (see its comment).
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     deck = new Deck({
       canvas: cv,
       width: null,
@@ -266,6 +275,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
         stats.settled = sigStreak >= 2 && pipelinesReady(deck);
       },
     } as ConstructorParameters<typeof Deck>[0]) as unknown as DeckInternals;
+    // The debug handle is the real Deck instance behind the DeckInternals view.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     w.__deck = deck as unknown as Deck;
   }
 
@@ -305,7 +316,7 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
     // overlay and frameTail (legend, scale bar, view report) wait for it too.
     if (!P.current.atlas || !P.current.cur || !deck.isInitialized) return;
     canvas.style.background = P.current.style.ink.paper.css;
-    const layers = buildLayers(M, stats);
+    const layers = buildLayers(M, caches, stats);
     const sig = layers.map((l) => l.id).join("|");
     if (sig !== layerSig) {
       layerSig = sig;

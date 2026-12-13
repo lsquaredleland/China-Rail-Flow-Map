@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { CityPointVM, DestVM, Direction, DistUnit, SrcVM } from "../types";
-import { sourceRows, stationRows } from "../lib";
+import type { CityPointVM, Direction, DistUnit } from "../types";
+import { asDest, asSrc, sourceRows, stationRows } from "../lib";
 import { CityCard, InSlot } from "./MapCards";
 
 interface Props {
@@ -115,7 +115,7 @@ export default function DestinationPanel({
   if (!point) return null;
   const rows =
     givenRows ??
-    (direction === "out" ? stationRows(point as DestVM, cityEn, unit) : sourceRows(point as SrcVM, cityEn, unit));
+    (direction === "out" ? stationRows(asDest(point), cityEn, unit) : sourceRows(asSrc(point), cityEn, unit));
 
   // The headline block and end bar of the skins that show them (styles/skins/terminal;
   // hidden in paper): the origin view's own rows only, from fields the point
@@ -123,8 +123,8 @@ export default function DestinationPanel({
   const head = givenRows
     ? null
     : direction === "out"
-      ? { fast: (point as DestVM).fast ?? 0, end: (point as DestVM).terminating ?? 0, endLabel: "Trains ending here" }
-      : { fast: (point as SrcVM).fast ?? 0, end: (point as SrcVM).originating ?? 0, endLabel: "Trains starting here" };
+      ? { fast: asDest(point).fast ?? 0, end: asDest(point).terminating ?? 0, endLabel: "Trains ending here" }
+      : { fast: asSrc(point).fast ?? 0, end: asSrc(point).originating ?? 0, endLabel: "Trains starting here" };
 
   const scrollToDepartures = (e: React.MouseEvent) => {
     e.preventDefault();

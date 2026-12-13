@@ -14,7 +14,8 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>): {
   onKeyDown: (e: ReactKeyboardEvent) => void;
 } {
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    const a = document.activeElement;
+    const opener = a instanceof HTMLElement || a instanceof SVGElement ? a : null;
     ref.current?.focus({ preventScroll: true });
     return () => {
       if (opener && opener !== document.body && document.contains(opener)) {

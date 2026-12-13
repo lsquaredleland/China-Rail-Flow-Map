@@ -116,8 +116,14 @@ export function attachKeyboard(M: MapCtx): () => void {
     if (e.defaultPrevented) return;
     const a = mapKeyAction(e);
     if (!a) return;
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable))
+    const el = document.activeElement;
+    if (
+      el &&
+      (el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        (el instanceof HTMLElement && el.isContentEditable))
+    )
       return;
     if (document.querySelector('[aria-modal="true"]')) return;
     const st = M.S.current;

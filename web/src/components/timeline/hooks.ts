@@ -94,13 +94,13 @@ export function useTimelineAnim(
 }
 
 /** Typing in another form control keeps its keys; the slider's own keys still scrub. */
-function typingElsewhere(activeEl: HTMLElement | null, slider: HTMLInputElement | null): boolean {
+function typingElsewhere(activeEl: Element | null, slider: HTMLInputElement | null): boolean {
   return (
     !!activeEl &&
     (activeEl.tagName === "INPUT" ||
       activeEl.tagName === "TEXTAREA" ||
       activeEl.tagName === "SELECT" ||
-      activeEl.isContentEditable) &&
+      (activeEl instanceof HTMLElement && activeEl.isContentEditable)) &&
     activeEl !== slider
   );
 }
@@ -117,7 +117,7 @@ export function useTimelineKeys(
       mapRef.current?.setTime?.(t);
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      const activeEl = document.activeElement as HTMLElement | null;
+      const activeEl = document.activeElement;
       if (typingElsewhere(activeEl, slider.current)) return;
 
       const totM = live.current.totalMins || 1440;

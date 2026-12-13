@@ -9,7 +9,8 @@
    Canvas's widest-first overdraw. The pass data is rebuilt when the items
    identity changes and cached in a WeakMap; `info.index` maps back to the
    section through `idxToSec`. No module state is shared with the entry bundle
-   (C23): the caches below are private to this chunk. */
+   (C23): the WeakMap caches below are private to this chunk, and the
+   single-slot memos live in the deck host's LayerCaches (FlowLayerCache). */
 import type { Layer } from "@deck.gl/core";
 import { PathStyleExtension } from "@deck.gl/extensions";
 import { PathLayer } from "@deck.gl/layers";
@@ -255,9 +256,14 @@ export function recountPassData(
 
 /* flowPasses allocates new item arrays on every call while animating; the
    rebuild is wanted once per animation step, not once per frame, so the model
-   output is memoised on everything it reads that changes less often. */
-let passMemo: { key: unknown[]; passes: FlowPass[] } | null = null;
-let infraMemo: { key: unknown[]; passes: InfraPass[] } | null = null;
+   output is memoised on everything it reads that changes less often. The
+   slots live in LayerCaches (one per deck host); `chords` keeps the visible
+   chord list's identity while it is unchanged. */
+export interface FlowLayerCache {
+  passes: { key: unknown[]; passes: FlowPass[] } | null;
+  infra: { key: unknown[]; passes: InfraPass[] } | null;
+  chords: ChordItem[];
+}
 const sameKey = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 function animKey(ms: ModelState): unknown[] {
@@ -270,19 +276,19 @@ function animKey(ms: ModelState): unknown[] {
   return [tl, t, done, ms.animEnabled];
 }
 
-function memoFlowPasses(ms: ModelState, caches: ModelCaches): FlowPass[] {
+function memoFlowPasses(memo: FlowLayerCache, ms: ModelState, caches: ModelCaches): FlowPass[] {
   const key = [ms.cur, ms.baseCur, ms.dir, ms.panelDest, ms.iso, ms.style, ...animKey(ms)];
-  if (passMemo && sameKey(passMemo.key, key)) return passMemo.passes;
+  if (memo.passes && sameKey(memo.passes.key, key)) return memo.passes.passes;
   const passes = flowPasses(ms, caches);
-  passMemo = { key, passes };
+  memo.passes = { key, passes };
   return passes;
 }
 
-function memoInfraPasses(ms: ModelState, caches: ModelCaches): InfraPass[] {
+function memoInfraPasses(memo: FlowLayerCache, ms: ModelState, caches: ModelCaches): InfraPass[] {
   const key = [ms.cur, ms.baseCur, ms.dir, ms.panelDest, ms.iso, ms.style];
-  if (infraMemo && sameKey(infraMemo.key, key)) return infraMemo.passes;
+  if (memo.infra && sameKey(memo.infra.key, key)) return memo.infra.passes;
   const passes = infraPasses(ms, caches);
-  infraMemo = { key, passes };
+  memo.infra = { key, passes };
   return passes;
 }
 
@@ -292,6 +298,8 @@ interface FlowLayersInput {
   set: DecodedSet;
   ms: ModelState;
   caches: ModelCaches;
+  /** This deck host's single-slot memos (LayerCaches.flows). */
+  memo: FlowLayerCache;
   style: MapStyle;
   /** View scale (px per degree) and the fit scale of the national view. */
   scale: number;
@@ -518,23 +526,21 @@ export function infraLayers(set: DecodedSet, passes: InfraPass[], style: MapStyl
 
 /* ---------- chords ---------- */
 
-interface ChordItem {
+export interface ChordItem {
   ch: ChordVM;
   path: number[];
 }
 const chordItemCache = new WeakMap<ChordVM, ChordItem>();
 function chordItem(ch: ChordVM): ChordItem {
   let it = chordItemCache.get(ch);
-  if (!it)
-    chordItemCache.set(ch, (it = { ch, path: Array.prototype.slice.call(ch.flat, 0, ch.count * 2) as number[] }));
+  if (!it) chordItemCache.set(ch, (it = { ch, path: ch.flat.slice(0, ch.count * 2) }));
   return it;
 }
-let chordMemo: ChordItem[] = [];
 
 const chordDash = (w: number): [number, number] => [Math.max(3, w * 1.1), Math.max(2.5, w * 0.8)];
 
 function chordLayers(inp: FlowLayersInput): Layer[] {
-  const { ms, caches, scale, fitScale, hover, chords, style } = inp;
+  const { ms, caches, memo, scale, fitScale, hover, chords, style } = inp;
   if (ms.dir !== "out") return [];
   const plan = chordPlan(ms, caches);
   if (!plan) return [];
@@ -551,7 +557,8 @@ function chordLayers(inp: FlowLayersInput): Layer[] {
   }
   if (pickable && highlight) pickable = [...vis, chordItem(highlight)];
   // Keep the data identity while the visible set is unchanged (gated by first departure).
-  if (vis.length !== chordMemo.length || vis.some((v, i) => v !== chordMemo[i])) chordMemo = vis;
+  if (vis.length !== memo.chords.length || vis.some((v, i) => v !== memo.chords[i])) memo.chords = vis;
+  const chordMemo = memo.chords;
   const colour = rgba(style.ink.chord.css, plan.alpha);
   const L: Layer[] = [
     new PathLayer<ChordItem>({
@@ -727,12 +734,12 @@ function highlightLayers(inp: FlowLayersInput): Layer[] {
 /** `under`: chords, flow passes, corridor, infra (Canvas order; trains follow in P1b.3).
     `over`: the hover highlight (stations follow in P1b.3). */
 export function flowLayers(inp: FlowLayersInput): { under: Layer[]; over: Layer[] } {
-  const { set, ms, caches, scale, fitScale, style } = inp;
+  const { set, ms, caches, memo, scale, fitScale, style } = inp;
   const under: Layer[] = [
     ...chordLayers(inp),
-    ...flowPassLayers(set, memoFlowPasses(ms, caches), style, scale, fitScale),
+    ...flowPassLayers(set, memoFlowPasses(memo, ms, caches), style, scale, fitScale),
     ...corridorLayers(inp),
-    ...(ms.showInfra ? infraLayers(set, memoInfraPasses(ms, caches), style) : []),
+    ...(ms.showInfra ? infraLayers(set, memoInfraPasses(memo, ms, caches), style) : []),
   ];
   return { under, over: highlightLayers(inp) };
 }

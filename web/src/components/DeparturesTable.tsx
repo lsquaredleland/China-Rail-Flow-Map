@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent } from "react";
-import type { DecodedAtlas, CityPointVM, DestVM, Direction, DistUnit, OriginVM, SrcVM } from "../types";
-import { FLOW_CLASSES, selectNatRows, sortNatRows } from "../lib";
+import type { DecodedAtlas, CityPointVM, Direction, DistUnit, OriginVM } from "../types";
+import { FLOW_CLASSES, asDest, asSrc, selectNatRows, sortNatRows } from "../lib";
 import type { HistRow, NatSortKey } from "../lib";
 import type { FilterAction, FilterState } from "../hooks/filters";
 import Histograms from "./Histograms";
@@ -148,8 +148,8 @@ export default function DeparturesTable({
   }, [cur, direction, panelCity, matched.city]);
   const q = panelCity ? rawQ : matched.restQuery;
 
-  const destFilter = direction === "out" ? (activeCity as DestVM | null) : null;
-  const srcFilter = direction === "in" ? (activeCity as SrcVM | null) : null;
+  const destFilter = direction === "out" && activeCity ? asDest(activeCity) : null;
+  const srcFilter = direction === "in" && activeCity ? asSrc(activeCity) : null;
 
   // Available train classes for the current origin/direction (or active city pair).
   const classCounts = useMemo(() => {
@@ -271,13 +271,13 @@ export default function DeparturesTable({
       if (activeCity) {
         subRows =
           direction === "in"
-            ? ((cur.srcs.find((s) => s.idx === activeCity.idx) || (activeCity as SrcVM)).inCalls || []).map((c) => ({
+            ? ((cur.srcs.find((s) => s.idx === activeCity.idx) || asSrc(activeCity)).inCalls || []).map((c) => ({
                 time: c.arr.arr,
                 distKm: c.arr.distKm,
                 dur: c.arr.dur,
                 cls: c.arr.cls,
               }))
-            : ((cur.dests.find((d) => d.idx === activeCity.idx) || (activeCity as DestVM)).calls || []).map((c) => ({
+            : ((cur.dests.find((d) => d.idx === activeCity.idx) || asDest(activeCity)).calls || []).map((c) => ({
                 time: c.dep.dep,
                 distKm: c.dep.distKm,
                 dur: c.dep.dur,

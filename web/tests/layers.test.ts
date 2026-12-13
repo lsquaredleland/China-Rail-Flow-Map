@@ -34,6 +34,9 @@ import {
 import { BOX_DIST, BoxLayer, CIRCLE_DIST } from "../src/components/map/deck/BoxLayer";
 import { ScatterplotLayer } from "@deck.gl/layers";
 import { origin, pack, propsOf } from "./fixture";
+import { newLayerCaches } from "../src/components/map/deck/layers/caches";
+
+const lc = newLayerCaches();
 
 const PAPER = mapStyle("paper", "light");
 
@@ -410,6 +413,7 @@ describe("train layers", () => {
     const act = tl.getActiveTrains(600).slice(0, 20);
     const mk = (iso: string | null) =>
       trainLayers({
+        pool: lc.trains,
         trains: act,
         scale: 100,
         isolatedCode: iso,
@@ -435,7 +439,7 @@ describe("train layers", () => {
       .getActiveTrains(600)
       .filter((x) => !x.isDwelling && !x.onChord && (x.speedFrac ?? 1) > 0.5)
       .slice(0, 10);
-    const b = buildTrainBuffers(act, 50, null, null, null, PAPER);
+    const b = buildTrainBuffers(lc.trains, act, 50, null, null, null, PAPER);
     expect(b.count).toBe(act.length);
     expect(b.tailCount).toBe(act.length);
     for (let i = 0; i < act.length; i++) {

@@ -91,7 +91,7 @@ export default function Toolbar({
       document.getElementById("moreBtn")?.focus();
     };
     const onDown = (e: MouseEvent) => {
-      const t = e.target as HTMLElement | null;
+      const t = e.target instanceof Element ? e.target : null;
       if (wide() && t && !t.closest("#tbMore, #moreBtn")) setPanel(null);
     };
     document.addEventListener("keydown", onKey);

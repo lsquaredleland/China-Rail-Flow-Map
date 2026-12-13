@@ -19,6 +19,8 @@ export function nationalTrainVM(unrolled: Unrolled, code: string, trainRow: RawT
     last = unrolled.stops[unrolled.stops.length - 1];
   const arrAbs = unrolled.day * 1440 + (last.arrMins >= 0 ? last.arrMins : unrolled.prev);
   const dep = first.depMins >= 0 ? first.depMins : 0;
+  // A partial DepVM: only the fields the modal reads for a national train (above).
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return {
     code,
     cls: trainRow?.class ?? code.charAt(0),

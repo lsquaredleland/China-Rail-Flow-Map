@@ -7,18 +7,16 @@
    Sections are appended per concern; keep each under its own banner. */
 import type {
   ActiveTrainVM,
-  ArrVM,
   ChordVM,
   CityPointVM,
   DayTimelineVM,
   DepVM,
-  DestVM,
   Direction,
   FlowVM,
   OriginVM,
   PrepTrain,
-  SrcVM,
 } from "../types";
+import { asDest, asSrc } from "./cityPoint";
 import { stationZoomK } from "./palette";
 import type { MapStyle } from "./skin";
 import type { DestWindow } from "./stopEffects";
@@ -105,7 +103,7 @@ export function getDestSectionCounts(s: ModelState, caches: ModelCaches): Map<nu
 
   if (s.dir === "out") {
     if (cur.o.dep_secs && cur.o.dep_secs.length > 0) {
-      const d = dest as DestVM;
+      const d = asDest(dest);
       const secCounts = new Map<number, number>();
       const calls = d.calls || [];
       for (let i = 0; i < calls.length; i++) {
@@ -125,7 +123,7 @@ export function getDestSectionCounts(s: ModelState, caches: ModelCaches): Map<nu
     }
   } else {
     if (cur.o.arr_secs && cur.o.arr_secs.length > 0) {
-      const src = dest as SrcVM;
+      const src = asSrc(dest);
       const secCounts = new Map<number, number>();
       const inCalls = src.inCalls || [];
       for (let i = 0; i < inCalls.length; i++) {
@@ -162,7 +160,7 @@ function getActiveDestSectionCounts(s: ModelState, caches: ModelCaches, tMins: n
   // trainDistAt and compares distances.
   if (!caches.activeDestCache || caches.activeDestCache.cur !== cur || caches.activeDestCache.dest !== dest) {
     const items: NonNullable<ModelCaches["activeDestCache"]>["items"] = [];
-    const calls = (dest as DestVM).calls || [];
+    const calls = asDest(dest).calls || [];
     for (let i = 0; i < calls.length; i++) {
       const c = calls[i];
       const dep = c.dep;
@@ -388,7 +386,8 @@ export function isolatedCorridor(
     draw time) at `alpha`. */
 export interface InfraPass {
   alpha: number;
-  sections: FlowVM[];
+  /** The sections to stroke (the drawn flows; only `s` is read). */
+  sections: readonly Pick<FlowVM, "s">[];
 }
 
 export function infraPasses(s: ModelState, caches: ModelCaches): InfraPass[] {
@@ -582,7 +581,7 @@ const pointsOf = (s: SelInput): CityPointVM[] => (!s.cur ? [] : s.direction === 
 function computeDestWindow(s: SelInput): DestWindow | null {
   const { cur, panelDest: pd } = s;
   if (!cur || !pd || s.direction !== "out") return null;
-  const dest = (cur.dests.find((d) => d.idx === pd.idx) || pd) as DestVM;
+  const dest = asDest(cur.dests.find((d) => d.idx === pd.idx) || pd);
   return dest.calls ? destWindow(dest.calls) : null;
 }
 
@@ -599,7 +598,7 @@ function computeAllowedTrainCodes(s: SelInput): Set<string> | null {
 
   const allowed = new Set<string>();
   if (s.direction === "out") {
-    const dest = cur.dests.find((d) => d.idx === pd.idx) || (pd as DestVM);
+    const dest = cur.dests.find((d) => d.idx === pd.idx) || asDest(pd);
     if (dest && dest.calls) {
       for (let i = 0; i < dest.calls.length; i++) {
         const c = dest.calls[i];
@@ -609,7 +608,7 @@ function computeAllowedTrainCodes(s: SelInput): Set<string> | null {
       }
     }
   } else {
-    const src = cur.srcs.find((x) => x.idx === pd.idx) || (pd as SrcVM);
+    const src = cur.srcs.find((x) => x.idx === pd.idx) || asSrc(pd);
     if (src && src.inCalls) {
       for (let i = 0; i < src.inCalls.length; i++) {
         const c = src.inCalls[i];
@@ -629,11 +628,11 @@ function computeCityAllowedArrivalTimes(
   win: DestWindow | null,
 ): number[] {
   if (direction === "out") {
-    const calls = (c as DestVM)?.calls;
+    const calls = asDest(c)?.calls;
     if (!calls || calls.length === 0) return [];
     return stopArrivalTimes(calls, allowedCodes, win);
   } else {
-    const src = c as SrcVM;
+    const src = asSrc(c);
     const inCalls = src?.inCalls;
     if (!inCalls || inCalls.length === 0) return [];
     const times: number[] = [];
@@ -714,8 +713,12 @@ export function originIsolatedCities(
   iso: string | null | undefined,
 ): Set<number> | null {
   if (!iso || !cur) return null;
-  const t = dir === "out" ? cur.deps.find((d) => d.code === iso) : cur.arrs.find((a) => a.code === iso);
-  return isolatedCityIdxs(t ? [dir === "out" ? (t as DepVM).tcIdx : (t as ArrVM).fcIdx] : []);
+  if (dir === "out") {
+    const d = cur.deps.find((x) => x.code === iso);
+    return isolatedCityIdxs(d ? [d.tcIdx] : []);
+  }
+  const a = cur.arrs.find((x) => x.code === iso);
+  return isolatedCityIdxs(a ? [a.fcIdx] : []);
 }
 
 export interface StationInput {
@@ -770,7 +773,7 @@ export function stationStates(s: StationInput, sel: SelCache | null): StationSta
     let pulseDt = 0;
     if (isAnimated) {
       const t = s.animTime;
-      if (t >= (s.totalMins as number)) {
+      if (t >= (s.totalMins ?? Infinity)) {
         // Finished: all trips completed
         effectiveTrains = totalCityTrains;
       } else if (cityArrTimes && cityArrTimes.length > 0) {

@@ -67,6 +67,8 @@ export function loadGeom(): Promise<GeomAdapter> {
   if (pageSession().geom !== "octi") return Promise.resolve(REAL_GEOM);
   if (!geomLoad) {
     // requireOcti checks the pack against the shared file once both are in.
+    // Pack boundary: requireOcti checks the file against the pack once both are in.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     geomLoad = fetchData(OCTI_URL).then((d) => octiGeom(d as OctiPack));
     geomLoad.catch(() => {
       geomLoad = null;

@@ -6,6 +6,7 @@ import { dotPlaces } from "../../../../../lib/closeups";
 import { getSelCache, isTrainShown, originIsolatedCities, stationStates } from "../../../../../lib/mapModel";
 import { closeupOf, stepCloseup } from "../../../closeup";
 import type { MapCtx } from "../../../context";
+import type { LayerCaches } from "../caches";
 import { flowLayers } from "../flows";
 import { stationLayers } from "../stations";
 import { shownTrains, trainLayers } from "../trains";
@@ -13,7 +14,7 @@ import { shownTrains, trainLayers } from "../trains";
 /** The origin view's layers over the backdrop: the flows under the trains, the trains
     (animation on), the flows' over layers, then the stations. Nothing without an origin
     or a flow set. Also refreshes `unlitCities` and steps the closeup. */
-export function originLayers(M: MapCtx): Layer[] {
+export function originLayers(M: MapCtx, lc: LayerCaches): Layer[] {
   const { P, S } = M;
   const layers: Layer[] = [];
   const style = P.current.style;
@@ -35,6 +36,7 @@ export function originLayers(M: MapCtx): Layer[] {
       style,
     },
     caches: st,
+    memo: lc.flows,
     style,
     scale: st.view.scale,
     fitScale: st.fitScale,
@@ -50,6 +52,7 @@ export function originLayers(M: MapCtx): Layer[] {
     const shown = shownTrains(active, (code) => isTrainShown(P.current, st, st.animTime, code), iso);
     layers.push(
       ...trainLayers({
+        pool: lc.trains,
         trains: shown,
         scale: st.view.scale,
         isolatedCode: iso,

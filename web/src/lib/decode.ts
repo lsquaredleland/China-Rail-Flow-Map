@@ -221,23 +221,23 @@ function slice(a: ArrayLike<number>, from: number, to = a.length): number[] {
 }
 
 function once<T>(f: () => T): () => T {
-  let v: T | undefined;
-  let done = false;
+  let box: { v: T } | null = null;
   return () => {
-    if (!done) {
-      v = f();
-      done = true;
-    }
-    return v as T;
+    if (!box) box = { v: f() };
+    return box.v;
   };
 }
 
 /** An object whose fields are each computed on first read, then kept as
     plain data properties (assignment works too). */
 function lazyFields<T extends object>(make: { [K in keyof T]: () => T[K] }): T {
+  // Filled below with one accessor per key of `make`, which is keyed by T.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const obj = {} as T;
   const keep = (target: object, k: PropertyKey, value: unknown) =>
     Object.defineProperty(target, k, { value, writable: true, enumerable: true, configurable: true });
+  // Object.keys is typed string[]; `make` is keyed by T.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   for (const k of Object.keys(make) as (keyof T)[]) {
     Object.defineProperty(obj, k, {
       enumerable: true,
@@ -285,6 +285,8 @@ function outOrigins<Row extends RawDep, Call>(s: TableSource<Row, Call>) {
     });
     return lazyFields<OutTablesData["origins"][number]>({
       deps: rows,
+      // Pack boundary: the calls column holds RawCall rows.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       calls: () => lists() as RawCall[][],
       dep_secs: () => expand().dep_secs,
       dep_chord_legs: () => expand().dep_chord_legs,
@@ -312,6 +314,8 @@ function inOrigins<Row extends RawArr, Call>(s: TableSource<Row, Call>) {
     });
     return lazyFields<InTablesData["origins"][number]>({
       arrs: rows,
+      // Pack boundary: the in-calls column holds RawInCall rows.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       in_calls: () => lists() as RawInCall[][],
       arr_secs: () => expand().arr_secs,
       arr_chord_legs: () => expand().arr_chord_legs,
@@ -400,7 +404,9 @@ export function readSafetensors(u8: Uint8Array): Columns {
     // writer, or a pooled Node buffer).
     const v =
       at % Arr.BYTES_PER_ELEMENT === 0
-        ? new Arr(u8.buffer as ArrayBuffer, at, n)
+        ? // fetch / readFile bytes are an ArrayBuffer, never a SharedArrayBuffer.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          new Arr(u8.buffer as ArrayBuffer, at, n)
         : new Arr(u8.slice(8 + hl + b0, 8 + hl + b1).buffer);
     cols[name] = { width: t.shape[1] ?? 1, v };
   }
@@ -437,6 +443,8 @@ function columnsSource<Row, Call>(
   const chordLegs = col("chord_legs").v;
   const chords: [number, ChordLeg[]][] = Array.from(chordTrain, (tr, i) => [
     tr,
+    // Pack boundary: chord_legs rows are width 3, one ChordLeg each.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     rowsOf(chordLegs, 3, chordOff[i], chordOff[i + 1]) as ChordLeg[],
   ]);
   return {

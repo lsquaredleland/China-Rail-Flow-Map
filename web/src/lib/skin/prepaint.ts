@@ -14,6 +14,8 @@ const PLACEHOLDER = "/*__SKIN_TABLES__*/";
 export function fillSkinTables(html: string, cssHref: (id: SkinId) => string): string {
   const m = /^([ \t]*)\/\*__SKIN_TABLES__\*\/$/m.exec(html);
   if (!m) throw new Error(`template is missing the ${PLACEHOLDER} placeholder line`);
+  // Object.keys is typed string[]; SKIN_MANIFEST is keyed by SkinId.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const ids = Object.keys(SKIN_MANIFEST) as SkinId[];
   const skins = ids.map((id) => {
     // An id is a bare object key here, a folder name and a data-skin value.
