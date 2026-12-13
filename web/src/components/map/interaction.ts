@@ -20,7 +20,6 @@ import { stationT } from "./camera";
 import { closeupOf } from "./closeup";
 import { getDestSectionCounts, modelState } from "./flows";
 
-
 /* ---------- hit testing & tooltip ---------- */
 /* Picking (D6): GPU candidates from the deck handle, then the priority and
    distances recomputed exactly in lib/pick.ts. One single-pass
@@ -58,7 +57,10 @@ function stationCandidates(M: MapCtx, px: number, py: number, cands: PickCandida
       const x = X(p.pos[0]),
         y = Y(p.pos[1]);
       if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
-      const radius = p.f >= 1 ? 14 * stationZoomK(size.radius(c.trains), sk) : Math.max(8, splitRadius(14 * stationZoomK(size.radius(c.trains), sk), p.f));
+      const radius =
+        p.f >= 1
+          ? 14 * stationZoomK(size.radius(c.trains), sk)
+          : Math.max(8, splitRadius(14 * stationZoomK(size.radius(c.trains), sk), p.f));
       const dx = px - x,
         dy = py - y;
       if (dx * dx + dy * dy > radius * radius) continue;
@@ -116,7 +118,7 @@ function pickNationalFlow(M: MapCtx, px: number, py: number): Hit | null {
   for (const info of infos) {
     if (!info.layer || info.index < 0) continue;
     const s = (info.layer.props as unknown as LayerProps).idxToSec?.[info.index];
-    const n = s === undefined ? 0 : counts[s] ?? 0;
+    const n = s === undefined ? 0 : (counts[s] ?? 0);
     if (n > 0 && (!best || (best.kind === "seg" && n > best.n))) best = { kind: "seg", s: s!, n };
   }
   return best;
@@ -129,7 +131,8 @@ export function pickNationalCity(M: MapCtx, px: number, py: number): Hit | null 
   if (!d) return null;
   let best = -1;
   for (let i = 0; i < d.idx.length; i++) {
-    const dx = px - X(d.pos[i][0]), dy = py - Y(d.pos[i][1]);
+    const dx = px - X(d.pos[i][0]),
+      dy = py - Y(d.pos[i][1]);
     if (dx * dx + dy * dy > (d.r[i] + 2) * (d.r[i] + 2)) continue;
     if (best < 0 || d.r[i] < d.r[best]) best = i;
   }
@@ -146,14 +149,17 @@ function pickNationalTrain(M: MapCtx, px: number, py: number): Hit | null {
   const cands: PickCandidate[] = [];
   const lim2 = TRAIN_RADIUS * TRAIN_RADIUS;
   for (let i = 0; i < f.count; i++) {
-    const lon = f.buf[i * 6], lat = f.buf[i * 6 + 1];
-    const dx = px - X(lon), dy = py - Y(lat);
+    const lon = f.buf[i * 6],
+      lat = f.buf[i * 6 + 1];
+    const dx = px - X(lon),
+      dy = py - Y(lat);
     if (dx * dx + dy * dy >= lim2) continue;
     cands.push({ kind: "train", index: i, pos: [lon, lat] });
   }
   const win = pickPriority(cands, px, py, st.view, { paused: true });
   if (!win) return null;
-  const i = win.index, q = f.qOf[i];
+  const i = win.index,
+    q = f.qOf[i];
   let j = i;
   while (j > 0 && f.qOf[j - 1] === q) j--;
   const a = f.m + 1440 * (Math.ceil((f.tl.start[q] - f.m) / 1440) + (i - j));
@@ -297,7 +303,6 @@ export function sameHit(a: Hit | null, b: Hit | null): boolean {
   if (a.kind === "chord" && b.kind === "chord") return a.chord === b.chord;
   if (a.kind === "train" && b.kind === "train") return a.train.code === b.train.code;
   if (a.kind === "natCity" && b.kind === "natCity") return a.idx === b.idx;
-  if (a.kind === "station" && b.kind === "station")
-    return a.station === b.station;
+  if (a.kind === "station" && b.kind === "station") return a.station === b.station;
   return true; // origin
 }

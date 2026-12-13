@@ -11,7 +11,8 @@ interface Props {
 /* Searchable origin combobox: ranked list of the 100 origins, filterable
    by English or Chinese name, with full keyboard navigation. */
 // Phones show "Guangzhou 广州" (a space, as in the mobile design), wider screens "Guangzhou · 广州".
-const narrow = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+const narrow = () =>
+  typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
 const display = (o: RawOrigin) => enName(o.en) + (narrow() ? " " : " · ") + o.zh;
 
 export default function CityPicker({ origins, curIdx, onSelect }: Props) {
@@ -32,9 +33,7 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
     const items: number[] = [];
     for (let i = 0; i < origins.length; i++) {
       const o = origins[i];
-      const hay = (enName(o.en) + " " + o.en + " " + o.zh)
-        .toLowerCase()
-        .replace(/\s+/g, "");
+      const hay = (enName(o.en) + " " + o.en + " " + o.zh).toLowerCase().replace(/\s+/g, "");
       if (q && hay.indexOf(q) === -1) continue;
       items.push(i);
     }
@@ -70,9 +69,7 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
 
   const openList = () => {
     if (!origins.length) return;
-    setActive(
-      items.length ? Math.max(0, items.indexOf(curIdx)) : -1,
-    );
+    setActive(items.length ? Math.max(0, items.indexOf(curIdx)) : -1);
     setOpen(true);
   };
 
@@ -118,11 +115,7 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
               return;
             }
             if (!items.length) return;
-            setActive(
-              e.key === "ArrowDown"
-                ? Math.min(items.length - 1, active + 1)
-                : Math.max(0, active - 1),
-            );
+            setActive(e.key === "ArrowDown" ? Math.min(items.length - 1, active + 1) : Math.max(0, active - 1));
           } else if (e.key === "Enter") {
             if (open && active >= 0) {
               e.preventDefault();
@@ -162,11 +155,8 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
                 data-pos={pos}
                 aria-selected={originIdx === curIdx ? "true" : "false"}
               >
-                <span className="rk">#{originIdx + 1}</span>{" "}
-                {enName(o.en)} {o.zh}{" "}
-                <span className="cnt">
-                  &mdash; {o.outbound.toLocaleString("en-US")} trains/day
-                </span>
+                <span className="rk">#{originIdx + 1}</span> {enName(o.en)} {o.zh}{" "}
+                <span className="cnt">&mdash; {o.outbound.toLocaleString("en-US")} trains/day</span>
               </div>
             );
           })

@@ -28,24 +28,33 @@ const dprs = (opt.dpr || "1,2").split(",").map(Number);
 const only = opt.only ? new Set(opt.only.split(",")) : null;
 fs.mkdirSync(outDir, { recursive: true });
 
-const W = 1280, H = 800;
+const W = 1280,
+  H = 800;
 
 /* In-page helpers, serialised into each evaluate. */
 const clickBtn = (pg, startsWith) =>
   pg.evaluate((l) => {
     const el = [...document.querySelectorAll("button")].find((e) =>
-      (e.getAttribute("aria-label") || e.title || e.textContent).trim().startsWith(l));
+      (e.getAttribute("aria-label") || e.title || e.textContent).trim().startsWith(l),
+    );
     if (el) el.click();
     return !!el;
   }, startsWith);
-const click = (pg, sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
+const click = (pg, sel) =>
+  pg.evaluate((s) => {
+    const e = document.querySelector(s);
+    if (e) e.click();
+    return !!e;
+  }, sel);
 const expandAnim = async (pg) => {
   await click(pg, 'button[title^="Expand 24h"]');
   await sleep(600);
   await pg.evaluate(() => window.__mapApi.setPlaying(false));
 };
 const setMinute = async (pg, m) => {
-  await pg.evaluate((m) => { window.__mapApi.setTime(m); }, m);
+  await pg.evaluate((m) => {
+    window.__mapApi.setTime(m);
+  }, m);
   await sleep(500);
 };
 
@@ -56,7 +65,10 @@ const settled = async (pg) => {
 
 /* The 14 scenarios, in plan order. Each runs on a freshly loaded page. */
 const SCENARIOS = {
-  "national-fit": async (pg) => { await clickBtn(pg, "National view"); await sleep(800); },
+  "national-fit": async (pg) => {
+    await clickBtn(pg, "National view");
+    await sleep(800);
+  },
   "guangzhou-initial": async () => {},
   "city-zoom-x10": async (pg) => {
     await pg.evaluate(() => {
@@ -65,7 +77,10 @@ const SCENARIOS = {
     });
     await sleep(600);
   },
-  "selected-city": async (pg) => { await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳")); await sleep(1500); },
+  "selected-city": async (pg) => {
+    await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳"));
+    await sleep(1500);
+  },
   "selected-city-minimized": async (pg) => {
     await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳"));
     await sleep(1500);
@@ -98,46 +113,106 @@ const SCENARIOS = {
     });
     await sleep(1200);
   },
-  inbound: async (pg) => { await clickBtn(pg, "Inbound"); await sleep(7000); },
-  "infra-on": async (pg) => { await click(pg, "#tglInfra"); await sleep(1000); },
-  night: async (pg) => { await clickBtn(pg, "Night mode"); await sleep(1200); },
-  "anim-0600": async (pg) => { await expandAnim(pg); await setMinute(pg, 360); },
-  "anim-1815": async (pg) => { await expandAnim(pg); await setMinute(pg, 1095); },
-  "anim-2350": async (pg) => { await expandAnim(pg); await setMinute(pg, 1430); },
-  "labels-on": async (pg) => { await click(pg, "#tglLabels"); await sleep(1000); },
+  inbound: async (pg) => {
+    await clickBtn(pg, "Inbound");
+    await sleep(7000);
+  },
+  "infra-on": async (pg) => {
+    await click(pg, "#tglInfra");
+    await sleep(1000);
+  },
+  night: async (pg) => {
+    await clickBtn(pg, "Night mode");
+    await sleep(1200);
+  },
+  "anim-0600": async (pg) => {
+    await expandAnim(pg);
+    await setMinute(pg, 360);
+  },
+  "anim-1815": async (pg) => {
+    await expandAnim(pg);
+    await setMinute(pg, 1095);
+  },
+  "anim-2350": async (pg) => {
+    await expandAnim(pg);
+    await setMinute(pg, 1430);
+  },
+  "labels-on": async (pg) => {
+    await click(pg, "#tglLabels");
+    await sleep(1000);
+  },
 };
 
 /* Extended origin-view coverage, opt-in with --extended (not in the 28):
    inbound with a city selected, class filter with a city selected, the
    schedule modal, a minimized panel with the timeline, night + animation. */
-const selectSZ = async (pg) => { await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳")); await sleep(1500); };
-const filterG = (pg) => pg.evaluate(() => {
-  const el = [...document.querySelectorAll(".cls-filter .cls-btn")].find((e) => e.textContent.trim() === "G");
-  if (el) el.click();
-});
+const selectSZ = async (pg) => {
+  await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳"));
+  await sleep(1500);
+};
+const filterG = (pg) =>
+  pg.evaluate(() => {
+    const el = [...document.querySelectorAll(".cls-filter .cls-btn")].find((e) => e.textContent.trim() === "G");
+    if (el) el.click();
+  });
 const EXTENDED = {
-  "inbound-selected-city": async (pg) => { await clickBtn(pg, "Inbound"); await sleep(7000); await selectSZ(pg); },
-  "class-filter-G-selected": async (pg) => { await selectSZ(pg); await filterG(pg); await sleep(1200); },
-  "schedule-modal": async (pg) => { await selectSZ(pg); await click(pg, 'button[title^="View full schedule"]'); await sleep(1500); },
-  "anim-1815-night": async (pg) => { await clickBtn(pg, "Night mode"); await sleep(800); await expandAnim(pg); await setMinute(pg, 1095); },
-  "anim-1815-selected": async (pg) => { await selectSZ(pg); await expandAnim(pg); await setMinute(pg, 1095); },
-  "inbound-anim-1815": async (pg) => { await clickBtn(pg, "Inbound"); await sleep(7000); await expandAnim(pg); await setMinute(pg, 1095); },
+  "inbound-selected-city": async (pg) => {
+    await clickBtn(pg, "Inbound");
+    await sleep(7000);
+    await selectSZ(pg);
+  },
+  "class-filter-G-selected": async (pg) => {
+    await selectSZ(pg);
+    await filterG(pg);
+    await sleep(1200);
+  },
+  "schedule-modal": async (pg) => {
+    await selectSZ(pg);
+    await click(pg, 'button[title^="View full schedule"]');
+    await sleep(1500);
+  },
+  "anim-1815-night": async (pg) => {
+    await clickBtn(pg, "Night mode");
+    await sleep(800);
+    await expandAnim(pg);
+    await setMinute(pg, 1095);
+  },
+  "anim-1815-selected": async (pg) => {
+    await selectSZ(pg);
+    await expandAnim(pg);
+    await setMinute(pg, 1095);
+  },
+  "inbound-anim-1815": async (pg) => {
+    await clickBtn(pg, "Inbound");
+    await sleep(7000);
+    await expandAnim(pg);
+    await setMinute(pg, 1095);
+  },
 };
 if (opt.extended) Object.assign(SCENARIOS, EXTENDED);
 
 const { url, close } = await resolveBase(pos[0] || "dist");
 const browser = await launch();
-let errors = 0, written = 0;
+let errors = 0,
+  written = 0;
 for (const dpr of dprs) {
   for (const [name, run] of Object.entries(SCENARIOS)) {
     if (only && !only.has(name)) continue;
     const ctx = await browser.createBrowserContext();
     const pg = await ctx.newPage();
-    pg.on("pageerror", (e) => { errors++; console.log(`  pageerror [${name}]`, e.message); });
-    await pg.emulateMediaFeatures([{ name: "prefers-color-scheme", value: THEME }, { name: "prefers-reduced-motion", value: "no-preference" }]);
+    pg.on("pageerror", (e) => {
+      errors++;
+      console.log(`  pageerror [${name}]`, e.message);
+    });
+    await pg.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: THEME },
+      { name: "prefers-reduced-motion", value: "no-preference" },
+    ]);
     await pg.setViewport({ width: W, height: H, deviceScaleFactor: dpr });
     await pg.goto(`${url}/?theme=${THEME}${process.env.SHOTS_QUERY || ""}`, { waitUntil: "networkidle0" });
-    await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", { timeout: 60000 });
+    await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", {
+      timeout: 60000,
+    });
     await sleep(3000); // origin fade-in + staged pack loading settle
     await pg.evaluate(() => document.fonts.ready);
     await settled(pg);

@@ -53,7 +53,12 @@ const placesOf = (c: CityPointVM, cu: Closeup | null | undefined) =>
     the dimmed cities first, then the full-opacity ones on top; otherwise
     `states` order. A city that splits into its stations draws one dot per
     station, sharing the city's area. */
-export function stationDots(states: StationState[], style: MapStyle, hasDest: boolean, cu?: Closeup | null): StationDot[] {
+export function stationDots(
+  states: StationState[],
+  style: MapStyle,
+  hasDest: boolean,
+  cu?: Closeup | null,
+): StationDot[] {
   const edge = style.ink.dotEdge.rgba;
   const lw = style.marker.edgeWidth;
   const mk = (s: StationState): StationDot[] => {
@@ -117,13 +122,15 @@ export function stationRings(opts: {
   // The gap to the marker stays `extra` px whatever its shape.
   const mr = (r: number) => markerRadius(opts.style, r);
   const around = (c: CityPointVM, extra: number, w: number) => {
-    for (const p of placesOf(c, opts.closeup)) rings.push({ pos: p.pos, r: mr(splitRadius(grown(c), p.f)) + extra, w, col: ink });
+    for (const p of placesOf(c, opts.closeup))
+      rings.push({ pos: p.pos, r: mr(splitRadius(grown(c), p.f)) + extra, w, col: ink });
   };
   const pd = opts.panelDest;
   if (pd) around(pd, 3.8, 3);
   const hc = opts.hoverStation;
   if (hc) around(hc, 3.5, 2);
-  else if (opts.hoverOrigin) for (const pos of opts.originPlaces ?? [opts.originPt]) rings.push({ pos, r: mr(9) + 5.5, w: 2, col: ink });
+  else if (opts.hoverOrigin)
+    for (const pos of opts.originPlaces ?? [opts.originPt]) rings.push({ pos, r: mr(9) + 5.5, w: 2, col: ink });
   return rings;
 }
 

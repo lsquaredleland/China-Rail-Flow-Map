@@ -29,7 +29,9 @@ if (argv.includes("--columnar")) {
   const results: any[] = [];
   for (const dir of dirs) {
     const rows: string[][] = [];
-    for (const f of readdirSync(dir).filter((x) => packName(x)).sort()) {
+    for (const f of readdirSync(dir)
+      .filter((x) => packName(x))
+      .sort()) {
       const name = packName(f)!;
       const br = readFileSync(join(dir, f));
       const t0 = performance.now();
@@ -37,7 +39,12 @@ if (argv.includes("--columnar")) {
       const brDecodeMs = performance.now() - t0;
       const txt = buf.toString("utf8");
       const times: number[] = [];
-      for (let i = 0; i < RUNS; i++) { gc(); const a = performance.now(); JSON.parse(txt); times.push(performance.now() - a); }
+      for (let i = 0; i < RUNS; i++) {
+        gc();
+        const a = performance.now();
+        JSON.parse(txt);
+        times.push(performance.now() - a);
+      }
       const h0 = heap();
       const obj = JSON.parse(txt);
       const retainedBytes = heap() - h0;
@@ -45,20 +52,42 @@ if (argv.includes("--columnar")) {
       const kind = expandKind(name);
       if (kind) {
         const fn = kind === "out" ? lib.expandOutTables : lib.expandInTables;
-        const e0 = heap(); const a = performance.now();
+        const e0 = heap();
+        const a = performance.now();
         const out = fn(obj);
         const ms = performance.now() - a;
         expand = { ms, heapBytes: heap() - e0 };
         void out;
       }
       const parseMs = median(times);
-      results.push({ dir, name, brBytes: br.length, jsonBytes: buf.length, brDecodeMs, parseMs, retainedBytes, expand });
-      rows.push([name, br.length.toLocaleString(), buf.length.toLocaleString(), fmtMs(brDecodeMs), fmtMs(parseMs), fmtMB(retainedBytes),
-        expand ? `${fmtMs(expand.ms)} / ${fmtMB(expand.heapBytes)}` : "-"]);
+      results.push({
+        dir,
+        name,
+        brBytes: br.length,
+        jsonBytes: buf.length,
+        brDecodeMs,
+        parseMs,
+        retainedBytes,
+        expand,
+      });
+      rows.push([
+        name,
+        br.length.toLocaleString(),
+        buf.length.toLocaleString(),
+        fmtMs(brDecodeMs),
+        fmtMs(parseMs),
+        fmtMB(retainedBytes),
+        expand ? `${fmtMs(expand.ms)} / ${fmtMB(expand.heapBytes)}` : "-",
+      ]);
       void obj;
     }
     console.log(`\n${dir}  (bun ${Bun.version}, JSON.parse median of ${RUNS})\n`);
-    console.log(renderTable(["pack", "br bytes", "json bytes", "br decode", "JSON.parse", "retained heap", "expand time / heap"], rows));
+    console.log(
+      renderTable(
+        ["pack", "br bytes", "json bytes", "br decode", "JSON.parse", "retained heap", "expand time / heap"],
+        rows,
+      ),
+    );
   }
   const out = opts("--out")[0];
   if (out) {

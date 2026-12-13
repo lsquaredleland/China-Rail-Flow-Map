@@ -29,8 +29,13 @@ export function stepCloseup(M: MapCtx): void {
 /** Only the origin city and the selected destination split; every other
     city keeps one dot and one label, so zooming into a hub shows its own
     stations, not those of every multi-station city around it. */
-let splitMemo: { all: Map<string, CloseupStation[]>; a: string; b: string; out: Map<string, CloseupStation[]> } | null = null;
-export function splitCities(all: Map<string, CloseupStation[]>, origin: string, dest: string): Map<string, CloseupStation[]> {
+let splitMemo: { all: Map<string, CloseupStation[]>; a: string; b: string; out: Map<string, CloseupStation[]> } | null =
+  null;
+export function splitCities(
+  all: Map<string, CloseupStation[]>,
+  origin: string,
+  dest: string,
+): Map<string, CloseupStation[]> {
   if (splitMemo && splitMemo.all === all && splitMemo.a === origin && splitMemo.b === dest) return splitMemo.out;
   const out = new Map<string, CloseupStation[]>();
   for (const zh of [origin, dest]) {

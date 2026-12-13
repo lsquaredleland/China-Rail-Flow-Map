@@ -26,9 +26,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>): {
   const onKeyDown = (e: ReactKeyboardEvent) => {
     const root = ref.current;
     if (e.key !== "Tab" || !root) return;
-    const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null,
-    );
+    const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
     if (items.length === 0) {
       e.preventDefault();
       root.focus();

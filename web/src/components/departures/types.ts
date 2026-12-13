@@ -39,22 +39,11 @@ export interface DepCtx {
   /** The search text after any city name has been peeled off. */
   q: string;
   hasExtraFilters: boolean;
-  matchesRowFilters: (
-    timeStr: string,
-    distKm: number,
-    durMins: number,
-    cls: string,
-    code?: string,
-  ) => boolean;
+  matchesRowFilters: (timeStr: string, distKm: number, durMins: number, cls: string, code?: string) => boolean;
   /** Train-class chips (G, D, ...) selected; empty means all. */
   selectedClasses: string[];
   selectedTrainCodes: string[];
-  handleRowClick: (
-    code: string,
-    idx: number,
-    e: MouseEvent,
-    currentList: { code: string }[],
-  ) => void;
+  handleRowClick: (code: string, idx: number, e: MouseEvent, currentList: { code: string }[]) => void;
   onSelectTrain?: ((code: string) => void) | undefined;
   onToggleIsolate?: ((code: string) => void) | undefined;
   handleClearChip: () => void;
@@ -68,9 +57,7 @@ export interface DepCtx {
   arrSort: SortState<ArrSortKey>;
   setArrSort: (f: (s: SortState<ArrSortKey>) => SortState<ArrSortKey>) => void;
   inCallSort: SortState<InCallSortKey>;
-  setInCallSort: (
-    f: (s: SortState<InCallSortKey>) => SortState<InCallSortKey>,
-  ) => void;
+  setInCallSort: (f: (s: SortState<InCallSortKey>) => SortState<InCallSortKey>) => void;
 }
 
 /** What national mode hands the shared departures section instead of an origin. */

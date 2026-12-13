@@ -37,7 +37,11 @@ interface NatGrowth {
 
 /** The per-city event minutes of a view's selection, built once per view. */
 const eventsMemo = new WeakMap<NatView, NatCityEvents | null>();
-export function natViewEvents(view: NatView, nf: NationalFlowsPack | null, ix: NationalIndexPack | null): NatCityEvents | null {
+export function natViewEvents(
+  view: NatView,
+  nf: NationalFlowsPack | null,
+  ix: NationalIndexPack | null,
+): NatCityEvents | null {
   if (!nf) return null;
   let ev = eventsMemo.get(view);
   if (ev === undefined) {
@@ -81,7 +85,14 @@ export function nationalCityDots(
   // An isolated train draws just its two ends (the shared rule, lib isolatedCityIdxs), whatever the tier.
   const pick = only ? order.filter((i) => only.has(c.idx[i])) : null;
   const k = pick ? pick.length : natCityTier(order.length, zoom);
-  const out: NationalCityDots = { idx: [], pos: [], dep: new Uint32Array(k), arr: new Uint32Array(k), r: [], ripple: [] };
+  const out: NationalCityDots = {
+    idx: [],
+    pos: [],
+    dep: new Uint32Array(k),
+    arr: new Uint32Array(k),
+    r: [],
+    ripple: [],
+  };
   let n = 0;
   for (let j = 0; j < k; j++) {
     const i = pick ? pick[j] : order[j];

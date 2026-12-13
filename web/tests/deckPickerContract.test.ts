@@ -28,7 +28,13 @@ describe("deck picker contract", () => {
 
   test("the matcher fails when either detail is renamed or removed", () => {
     const src = pickerSource();
-    expect(pickerHooksPresent(src.replace("_resizeBuffer(canvasContext = ", "_resizeBuf(canvasContext = ")).resizeBuffer).toBe(false);
-    expect(pickerHooksPresent(src.replace("isTextureFormatRenderable('rgba32float')", "isTextureFormatRenderable('rgba16float')")).depthBranch).toBe(false);
+    expect(
+      pickerHooksPresent(src.replace("_resizeBuffer(canvasContext = ", "_resizeBuf(canvasContext = ")).resizeBuffer,
+    ).toBe(false);
+    expect(
+      pickerHooksPresent(
+        src.replace("isTextureFormatRenderable('rgba32float')", "isTextureFormatRenderable('rgba16float')"),
+      ).depthBranch,
+    ).toBe(false);
   });
 });

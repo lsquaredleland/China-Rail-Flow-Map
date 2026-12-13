@@ -7,7 +7,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import TrainScheduleModal from "../src/components/TrainScheduleModal";
 import { formatScheduleStops, mapStyle } from "../src/lib";
 import type { NationalTrainsData, SchedulesData } from "../src/types";
-import { nationalCorridor, nationalFrame, nationalIsolated, nationalTimeline } from "../src/components/map/deck/layers/national";
+import {
+  nationalCorridor,
+  nationalFrame,
+  nationalIsolated,
+  nationalTimeline,
+} from "../src/components/map/deck/layers/national";
 import { loadJson, nationalTrains, pack } from "./fixture";
 
 const PAPER = mapStyle("paper", "light");
@@ -54,7 +59,8 @@ const modal = (t: number, over: Record<string, unknown> = {}) =>
 describe("national train modal", () => {
   const t = overnight();
   const stops = formatScheduleStops(sched, stationTable, t)!;
-  const first = stops[0], last = stops[stops.length - 1];
+  const first = stops[0],
+    last = stops[stops.length - 1];
 
   test("full content without an origin: route line, times, isolate and jump buttons", () => {
     const h = modal(t, { currentTime: 0 });

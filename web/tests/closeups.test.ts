@@ -1,6 +1,15 @@
 // City close-ups: station grouping, the split animation, dot places and the station labels.
 import { describe, expect, test } from "bun:test";
-import { CLOSEUP_Z, cityStations, dotPlaces, placeLabels, retarget, scaleOfZoom, splitK, splitRadius } from "../src/lib";
+import {
+  CLOSEUP_Z,
+  cityStations,
+  dotPlaces,
+  placeLabels,
+  retarget,
+  scaleOfZoom,
+  splitK,
+  splitRadius,
+} from "../src/lib";
 import type { RawCity, RawStation } from "../src/types";
 
 const cities: RawCity[] = [
@@ -25,7 +34,12 @@ describe("cityStations", () => {
   });
   test("an older pack (no closeup / pt / city) splits nothing", () => {
     expect(cityStations([{ zh: "成都东", en: "Chengdu East" }], cities).size).toBe(0);
-    expect(cityStations(stations.slice(0, 4).map(({ closeup: _closeup, ...s }) => s), cities).size).toBe(0);
+    expect(
+      cityStations(
+        stations.slice(0, 4).map(({ closeup: _closeup, ...s }) => s),
+        cities,
+      ).size,
+    ).toBe(0);
   });
 });
 
@@ -95,7 +109,11 @@ describe("placeLabels close-ups", () => {
         stations: stations.slice(0, 3).map((s) => ({ zh: s.zh, en: s.en, pt: s.pt!, off: 6, boxed: false })),
       },
     });
-    expect(labels.map((l) => l.text).sort()).toEqual(["Chengdu East · 成都东", "Chengdu South · 成都南", "Chengdu West · 成都西"]);
+    expect(labels.map((l) => l.text).sort()).toEqual([
+      "Chengdu East · 成都东",
+      "Chengdu South · 成都南",
+      "Chengdu West · 成都西",
+    ]);
   });
   test("a skipped origin keeps no label of its own", () => {
     const labels = placeLabels([], view, 1200, 800, measure, {

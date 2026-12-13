@@ -59,7 +59,8 @@ const memo = new Map<string, MapStyle>();
 /* Freezes the style's objects but not its arrays: the RGBA tuples are the
    shared rgba() cache entries that layers already pass to deck as is. */
 function freezeDeep<T extends object>(o: T): T {
-  for (const v of Object.values(o)) if (v && typeof v === "object" && !Array.isArray(v) && !Object.isFrozen(v)) freezeDeep(v as object);
+  for (const v of Object.values(o))
+    if (v && typeof v === "object" && !Array.isArray(v) && !Object.isFrozen(v)) freezeDeep(v as object);
   return Object.freeze(o);
 }
 

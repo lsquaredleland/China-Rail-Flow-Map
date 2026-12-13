@@ -69,7 +69,8 @@ type Measure = (text: string, fs: number, weight: string) => number;
 
 /** What the layout reads of a city. Origin views pass whole `CityPointVM`s; the national view
     has no termini, so `endpoint` / `nn` are absent there (read as 0). */
-export type LabelPoint = Pick<CityPointVM, "idx" | "zh" | "en" | "pt" | "trains"> & Partial<Pick<CityPointVM, "endpoint" | "nn">>;
+export type LabelPoint = Pick<CityPointVM, "idx" | "zh" | "en" | "pt" | "trains"> &
+  Partial<Pick<CityPointVM, "endpoint" | "nn">>;
 
 const endpointOf = (c: LabelPoint) => c.endpoint ?? 0;
 
@@ -89,20 +90,11 @@ export function placeLabels(
   function hits(box: Box) {
     for (let i = 0; i < placed.length; i++) {
       const p = placed[i];
-      if (
-        box.x < p.x + p.w &&
-        box.x + box.w > p.x &&
-        box.y < p.y + p.h &&
-        box.y + box.h > p.y
-      )
-        return true;
+      if (box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y) return true;
     }
     return false;
   }
-  function place(
-    c: { zh: string; en: string; pt: [number, number] },
-    style: LabelStyle,
-  ): boolean {
+  function place(c: { zh: string; en: string; pt: [number, number] }, style: LabelStyle): boolean {
     const x = X(c.pt[0]),
       y = Y(c.pt[1]);
     if (x < -90 || x > W + 90 || y < -30 || y > H + 30) return false;
@@ -141,12 +133,7 @@ export function placeLabels(
     }
     for (let i = 0; i < offs.length; i++) {
       const o = offs[i];
-      const bx =
-        o.align === "left"
-          ? x + o.dx
-          : o.align === "right"
-            ? x + o.dx - tw
-            : x + o.dx - tw / 2;
+      const bx = o.align === "left" ? x + o.dx : o.align === "right" ? x + o.dx - tw : x + o.dx - tw / 2;
       const box = {
         x: bx - 1.5 - style.pad,
         y: y + o.dy - fs * 0.62 - style.pad * 0.4,
@@ -162,8 +149,7 @@ export function placeLabels(
     return false;
   }
   const radius = opts.radius ?? stationR;
-  const off = (t: { trains: number }, extra: number) =>
-    radius(t.trains) * stationZoomK(radius(t.trains), sk) + extra;
+  const off = (t: { trains: number }, extra: number) => radius(t.trains) * stationZoomK(radius(t.trains), sk) + extra;
 
   // The origin first, so its label always wins a spot, and it is the
   // only label drawn while destination labels are toggled off.
@@ -173,7 +159,12 @@ export function placeLabels(
     place(panelDest, { fs: 12.5, weight: "700", pad: 5, off: off(panelDest, 5), isBoxed: true });
   }
   for (const st of opts.closeups?.stations ?? []) {
-    place(st, st.boxed ? { fs: 12, weight: "700", pad: 4, off: st.off, isBoxed: true } : { fs: 11, weight: "600", pad: 2, off: st.off });
+    place(
+      st,
+      st.boxed
+        ? { fs: 12, weight: "700", pad: 4, off: st.off, isBoxed: true }
+        : { fs: 11, weight: "600", pad: 2, off: st.off },
+    );
   }
   if (!showDest) return out;
   // Candidate set by zoom (points are already sorted by trains/day).
@@ -185,8 +176,7 @@ export function placeLabels(
   let j: number;
   let c: LabelPoint;
   if (ratio < 2) {
-    for (j = 0; j < all.length && cands.length < 22; j++)
-      cands.push(all[j]);
+    for (j = 0; j < all.length && cands.length < 22; j++) cands.push(all[j]);
     // Every substantial terminus joins the candidates, however far
     // down the trains list it sits; whether it is actually drawn is
     // decided by the collision pass, not by a candidate cap, so a
@@ -199,14 +189,12 @@ export function placeLabels(
   } else if (ratio < 5) {
     for (j = 0; j < all.length; j++) {
       c = all[j];
-      if (c.trains >= 15 || (endpointOf(c) >= 1 && c.trains >= 6))
-        cands.push(c);
+      if (c.trains >= 15 || (endpointOf(c) >= 1 && c.trains >= 6)) cands.push(c);
     }
   } else if (ratio < 14) {
     for (j = 0; j < all.length; j++) {
       c = all[j];
-      if (c.trains >= 5 || (endpointOf(c) >= 1 && c.trains >= 3))
-        cands.push(c);
+      if (c.trains >= 5 || (endpointOf(c) >= 1 && c.trains >= 3)) cands.push(c);
     }
   } else {
     cands.push(...all);
@@ -231,12 +219,9 @@ export function placeLabels(
   for (let k = 0; k < cands.length; k++) {
     const t = cands[k];
     let ok: boolean;
-    if (t.trains >= 50)
-      ok = place(t, { fs: 14, weight: "700", pad: 4, off: off(t, 2) });
-    else if (t.trains >= 20)
-      ok = place(t, { fs: 12, weight: "600", pad: 2.5, off: off(t, 2) });
-    else if (t.trains >= 5)
-      ok = place(t, { fs: 11, weight: "600", pad: 2, off: off(t, 2) });
+    if (t.trains >= 50) ok = place(t, { fs: 14, weight: "700", pad: 4, off: off(t, 2) });
+    else if (t.trains >= 20) ok = place(t, { fs: 12, weight: "600", pad: 2.5, off: off(t, 2) });
+    else if (t.trains >= 5) ok = place(t, { fs: 11, weight: "600", pad: 2, off: off(t, 2) });
     else ok = place(t, { fs: 11, weight: "", pad: 2, off: off(t, 2) });
     if (!ok && endpointOf(t) >= 1) unplacedTermini.push(t);
   }

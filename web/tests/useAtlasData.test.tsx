@@ -105,7 +105,9 @@ describe("useAtlasData failure flags", () => {
         status: 200,
         // The tables files are safetensors: u64 header length, JSON header.
         arrayBuffer: () => {
-          const h = new TextEncoder().encode(JSON.stringify({ __metadata__: { format: "crfm-tables-1", pack: "out-tables", fmt: "999" } }));
+          const h = new TextEncoder().encode(
+            JSON.stringify({ __metadata__: { format: "crfm-tables-1", pack: "out-tables", fmt: "999" } }),
+          );
           const b = new Uint8Array(8 + h.length);
           new DataView(b.buffer).setUint32(0, h.length, true);
           b.set(h, 8);

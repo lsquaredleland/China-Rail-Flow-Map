@@ -1,12 +1,18 @@
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { MapStyle } from "../lib";
-import { DEFAULT_SKIN, NAT_WIDTH_FACTOR, SPEED_BANDS, WIDTH_K, boxSide, flowUnits, mapStyle, rampColor, natCityR, stationR, stationZoomK } from "../lib";
+import {
+  DEFAULT_SKIN,
+  NAT_WIDTH_FACTOR,
+  SPEED_BANDS,
+  WIDTH_K,
+  boxSide,
+  flowUnits,
+  mapStyle,
+  rampColor,
+  natCityR,
+  stationR,
+  stationZoomK,
+} from "../lib";
 
 /** The map's render loop redraws the legend scales through this handle:
     the stepped width bar's heights depend on the live zoom ratio and the
@@ -80,10 +86,7 @@ const NAT_STEPS = [10, 100, 300, 500];
 const NAT_SAMPLES = [10, 100, 1000];
 const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif';
 
-const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
-  props,
-  ref,
-) {
+const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(props, ref) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const gradGroupRef = useRef<SVGGElement | null>(null);
   const stopRefs = useRef<(SVGStopElement | null)[]>([]);
@@ -107,13 +110,15 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
   const STEPS_NOW = national ? NAT_STEPS : STEPS;
   const SAMPLES_NOW = national ? NAT_SAMPLES : SAMPLES;
   const scaleRef = useRef({ steps: STEPS_NOW, samples: SAMPLES_NOW, k: WIDTH_K, nat: national });
-  scaleRef.current = { steps: STEPS_NOW, samples: SAMPLES_NOW, k: national ? WIDTH_K * NAT_WIDTH_FACTOR : WIDTH_K, nat: national };
+  scaleRef.current = {
+    steps: STEPS_NOW,
+    samples: SAMPLES_NOW,
+    k: national ? WIDTH_K * NAT_WIDTH_FACTOR : WIDTH_K,
+    nat: national,
+  };
   const rOf = (n: number) => (scaleRef.current.nat ? natCityR(n) : stationR(n));
   const [collapsed, setCollapsed] = useState<boolean>(
-    () =>
-      typeof window !== "undefined" &&
-      !!window.matchMedia &&
-      window.matchMedia("(max-width: 640px)").matches,
+    () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(max-width: 640px)").matches,
   );
 
   // Phones start with the legend hidden; also when the window narrows to phone
@@ -145,15 +150,13 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
         // (the 12–24h band is periwinkle at night).
         for (let i = 0; i < BAND_STOPS.length; i++) {
           const stop = stopRefs.current[i];
-          if (stop)
-            stop.setAttribute("stop-color", rampColor(BAND_STOPS[i], style.pal));
+          if (stop) stop.setAttribute("stop-color", rampColor(BAND_STOPS[i], style.pal));
         }
         // The time bar keys the dots' travel-time colours; the speed key the
         // lines' speedLimit colours (then the width steps are plain ink).
         const showTime = hasOrigin && style.enc.nodeColor.id === "timeBand";
         const speed = style.enc.lineColor.id === "speedLimit";
-        if (gradGroupRef.current)
-          gradGroupRef.current.style.display = showTime ? "" : "none";
+        if (gradGroupRef.current) gradGroupRef.current.style.display = showTime ? "" : "none";
         let headH = showTime ? TIMESEC_H : 8;
         if (speedGroupRef.current) {
           speedGroupRef.current.style.display = speed ? "" : "none";
@@ -179,23 +182,15 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
             // deep crimson for the widest; both schemes have a flow ramp.
             rect.style.fill = speed
               ? "currentColor"
-              : style.enc.lineColor.color(
-                  { n: steps[i], maxN: steps[steps.length - 1], s: -1, speed: 0 },
-                  style,
-                );
+              : style.enc.lineColor.color({ n: steps[i], maxN: steps[steps.length - 1], s: -1, speed: 0 }, style);
           }
         }
         const barH = maxH;
         // The stepped bar's baseline sits headH + 15 below the top; the
         // rest of the card hangs off it, so both lower groups translate.
-        if (widthHeadRef.current)
-          widthHeadRef.current.setAttribute("y", String(headH + 2));
+        if (widthHeadRef.current) widthHeadRef.current.setAttribute("y", String(headH + 2));
         const base = headH + 15 + barH;
-        if (widthGroupRef.current)
-          widthGroupRef.current.setAttribute(
-            "transform",
-            "translate(0 " + base + ")",
-          );
+        if (widthGroupRef.current) widthGroupRef.current.setAttribute("transform", "translate(0 " + base + ")");
         // Sample dots wear the map's zoom factor, laid out left to right
         // with the same spacing; the largest sets the row height.
         let cxp = 6;
@@ -219,35 +214,21 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
         const circD = rOf(big) * stationZoomK(rOf(big), stationT) * 2;
         const cbase = base + 24 + 8 + circD;
         circleHeadRef.current?.setAttribute("y", String(-(8 + circD)));
-        if (circleGroupRef.current)
-          circleGroupRef.current.setAttribute(
-            "transform",
-            "translate(0 " + cbase + ")",
-          );
+        if (circleGroupRef.current) circleGroupRef.current.setAttribute("transform", "translate(0 " + cbase + ")");
         const animH = showAnim ? 48 : 0;
         if (animGroupRef.current) {
           animGroupRef.current.style.display = showAnim ? "" : "none";
-          animGroupRef.current.setAttribute(
-            "transform",
-            "translate(0 " + (cbase + 24) + ")",
-          );
+          animGroupRef.current.setAttribute("transform", "translate(0 " + (cbase + 24) + ")");
         }
         const infraH = showInfra ? 44 : 0;
         const infraBase = cbase + 24 + animH;
         if (infraGroupRef.current) {
           infraGroupRef.current.style.display = showInfra ? "" : "none";
-          infraGroupRef.current.setAttribute(
-            "transform",
-            "translate(0 " + infraBase + ")",
-          );
+          infraGroupRef.current.setAttribute("transform", "translate(0 " + infraBase + ")");
         }
-        if (infraHsrLineRef.current)
-          infraHsrLineRef.current.setAttribute("stroke", style.ink.infraHsr.css);
-        if (infraConvLineRef.current)
-          infraConvLineRef.current.setAttribute("stroke", style.ink.infraConv.css);
-        const totalH = Math.round(
-          headH + 15 + barH + 14 + 24 + 8 + circD + 14 + animH + infraH,
-        );
+        if (infraHsrLineRef.current) infraHsrLineRef.current.setAttribute("stroke", style.ink.infraHsr.css);
+        if (infraConvLineRef.current) infraConvLineRef.current.setAttribute("stroke", style.ink.infraConv.css);
+        const totalH = Math.round(headH + 15 + barH + 14 + 24 + 8 + circD + 14 + animH + infraH);
         svg.setAttribute("viewBox", "0 0 " + W + " " + totalH);
         svg.setAttribute("height", String(totalH));
       },
@@ -360,7 +341,14 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
               return (
                 <g key={label}>
                   <rect x={x} y={y - 2} width={16} height={4} fill={color} />
-                  <text x={x + 22} y={y} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
+                  <text
+                    x={x + 22}
+                    y={y}
+                    fontSize={10.5}
+                    fontFamily={FONT}
+                    fill="currentColor"
+                    dominantBaseline="middle"
+                  >
                     {label}
                   </text>
                 </g>
@@ -425,7 +413,8 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
               fill="currentColor"
               dominantBaseline="middle"
             >
-              {(box ? "Box" : "Circle") + (national ? " size = departures + arrivals/day" : " size = direct trains/day")}
+              {(box ? "Box" : "Circle") +
+                (national ? " size = departures + arrivals/day" : " size = direct trains/day")}
             </text>
             <rect x={4} y={0} width={W - 8} height={1} fill="currentColor" />
             {circles.map((c, i) => (
@@ -474,23 +463,21 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
           </g>
           {/* Animated trains key (shown when Flow Animation is running):
               colour swatches for High-speed (G/D/C) vs. Conventional (K/T/Z/S) */}
-          <g
-            ref={animGroupRef}
-            transform={"translate(0 " + (initCbase + 24) + ")"}
-            style={{ display: "none" }}
-          >
-            <text
-              x={4}
-              y={0}
-              fontSize={10.5}
-              fontFamily={FONT}
-              fill="currentColor"
-              dominantBaseline="middle"
-            >
+          <g ref={animGroupRef} transform={"translate(0 " + (initCbase + 24) + ")"} style={{ display: "none" }}>
+            <text x={4} y={0} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
               Trains in motion = train class
             </text>
             <g transform="translate(0, 16)">
-              <line x1={4} y1={0} x2={16} y2={0} stroke={look.ink.trainHs.css} strokeWidth={2.5} strokeLinecap="round" opacity={0.65} />
+              <line
+                x1={4}
+                y1={0}
+                x2={16}
+                y2={0}
+                stroke={look.ink.trainHs.css}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                opacity={0.65}
+              />
               <circle cx={18} cy={0} r={4.5} fill={look.ink.trainHs.css} />
               <circle cx={18} cy={0} r={2} fill={look.ink.trainCore.css} />
               <text x={28} y={0} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
@@ -498,7 +485,16 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
               </text>
             </g>
             <g transform="translate(0, 32)">
-              <line x1={4} y1={0} x2={16} y2={0} stroke={look.ink.trainConv.css} strokeWidth={2.5} strokeLinecap="round" opacity={0.65} />
+              <line
+                x1={4}
+                y1={0}
+                x2={16}
+                y2={0}
+                stroke={look.ink.trainConv.css}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                opacity={0.65}
+              />
               <circle cx={18} cy={0} r={4.5} fill={look.ink.trainConv.css} />
               <circle cx={18} cy={0} r={2} fill={look.ink.trainCore.css} />
               <text x={28} y={0} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
@@ -508,19 +504,8 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
           </g>
           {/* Infrastructure overlay key (shown when Infrastructure is active):
               two colour swatches for high-speed rail (HSR) vs. conventional rail. */}
-          <g
-            ref={infraGroupRef}
-            transform={"translate(0 " + (initCbase + 24) + ")"}
-            style={{ display: "none" }}
-          >
-            <text
-              x={4}
-              y={0}
-              fontSize={10.5}
-              fontFamily={FONT}
-              fill="currentColor"
-              dominantBaseline="middle"
-            >
+          <g ref={infraGroupRef} transform={"translate(0 " + (initCbase + 24) + ")"} style={{ display: "none" }}>
+            <text x={4} y={0} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
               Infrastructure = track class
             </text>
             <line
@@ -533,14 +518,7 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
               strokeWidth={2.2}
               strokeLinecap="round"
             />
-            <text
-              x={30}
-              y={14}
-              fontSize={10.5}
-              fontFamily={FONT}
-              fill="currentColor"
-              dominantBaseline="middle"
-            >
+            <text x={30} y={14} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
               High-speed rail (HSR)
             </text>
             <line
@@ -553,14 +531,7 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
               strokeWidth={2.2}
               strokeLinecap="round"
             />
-            <text
-              x={30}
-              y={28}
-              fontSize={10.5}
-              fontFamily={FONT}
-              fill="currentColor"
-              dominantBaseline="middle"
-            >
+            <text x={30} y={28} fontSize={10.5} fontFamily={FONT} fill="currentColor" dominantBaseline="middle">
               Conventional rail
             </text>
           </g>

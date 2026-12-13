@@ -8,7 +8,10 @@ import { track } from "../lib/analytics";
     set to the minute, then it runs (setAnimEnabled first, since it sets the
     start time itself). */
 export function startPlayback(
-  api: { setAnimEnabled?: (on: boolean) => void; setTime?: (m: number) => void; setPlaying?: (on: boolean) => void } | null | undefined,
+  api:
+    | { setAnimEnabled?: (on: boolean) => void; setTime?: (m: number) => void; setPlaying?: (on: boolean) => void }
+    | null
+    | undefined,
   mins: number,
 ): void {
   api?.setAnimEnabled?.(true);
@@ -23,11 +26,7 @@ export function startPlayback(
    mode uses the same bar and buttons (an animation in either direction);
    entering or leaving it starts from a stopped clock, and the animation
    starts only when the user presses the expand button. */
-export function useAnimationClock(
-  mapRef: RefObject<MapApi | null>,
-  direction: Direction,
-  national: boolean,
-) {
+export function useAnimationClock(mapRef: RefObject<MapApi | null>, direction: Direction, national: boolean) {
   const [isTimelineCollapsed, setIsTimelineCollapsed] = useState<boolean>(true);
 
   const wasNational = useRef(national);

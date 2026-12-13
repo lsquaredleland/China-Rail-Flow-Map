@@ -12,7 +12,12 @@ import { pack, propsOf } from "./fixture";
 const { atlas } = pack();
 const none: NatFilter = { classes: [], hours: [], distBins: [], durBins: [], trainCodes: [], unit: "km" };
 const delta = (a: number[]) => a.map((v, i) => (i ? v - a[i - 1] : v));
-const tt = [{ code: "G1", class: "G", ci: 0 }, { code: "G2", class: "G", ci: 0 }, { code: "K3", class: "K", ci: 6 }, { code: "1461", class: "plain", ci: 7 }] as RawTrain[];
+const tt = [
+  { code: "G1", class: "G", ci: 0 },
+  { code: "G2", class: "G", ci: 0 },
+  { code: "K3", class: "K", ci: 6 },
+  { code: "1461", class: "plain", ci: 7 },
+] as RawTrain[];
 const rows = {
   dep: [[0], [0], [1], [2]],
   arr: [[1], [2], [2], [1]],
@@ -34,8 +39,10 @@ const ix: NationalIndexPack = {
   arr_min: rows.arrMin,
 };
 const classOf = (c: string) => ["G", "D", "C", "S", "Z", "T", "K", "plain"].indexOf(c);
-const dep = [0, 0, 0], arr = [0, 0, 0];
-const dbc = Array.from({ length: 8 }, () => [0, 0, 0]), abc = Array.from({ length: 8 }, () => [0, 0, 0]);
+const dep = [0, 0, 0],
+  arr = [0, 0, 0];
+const dbc = Array.from({ length: 8 }, () => [0, 0, 0]),
+  abc = Array.from({ length: 8 }, () => [0, 0, 0]);
 rows.dep.forEach((r, t) => r.forEach((c) => (dep[c]++, dbc[classOf(tt[t].class)][c]++)));
 rows.arr.forEach((r, t) => r.forEach((c) => (arr[c]++, abc[classOf(tt[t].class)][c]++)));
 const nf: NationalFlowsPack = {
@@ -108,9 +115,15 @@ describe("national city growth", () => {
     expect(at(70)).toBeCloseTo(0.5);
     expect(at(60 + NAT_RIPPLE_MIN)).toBe(1);
     expect(at(60 + NAT_RIPPLE_MIN + 1)).toBe(-1);
-    expect(nationalCityLayers(dots(none, 70), mapStyle("paper", "light")).map((l) => l.id)).toContain("nat-city-ripples");
-    expect(nationalCityLayers(dots(none, 300), mapStyle("paper", "light")).map((l) => l.id)).not.toContain("nat-city-ripples");
-    expect(nationalCityLayers(dots(none, null), mapStyle("paper", "light")).map((l) => l.id)).not.toContain("nat-city-ripples");
+    expect(nationalCityLayers(dots(none, 70), mapStyle("paper", "light")).map((l) => l.id)).toContain(
+      "nat-city-ripples",
+    );
+    expect(nationalCityLayers(dots(none, 300), mapStyle("paper", "light")).map((l) => l.id)).not.toContain(
+      "nat-city-ripples",
+    );
+    expect(nationalCityLayers(dots(none, null), mapStyle("paper", "light")).map((l) => l.id)).not.toContain(
+      "nat-city-ripples",
+    );
   });
   test("box marker: every city layer is a BoxLayer with the circle's area; paper stays discs", () => {
     const paper = mapStyle("paper", "light");

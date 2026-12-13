@@ -5,13 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { dirname, join } from "node:path";
-import {
-  buildOrigin,
-  decodeFlows,
-  expandOutTables,
-  prepAtlas,
-  requireFmt,
-} from "../src/lib";
+import { buildOrigin, decodeFlows, expandOutTables, prepAtlas, requireFmt } from "../src/lib";
 import type { OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
 
 export const ASSETS = join(import.meta.dir, "../public/assets");

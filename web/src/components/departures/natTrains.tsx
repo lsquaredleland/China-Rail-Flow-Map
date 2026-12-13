@@ -29,14 +29,17 @@ export function natTrainsMode(ctx: DepCtx, nat: NatData, list: NatRow[]): ModeVi
     <>
       {tag ? tag + " trains of " : "All trains of "}
       <span id="depCityName">China Rail</span>{" "}
-      <HeadCount n={nat.rows ? (hasExtraFilters ? list.length : total).toLocaleString("en-US") : "…"} total={total} withOf={false} />
+      <HeadCount
+        n={nat.rows ? (hasExtraFilters ? list.length : total).toLocaleString("en-US") : "…"}
+        total={total}
+        withOf={false}
+      />
     </>
   );
   const depNote = (
     <>
-      Every passenger train running at least one day of the schedule window,
-      with its first and last stop. Filter by the histograms, the class
-      buttons or the search box; click a train for its timetable.
+      Every passenger train running at least one day of the schedule window, with its first and last stop. Filter by the
+      histograms, the class buttons or the search box; click a train for its timetable.
     </>
   );
   const tableNode = (

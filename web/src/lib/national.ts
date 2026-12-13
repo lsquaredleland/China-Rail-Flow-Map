@@ -10,7 +10,13 @@ import { getSecGeometry, prepTrainPath, trainSpeedFrac } from "./timeline";
 /** Throw a FmtError unless `d` is a national trains file for a shared pack
     with `nSec` sections, `nThr` throats and `nTrains` train_table rows: same
     `fmt`, same id bases, one path and stop list per train. */
-export function requireNationalTrains(d: NationalTrainsPack, nSec: number, nThr: number, nTrains: number, url: string): void {
+export function requireNationalTrains(
+  d: NationalTrainsPack,
+  nSec: number,
+  nThr: number,
+  nTrains: number,
+  url: string,
+): void {
   requireFmt(d.fmt, url);
   const ok =
     d.n_sec === nSec &&
@@ -50,9 +56,18 @@ export function buildNational(
     const path = out.paths[t];
     const sp = out.stop_pos[t];
     const sd = sched?.[t];
-    if (!path.length) { skipped.emptyPath++; continue; }
-    if (!sp.length) { skipped.noStops++; continue; }
-    if (!sd || sd.length <= sp.length) { skipped.schedMismatch++; continue; }
+    if (!path.length) {
+      skipped.emptyPath++;
+      continue;
+    }
+    if (!sp.length) {
+      skipped.noStops++;
+      continue;
+    }
+    if (!sd || sd.length <= sp.length) {
+      skipped.schedMismatch++;
+      continue;
+    }
     keep.push(t);
     nPath += path.length;
     nStop += sp.length;
@@ -120,15 +135,22 @@ export function buildNational(
 }
 
 /** A national train's motion at one minute (see natState). */
-export interface NatMotion { dist: number; speed: number; dwell: boolean }
+export interface NatMotion {
+  dist: number;
+  speed: number;
+  dwell: boolean;
+}
 /** A fresh NatMotion for natState to write into. */
-export function natMotion(): NatMotion { return { dist: 0, speed: 1, dwell: false }; }
+export function natMotion(): NatMotion {
+  return { dist: 0, speed: 1, dwell: false };
+}
 
 /** State of train q at ABSOLUTE minute `a` (start <= a <= end): distance
     along the path, speed fraction, dwelling. Writes into and returns `out`.
     Same model as timeline.ts trainState (dwell at stops, linear legs). */
 export function natState(tl: NationalTimeline, q: number, a: number, out: NatMotion): NatMotion {
-  const s0 = tl.sOff[q], s1 = tl.sOff[q + 1];
+  const s0 = tl.sOff[q],
+    s1 = tl.sOff[q + 1];
   let legStartDist = 0;
   let legStartTime = tl.start[q];
   let legEndDist = tl.total[q];
@@ -136,11 +158,18 @@ export function natState(tl: NationalTimeline, q: number, a: number, out: NatMot
   for (let s = s0; s < s1; s++) {
     const dep = tl.sDep[s];
     if (dep >= 0 && dep > tl.sArr[s] && a >= tl.sArr[s] && a <= dep) {
-      out.dist = tl.sDist[s]; out.speed = 0; out.dwell = true; return out;
+      out.dist = tl.sDist[s];
+      out.speed = 0;
+      out.dwell = true;
+      return out;
     }
   }
   for (let s = s0; s < s1; s++) {
-    if (a < tl.sArr[s]) { legEndDist = tl.sDist[s]; legEndTime = tl.sArr[s]; break; }
+    if (a < tl.sArr[s]) {
+      legEndDist = tl.sDist[s];
+      legEndTime = tl.sArr[s];
+      break;
+    }
     legStartDist = tl.sDist[s];
     legStartTime = tl.sDep[s] >= 0 ? tl.sDep[s] : tl.sArr[s];
   }
@@ -167,10 +196,12 @@ export function natXY(
   const nSecAll = atlas.sec.len.length;
   const first = tl.pOff[q];
   const last = tl.pOff[q + 1] - 1;
-  let lo = first, hi = last;
+  let lo = first,
+    hi = last;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (tl.pStart[mid] <= d) lo = mid; else hi = mid - 1;
+    if (tl.pStart[mid] <= d) lo = mid;
+    else hi = mid - 1;
   }
   const v = tl.pId[lo];
   const rev = v < 0;
@@ -195,11 +226,14 @@ export function natXY(
     const set2 = sec2 ? atlas.sec : tl.thr;
     const g2 = sec2 ? id2 : id2 - nSecAll;
     const k2 = v2 < 0 ? set2.len[g2] - 1 : 0;
-    const x1 = set2.pts[set2.off[g2] + k2 * 2], y1 = set2.pts[set2.off[g2] + k2 * 2 + 1];
-    const x0 = px(cnt - 1), y0 = py(cnt - 1);
+    const x1 = set2.pts[set2.off[g2] + k2 * 2],
+      y1 = set2.pts[set2.off[g2] + k2 * 2 + 1];
+    const x0 = px(cnt - 1),
+      y0 = py(cnt - 1);
     const span = tl.pStart[lo + 1] - tl.pStart[lo] - L;
     const al = span > 0 ? Math.max(0, Math.min(1, (local - L) / span)) : 0;
-    const dx = x1 - x0, dy = y1 - y0;
+    const dx = x1 - x0,
+      dy = y1 - y0;
     const len = Math.hypot(dx, dy) || 1;
     o[oi] = x0 + al * dx;
     o[oi + 1] = y0 + al * dy;
@@ -217,16 +251,19 @@ export function natXY(
   // cum is in storage order; a reversed entry is walked from its far end
   const ld = Math.max(0, Math.min(L, local));
   const key = rev ? L - ld : ld;
-  let a = 0, b = cnt - 2;
+  let a = 0,
+    b = cnt - 2;
   while (a < b) {
     const mid = (a + b + 1) >> 1;
-    if (cum[mid] <= key) a = mid; else b = mid - 1;
+    if (cum[mid] <= key) a = mid;
+    else b = mid - 1;
   }
   const i = rev ? cnt - 2 - a : a; // the same segment in travel order
   const seg = cum[a + 1] - cum[a];
   const sa = seg > 0 ? Math.max(0, Math.min(1, (key - cum[a]) / seg)) : 0;
   const al = rev ? 1 - sa : sa;
-  const dx = px(i + 1) - px(i), dy = py(i + 1) - py(i);
+  const dx = px(i + 1) - px(i),
+    dy = py(i + 1) - py(i);
   const len = Math.hypot(dx, dy) || 1;
   o[oi] = px(i) + al * dx;
   o[oi + 1] = py(i) + al * dy;
@@ -241,11 +278,19 @@ const scratch = natMotion();
     per dot (lon, lat, ux, uy, speed, cls | dwell<<4) and returns the count.
     `qOut`, if given, receives each dot's train index (non-decreasing).
     `keep`, if given, is a per-train flag: trains with 0 are skipped. */
-export function natPositions(tl: NationalTimeline, atlas: DecodedAtlas, m: number, out: Float32Array, qOut?: Int32Array, keep?: Uint8Array | null): number {
+export function natPositions(
+  tl: NationalTimeline,
+  atlas: DecodedAtlas,
+  m: number,
+  out: Float32Array,
+  qOut?: Int32Array,
+  keep?: Uint8Array | null,
+): number {
   let c = 0;
   for (let q = 0; q < tl.n; q++) {
     if (keep && !keep[q]) continue;
-    const s = tl.start[q], e = tl.end[q];
+    const s = tl.start[q],
+      e = tl.end[q];
     let k = Math.ceil((s - m) / 1440);
     for (; m + 1440 * k <= e; k++) {
       const mot = natState(tl, q, m + 1440 * k, scratch);

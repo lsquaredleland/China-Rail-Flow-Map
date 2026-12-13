@@ -85,7 +85,6 @@ function ferryOf(set: DecodedSet): FerrySplit {
   return f;
 }
 
-
 /** Geometry of `secs` (section indices) in the given order. `ferry`: 'land'
     replaces a ferry section by its overland pieces (the water leg is dashed
     separately), 'whole' keeps the section as is. */
@@ -159,7 +158,15 @@ function flowRGBA(style: MapStyle, set: DecodedSet, s: number, n: number, maxN: 
 
 /** The colour of path p (section `s`, count `v`): memoised per count for a
     `by: "count"` encoding (s never reaches it), per section otherwise. */
-function pathRGBA(style: MapStyle, set: DecodedSet, memo: Map<number, RGBA>, s: number, v: number, maxN: number, alpha: number): RGBA {
+function pathRGBA(
+  style: MapStyle,
+  set: DecodedSet,
+  memo: Map<number, RGBA>,
+  s: number,
+  v: number,
+  maxN: number,
+  alpha: number,
+): RGBA {
   const bySection = style.enc.lineColor.by === "section";
   const k = bySection ? s : v;
   let c = memo.get(k);
@@ -219,7 +226,13 @@ export function buildPassData(
     and colour attributes (no re-tessellation); n and colours from
     `counts[section]`, a section at 0 fully transparent; the colour ramp
     stays normalised to `maxN`; ferry dashes of the sections with n > 0. */
-export function recountPassData(pd: PassData, counts: ArrayLike<number>, style: MapStyle, maxN: number, alpha = 1): PassData {
+export function recountPassData(
+  pd: PassData,
+  counts: ArrayLike<number>,
+  style: MapStyle,
+  maxN: number,
+  alpha = 1,
+): PassData {
   const len = pd.data.length;
   const n = new Float32Array(len);
   const col = new Uint8Array(len * 4);
@@ -513,7 +526,8 @@ interface ChordItem {
 const chordItemCache = new WeakMap<ChordVM, ChordItem>();
 function chordItem(ch: ChordVM): ChordItem {
   let it = chordItemCache.get(ch);
-  if (!it) chordItemCache.set(ch, (it = { ch, path: Array.prototype.slice.call(ch.flat, 0, ch.count * 2) as number[] }));
+  if (!it)
+    chordItemCache.set(ch, (it = { ch, path: Array.prototype.slice.call(ch.flat, 0, ch.count * 2) as number[] }));
   return it;
 }
 let chordMemo: ChordItem[] = [];

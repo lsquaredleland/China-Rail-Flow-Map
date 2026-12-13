@@ -275,9 +275,7 @@ function outOrigins<Row extends RawDep, Call>(s: TableSource<Row, Call>) {
         const d = off[i];
         dep_secs.push(slice(s.path(t), d));
         dep_chord_legs.push(
-          (chords().get(t) || [])
-            .filter((l) => l[1] >= d)
-            .map((l): ChordLeg => [l[0], l[1] - d, l[2] - d]),
+          (chords().get(t) || []).filter((l) => l[1] >= d).map((l): ChordLeg => [l[0], l[1] - d, l[2] - d]),
         );
         const sp = s.stopPos(t);
         dep_stop_pos.push(slice(sp, sp.length - deps[i][7]).map((p) => p - d));
@@ -386,7 +384,11 @@ export function readSafetensors(u8: Uint8Array): Columns {
   if (md.format !== COLUMNS_FORMAT) throw new Error(`not a ${COLUMNS_FORMAT} file`);
   const body = u8.byteOffset + 8 + hl;
   const cols: Columns["cols"] = {};
-  for (const [name, t] of Object.entries<{ dtype: keyof typeof DTYPES; shape: number[]; data_offsets: [number, number] }>(h)) {
+  for (const [name, t] of Object.entries<{
+    dtype: keyof typeof DTYPES;
+    shape: number[];
+    data_offsets: [number, number];
+  }>(h)) {
     if (name === "__metadata__") continue;
     const Arr = DTYPES[t.dtype];
     if (!Arr) throw new Error(`${name}: unsupported dtype ${t.dtype}`);
@@ -404,7 +406,12 @@ export function readSafetensors(u8: Uint8Array): Columns {
   return { fmt: Number(md.fmt), pack: md.pack, cols };
 }
 
-function columnsSource<Row, Call>(t: Columns, rowsKey: string, markKey: string, listsKey: string): TableSource<Row, Call> {
+function columnsSource<Row, Call>(
+  t: Columns,
+  rowsKey: string,
+  markKey: string,
+  listsKey: string,
+): TableSource<Row, Call> {
   const col = (name: string) => {
     const c = t.cols[name];
     if (!c) throw new Error(`${t.pack}: no column ${name}`);

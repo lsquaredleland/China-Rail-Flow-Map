@@ -86,8 +86,18 @@ const ABOUT_PROSE =
   "in the inbound view, trains are traced from their starting stations through all intermediate calls into the selected city. ";
 
 const MONTHS_LONG = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 function longDate(iso: string, year: boolean): string | undefined {

@@ -11,7 +11,9 @@ import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 
 const [fSrc, eSrc] = process.argv.slice(2);
 if (!fSrc || !eSrc) {
-  console.error("usage: node tools/national-flows-sample.mjs <atlas-v2-national.json.br> <atlas-v2-national-entries.json.br>");
+  console.error(
+    "usage: node tools/national-flows-sample.mjs <atlas-v2-national.json.br> <atlas-v2-national-entries.json.br>",
+  );
   process.exit(1);
 }
 const read = (p) => JSON.parse(brotliDecompressSync(fs.readFileSync(p)).toString("utf8"));

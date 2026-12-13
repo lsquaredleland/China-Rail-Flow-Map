@@ -57,53 +57,49 @@ export function CityCard({
 }) {
   return (
     <InSlot>
-    <div
-      className="map-card city-card"
-      role="group"
-      aria-label={`${en} city details (minimized)`}
-    >
-      <div className={"mc-main" + (onExpand ? " mc-click" : "")} onClick={onExpand}>
-        <div className="mc-title">
-          <svg className="mc-pin" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            <circle cx="8" cy="8" r="2" fill="currentColor" />
-          </svg>
-          <span className="mc-ell">
-            {en} {zh}
-          </span>
+      <div className="map-card city-card" role="group" aria-label={`${en} city details (minimized)`}>
+        <div className={"mc-main" + (onExpand ? " mc-click" : "")} onClick={onExpand}>
+          <div className="mc-title">
+            <svg className="mc-pin" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="8" cy="8" r="2" fill="currentColor" />
+            </svg>
+            <span className="mc-ell">
+              {en} {zh}
+            </span>
+          </div>
+          <div className="mc-sub mc-ell">
+            {sub}
+            {sub && count ? " · " : ""}
+            {count ? (
+              <>
+                <b>{count}</b> {countLabel}
+              </>
+            ) : null}
+          </div>
         </div>
-        <div className="mc-sub mc-ell">
-          {sub}
-          {sub && count ? " · " : ""}
-          {count ? (
-            <>
-              <b>{count}</b> {countLabel}
-            </>
-          ) : null}
-        </div>
-      </div>
-      {onExpand && (
+        {onExpand && (
+          <button
+            ref={expandRef}
+            type="button"
+            className="mc-btn"
+            onClick={onExpand}
+            title="Expand city details"
+            aria-label="Expand city details"
+          >
+            <span aria-hidden="true">↗</span> <span className="mc-btn-t">Details</span>
+          </button>
+        )}
         <button
-          ref={expandRef}
           type="button"
-          className="mc-btn"
-          onClick={onExpand}
-          title="Expand city details"
-          aria-label="Expand city details"
+          className="mc-close"
+          onClick={onClose}
+          title="Close city details"
+          aria-label="Close city details"
         >
-          <span aria-hidden="true">↗</span> <span className="mc-btn-t">Details</span>
+          ✕
         </button>
-      )}
-      <button
-        type="button"
-        className="mc-close"
-        onClick={onClose}
-        title="Close city details"
-        aria-label="Close city details"
-      >
-        ✕
-      </button>
-    </div>
+      </div>
     </InSlot>
   );
 }
@@ -136,36 +132,32 @@ export function TrainCard({
   const num = m ? m[2] : code;
   return (
     <InSlot>
-    <div
-      className={"map-card train-card" + (isolated ? " is-isolated" : "")}
-      role="group"
-      aria-label={ariaLabel}
-    >
-      <div className="mc-id">
-        <span className="mc-band" style={{ background: band }} />
-        {letter && <span className="mc-class">{letter}</span>}
-        <span className="mc-num">{num}</span>
-      </div>
-      <div className="mc-main">
-        <div className="mc-title mc-ell">{route}</div>
-        <div className="mc-sub mc-ell">
-          <span className={"mc-state is-" + state}>{STATE_LABEL[state]}</span>
-          {leg ? <span className="mc-leg"> {leg}</span> : null}
+      <div className={"map-card train-card" + (isolated ? " is-isolated" : "")} role="group" aria-label={ariaLabel}>
+        <div className="mc-id">
+          <span className="mc-band" style={{ background: band }} />
+          {letter && <span className="mc-class">{letter}</span>}
+          <span className="mc-num">{num}</span>
         </div>
+        <div className="mc-main">
+          <div className="mc-title mc-ell">{route}</div>
+          <div className="mc-sub mc-ell">
+            <span className={"mc-state is-" + state}>{STATE_LABEL[state]}</span>
+            {leg ? <span className="mc-leg"> {leg}</span> : null}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="mc-btn"
+          onClick={onTimetable}
+          title="Open the full timetable"
+          aria-label="Open the full timetable"
+        >
+          <span aria-hidden="true">↗</span> <span className="mc-btn-t">Timetable</span>
+        </button>
+        <button type="button" className="mc-close" onClick={onClose} title={closeLabel} aria-label={closeLabel}>
+          ✕
+        </button>
       </div>
-      <button type="button" className="mc-btn" onClick={onTimetable} title="Open the full timetable" aria-label="Open the full timetable">
-        <span aria-hidden="true">↗</span> <span className="mc-btn-t">Timetable</span>
-      </button>
-      <button
-        type="button"
-        className="mc-close"
-        onClick={onClose}
-        title={closeLabel}
-        aria-label={closeLabel}
-      >
-        ✕
-      </button>
-    </div>
     </InSlot>
   );
 }

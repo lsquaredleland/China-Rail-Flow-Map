@@ -1,7 +1,8 @@
 /* ---------- destination detail panel ---------- */
 #destPanel {
   position: absolute;
-  top: 14px; right: 14px;
+  top: 14px;
+  right: 14px;
   width: 280px;
   background: var(--panel);
   border: 1.5px solid var(--panel-edge);
@@ -25,8 +26,16 @@
   padding-right: 64px;
   color: var(--ink);
 }
-#destPanel .dp-sub { color: var(--ink-soft); font-size: 12px; margin-top: 2px; }
-#destPanel table { border-collapse: collapse; margin-top: 10px; width: 100%; }
+#destPanel .dp-sub {
+  color: var(--ink-soft);
+  font-size: 12px;
+  margin-top: 2px;
+}
+#destPanel table {
+  border-collapse: collapse;
+  margin-top: 10px;
+  width: 100%;
+}
 #destPanel td {
   padding: 3.5px 8px 3.5px 0;
   font-size: 12.5px;
@@ -58,12 +67,16 @@
   gap: 4px;
 }
 .dp-actions {
-  position: absolute; top: 10px; right: 10px;
-  display: flex; gap: 6px;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
 }
 #destMin,
 #destClose {
-  width: 26px; height: 26px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   font-size: 16px;
   line-height: 1;
@@ -71,11 +84,19 @@
   border: 1px solid var(--panel-edge);
   background: transparent;
   color: var(--ink);
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
-#destMin { font-size: 14px; }
+#destMin {
+  font-size: 14px;
+}
 #destMin:hover,
-#destClose:hover { background: var(--paper-deep); }
+#destClose:hover {
+  background: var(--paper-deep);
+}
 /* Skin-only panel parts (the headline count, tick bars): the terminal skin shows them (styles/skins/terminal). */
-.dp-term { display: none; }
+.dp-term {
+  display: none;
+}

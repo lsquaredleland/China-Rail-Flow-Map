@@ -99,7 +99,9 @@ export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
     a FmtError when the counts disagree. */
 export function applyOctiTrains(t: NationalTrainsPack, o: OctiPack, url: string = OCTI_URL): NationalTrainsPack {
   if (t.extra.length !== o.n_extra) {
-    const err = new Error(`${url}: schematic layout does not match the national trains; rebuild it (scripts/octi/build.sh)`);
+    const err = new Error(
+      `${url}: schematic layout does not match the national trains; rebuild it (scripts/octi/build.sh)`,
+    );
     err.name = "FmtError";
     throw err;
   }

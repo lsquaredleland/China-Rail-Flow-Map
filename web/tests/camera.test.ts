@@ -140,7 +140,12 @@ test("resize() sizes S.W / S.H to the padding box and the bitmap from it, at eve
   const saved = { gcs: g.getComputedStyle, win: g.window };
   try {
     for (const dpr of [1, 2, 3]) {
-      g.getComputedStyle = () => ({ borderLeftWidth: "0px", borderRightWidth: "0px", borderTopWidth: "0px", borderBottomWidth: "1px" });
+      g.getComputedStyle = () => ({
+        borderLeftWidth: "0px",
+        borderRightWidth: "0px",
+        borderTopWidth: "0px",
+        borderBottomWidth: "1px",
+      });
       g.window = { devicePixelRatio: dpr };
       const canvas = { width: 0, height: 0 };
       const S = { current: { W: 0, H: 0, DPR: 1, interacted: false, view: { scale: 1, tx: 0, ty: 0 } } };

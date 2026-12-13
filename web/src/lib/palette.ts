@@ -1,8 +1,5 @@
 /* Palettes, the travel-time ramp, flow widths and station radii. */
-import type {
-  Palette,
-  RampStop,
-} from "../types";
+import type { Palette, RampStop } from "../types";
 
 /* ---------- palettes ---------- */
 
@@ -37,10 +34,10 @@ export function palette(dark: boolean): Palette {
       flow: "rgb(200,48,42)",
       flowHi: "#C8302A",
       flowStops: [
-        [0, [142, 27, 23]],      // deep red #8E1B17
+        [0, [142, 27, 23]], // deep red #8E1B17
         [0.33, [180, 36, 31]],
-        [0.67, [200, 48, 42]],   // traffic red #C8302A
-        [1, [229, 64, 53]],      // luminous traffic red #E54035
+        [0.67, [200, 48, 42]], // traffic red #C8302A
+        [1, [229, 64, 53]], // luminous traffic red #E54035
       ],
       chord: "#c9b8a6",
       infraLine: "#EDEDEA",
@@ -168,10 +165,7 @@ export function rampColor(mins: number, pal: Palette): string {
 const STATION_R_MIN = 2;
 const STATION_R_MAX = 26;
 export function stationR(trains: number): number {
-  return Math.max(
-    STATION_R_MIN,
-    Math.min(STATION_R_MAX, 1.3 + Math.sqrt(trains) * 0.55),
-  );
+  return Math.max(STATION_R_MIN, Math.min(STATION_R_MAX, 1.3 + Math.sqrt(trains) * 0.55));
 }
 
 /** National city circles (departures + arrivals per day), at the national
@@ -204,7 +198,10 @@ export function rgba(css: string, alpha = 1): RGBA {
   const key = css + "|" + alpha;
   const hit = rgbaCache.get(key);
   if (hit) return hit;
-  let r: number, g: number, b: number, a = 1;
+  let r: number,
+    g: number,
+    b: number,
+    a = 1;
   if (css[0] === "#") {
     const h = css.length === 4 ? css.slice(1).replace(/./g, (x) => x + x) : css.slice(1);
     r = parseInt(h.slice(0, 2), 16);

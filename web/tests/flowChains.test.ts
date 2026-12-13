@@ -15,7 +15,11 @@ function draw(paths: [number, number][][], n: number[], rgba: number[][]): DrawD
   }
   return {
     id: newDrawId(),
-    data: { length: paths.length, startIndices: Uint32Array.from(starts), attributes: { getPath: { value: Float32Array.from(pts), size: 2 } } },
+    data: {
+      length: paths.length,
+      startIndices: Uint32Array.from(starts),
+      attributes: { getPath: { value: Float32Array.from(pts), size: 2 } },
+    },
     n: Float32Array.from(n),
     rgba: Uint8Array.from(rgba.flat()),
   };
@@ -38,7 +42,23 @@ describe("chainedDraw", () => {
   const half = flowCommonWidth(4, fit) / 2;
 
   test("two paths meeting end to start (one reversed) become one path; the ends are pushed out by half the width", () => {
-    const d = chainedDraw(draw([[[0, 0], [1, 0]], [[2, 0], [1, 0]]], [4, 4], [RED, RED]), fit);
+    const d = chainedDraw(
+      draw(
+        [
+          [
+            [0, 0],
+            [1, 0],
+          ],
+          [
+            [2, 0],
+            [1, 0],
+          ],
+        ],
+        [4, 4],
+        [RED, RED],
+      ),
+      fit,
+    );
     expect(d.data.length).toBe(1);
     const [p] = pathsOf(d);
     expect(p.length).toBe(6); // three vertices, the shared joint once
@@ -50,24 +70,115 @@ describe("chainedDraw", () => {
   });
 
   test("a different colour or count keeps paths apart", () => {
-    expect(chainedDraw(draw([[[0, 0], [1, 0]], [[1, 0], [2, 0]]], [4, 4], [RED, BLUE]), fit).data.length).toBe(2);
-    expect(chainedDraw(draw([[[0, 0], [1, 0]], [[1, 0], [2, 0]]], [4, 5], [RED, RED]), fit).data.length).toBe(2);
+    expect(
+      chainedDraw(
+        draw(
+          [
+            [
+              [0, 0],
+              [1, 0],
+            ],
+            [
+              [1, 0],
+              [2, 0],
+            ],
+          ],
+          [4, 4],
+          [RED, BLUE],
+        ),
+        fit,
+      ).data.length,
+    ).toBe(2);
+    expect(
+      chainedDraw(
+        draw(
+          [
+            [
+              [0, 0],
+              [1, 0],
+            ],
+            [
+              [1, 0],
+              [2, 0],
+            ],
+          ],
+          [4, 5],
+          [RED, RED],
+        ),
+        fit,
+      ).data.length,
+    ).toBe(2);
   });
 
   test("three paths at one point are not joined (no mitre through a junction)", () => {
-    const d = chainedDraw(draw([[[0, 0], [1, 0]], [[1, 0], [2, 0]], [[1, 0], [1, 1]]], [4, 4, 4], [RED, RED, RED]), fit);
+    const d = chainedDraw(
+      draw(
+        [
+          [
+            [0, 0],
+            [1, 0],
+          ],
+          [
+            [1, 0],
+            [2, 0],
+          ],
+          [
+            [1, 0],
+            [1, 1],
+          ],
+        ],
+        [4, 4, 4],
+        [RED, RED, RED],
+      ),
+      fit,
+    );
     expect(d.data.length).toBe(3);
   });
 
   test("a closed ring is one path and its ends are not pushed", () => {
-    const d = chainedDraw(draw([[[0, 0], [1, 0], [1, 1]], [[1, 1], [0, 1], [0, 0]]], [4, 4], [RED, RED]), fit);
+    const d = chainedDraw(
+      draw(
+        [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+          [
+            [1, 1],
+            [0, 1],
+            [0, 0],
+          ],
+        ],
+        [4, 4],
+        [RED, RED],
+      ),
+      fit,
+    );
     expect(d.data.length).toBe(1);
     const [p] = pathsOf(d);
     expect([p[0], p[1]]).toEqual([p[p.length - 2], p[p.length - 1]]);
   });
 
   test("transparent and zero-count paths are dropped; memoised per (pass, fitScale)", () => {
-    const pd = draw([[[0, 0], [1, 0]], [[5, 5], [6, 5]], [[7, 7], [8, 7]]], [4, 0, 4], [RED, RED, [200, 0, 0, 0]]);
+    const pd = draw(
+      [
+        [
+          [0, 0],
+          [1, 0],
+        ],
+        [
+          [5, 5],
+          [6, 5],
+        ],
+        [
+          [7, 7],
+          [8, 7],
+        ],
+      ],
+      [4, 0, 4],
+      [RED, RED, [200, 0, 0, 0]],
+    );
     const d = chainedDraw(pd, fit);
     expect(d.data.length).toBe(1);
     expect(chainedDraw(pd, fit)).toBe(d);

@@ -74,7 +74,10 @@ export function useNationalMode(i: NationalModeInput) {
   };
   // What the map draws; a flows file that failed leaves the trains drawn.
   const flowsDrawn = natFlowsOn && !i.nationalFlowsFailed;
-  const natLayersDrawn: NatLayers = useMemo(() => ({ flows: flowsDrawn, trains: natTrainsOn }), [flowsDrawn, natTrainsOn]);
+  const natLayersDrawn: NatLayers = useMemo(
+    () => ({ flows: flowsDrawn, trains: natTrainsOn }),
+    [flowsDrawn, natTrainsOn],
+  );
   // A load failure is reported where the origin view reports one.
   const natLoadError = !national
     ? null
@@ -92,5 +95,15 @@ export function useNationalMode(i: NationalModeInput) {
     else if (i.nationalTrainsFailed && natTrainsOn) i.ensureNationalTrains();
   };
 
-  return { natFlowsOn, toggleNatFlows, natLayersDrawn, natCity, setNatCity, natCityRow, nationalTrainT, natLoadError, retryNatLoad };
+  return {
+    natFlowsOn,
+    toggleNatFlows,
+    natLayersDrawn,
+    natCity,
+    setNatCity,
+    natCityRow,
+    nationalTrainT,
+    natLoadError,
+    retryNatLoad,
+  };
 }

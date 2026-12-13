@@ -29,8 +29,18 @@ describe("play from origin", () => {
 describe("isolated train dwelling at a station", () => {
   const train = (dwell: boolean): ActiveTrainVM =>
     ({
-      lon: 113, lat: 23, heading: 0, cls: "G", code: "G1", fromStation: "a", toStation: "b",
-      depTime: "00:00", arrTime: "01:00", durMins: 60, progressPct: 50, isDwelling: dwell,
+      lon: 113,
+      lat: 23,
+      heading: 0,
+      cls: "G",
+      code: "G1",
+      fromStation: "a",
+      toStation: "b",
+      depTime: "00:00",
+      arrTime: "01:00",
+      durMins: 60,
+      progressPct: 50,
+      isDwelling: dwell,
     }) as ActiveTrainVM;
 
   test("the stop rings are above the faded isolation ring and larger than it", () => {

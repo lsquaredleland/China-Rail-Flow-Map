@@ -14,7 +14,11 @@ describe("origin reset", () => {
       setIsolatedTrainCode: (c) => calls.push(["isolated", c]),
       setPanelCity: (c) => calls.push(["dest", c]),
     });
-    expect(calls).toEqual([["selected", null], ["isolated", null], ["dest", null]]);
+    expect(calls).toEqual([
+      ["selected", null],
+      ["isolated", null],
+      ["dest", null],
+    ]);
   });
 
   test("App runs it on every origin change", () => {

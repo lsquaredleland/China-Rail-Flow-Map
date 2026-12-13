@@ -20,8 +20,13 @@ import { fileURLToPath } from "node:url";
 const brCache = new Map();
 
 const TYPES = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
-  ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".json": "application/json",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".json": "application/json",
 };
 
 export function serve(dir, port, { quiet = true, notFound = [] } = {}) {
@@ -65,9 +70,17 @@ export function serve(dir, port, { quiet = true, notFound = [] } = {}) {
       return res.end();
     }
     h.ETag = etag;
-    if (!h["Content-Encoding"] && /\.(js|html|css|svg)$/.test(f) && /\bbr\b/.test(req.headers["accept-encoding"] || "")) {
+    if (
+      !h["Content-Encoding"] &&
+      /\.(js|html|css|svg)$/.test(f) &&
+      /\bbr\b/.test(req.headers["accept-encoding"] || "")
+    ) {
       let c = brCache.get(f);
-      if (!c || c.etag !== etag) brCache.set(f, (c = { etag, bytes: zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }) }));
+      if (!c || c.etag !== etag)
+        brCache.set(
+          f,
+          (c = { etag, bytes: zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }) }),
+        );
       b = c.bytes;
       h["Content-Encoding"] = "br";
       h.Vary = "Accept-Encoding";
@@ -82,7 +95,10 @@ export function serve(dir, port, { quiet = true, notFound = [] } = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
-  const opt = (k, d) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d; };
+  const opt = (k, d) => {
+    const i = a.indexOf(k);
+    return i >= 0 ? a[i + 1] : d;
+  };
   const port = +opt("--port", 8766);
   await serve(opt("--dir", "dist"), port, { quiet: false, notFound: opt("--404", "").split(",").filter(Boolean) });
   console.log(`serving ${opt("--dir", "dist")} on http://127.0.0.1:${port}`);

@@ -6,13 +6,11 @@ export default function Footnote({ national = false }: { national?: boolean | un
     <div id="legendNotes">
       {national && (
         <p className="note">
-          National view: line width is the trains per day on a track section, circle size is a
-          city's departures plus arrivals per day, and both grow as the 24-hour clock runs.
+          National view: line width is the trains per day on a track section, circle size is a city's departures plus
+          arrivals per day, and both grow as the 24-hour clock runs.
         </p>
       )}
-      <p className="note">
-        Track geometry &copy; OpenStreetMap contributors (ODbL).
-      </p>
+      <p className="note">Track geometry &copy; OpenStreetMap contributors (ODbL).</p>
     </div>
   );
 }

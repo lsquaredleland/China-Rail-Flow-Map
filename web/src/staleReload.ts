@@ -34,11 +34,7 @@ export function onStaleReload(cb: (() => void) | null): void {
 /* Pure decision for a failed dynamic import() of a hashed chunk: reload once
    (a new deploy replaced the chunk), unless offline (a reload would not help)
    or a reload already happened within the cooldown. */
-export function importFailureDecision(
-  lastReloadAt: number | null,
-  now: number,
-  online: boolean,
-): "reload" | "error" {
+export function importFailureDecision(lastReloadAt: number | null, now: number, online: boolean): "reload" | "error" {
   if (!online) return "error";
   if (lastReloadAt !== null && now - lastReloadAt >= 0 && now - lastReloadAt < RELOAD_COOLDOWN_MS) return "error";
   return "reload";

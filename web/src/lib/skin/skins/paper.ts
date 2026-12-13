@@ -22,8 +22,13 @@ export const PAPER: SkinDef = {
     const cardPal: Palette = dark
       ? {
           ...pal,
-          ramp: pal.ramp.map(([t, c]) =>
-            [t, c[0] === SAFFRON[0] && c[1] === SAFFRON[1] && c[2] === SAFFRON[2] ? SAFFRON_CARD_NIGHT : c] as RampStop),
+          ramp: pal.ramp.map(
+            ([t, c]) =>
+              [
+                t,
+                c[0] === SAFFRON[0] && c[1] === SAFFRON[1] && c[2] === SAFFRON[2] ? SAFFRON_CARD_NIGHT : c,
+              ] as RampStop,
+          ),
         }
       : pal;
     return {

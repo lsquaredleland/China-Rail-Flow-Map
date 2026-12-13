@@ -65,7 +65,8 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     // light up smoothly with the clock); 24:00 is the day's totals. The entry ticks know only
     // the class, so an index filter draws the day's totals.
     const tpm = P.current.nationalEntries?.ticks_per_min ?? 1;
-    const minute = withTrains && !view.indexed ? Math.min(1440, Math.floor(Math.max(0, st.animTime) * tpm) / tpm) : null;
+    const minute =
+      withTrains && !view.indexed ? Math.min(1440, Math.floor(Math.max(0, st.animTime) * tpm) / tpm) : null;
     const fl = nationalFlowLayers({
       atlas,
       nf,
@@ -97,10 +98,20 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     const ix = P.current.nationalIndex;
     const t = iso && tlAll ? tlAll.tl.tIdx[iso.q] : -1;
     const only = iso ? isolatedCityIdxs(ix ? natTrainEnds(ix, t) : []) : null;
-    st.natCities = nationalCityDots(atlas, nf, view.cities, stationT(st.view, st.fitScale), st.view.scale / st.fitScale, growth, only);
+    st.natCities = nationalCityDots(
+      atlas,
+      nf,
+      view.cities,
+      stationT(st.view, st.fitScale),
+      st.view.scale / st.fitScale,
+      growth,
+      only,
+    );
     const hv = st.hover;
-    if (!iso && hv && hv.kind === "seg") layers.push(...nationalHighlight(atlas, hv.s, hv.n, st.view.scale, st.fitScale, style));
-    if (st.natCities) layers.push(...nationalCityLayers(st.natCities, style, hv && hv.kind === "natCity" ? hv.idx : -1));
+    if (!iso && hv && hv.kind === "seg")
+      layers.push(...nationalHighlight(atlas, hv.s, hv.n, st.view.scale, st.fitScale, style));
+    if (st.natCities)
+      layers.push(...nationalCityLayers(st.natCities, style, hv && hv.kind === "natCity" ? hv.idx : -1));
   }
   const built = withTrains ? nationalTimeline(atlas, P.current.nationalTrains) : null;
   if (!built) {
@@ -122,11 +133,17 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
   st.natPick = { tl: built.tl, count: f.count, buf: f.pos, qOf: f.qOf, m: ((st.animTime % 1440) + 1440) % 1440 };
   layers.push(...nationalLayers(f, !st.animPlaying, !!iso, style));
   layers.push(
-    ...nationalRings(f, built.tl, atlas, {
-      hover: st.hover && st.hover.kind === "train" ? st.hover.train.code : null,
-      selected: P.current.selectedTrainCode,
-      isolated: iso ? isoCode : null,
-    }, style),
+    ...nationalRings(
+      f,
+      built.tl,
+      atlas,
+      {
+        hover: st.hover && st.hover.kind === "train" ? st.hover.train.code : null,
+        selected: P.current.selectedTrainCode,
+        isolated: iso ? isoCode : null,
+      },
+      style,
+    ),
   );
   return layers;
 }

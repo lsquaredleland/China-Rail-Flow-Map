@@ -62,7 +62,11 @@ describe("national flows", () => {
   test("widths are the origin flows' width scale times the national factor", () => {
     expect(NAT_WIDTH_FACTOR).toBe(0.5);
     const counts = nationalCounts(nf, []);
-    for (const [scale, fit] of [[100, 100], [350, 100], [40, 100]]) {
+    for (const [scale, fit] of [
+      [100, 100],
+      [350, 100],
+      [40, 100],
+    ]) {
       const w = nationalWidths(counts, scale, fit);
       expect(Array.from(w)).toEqual(
         total.map((n) => Math.fround(Math.max(0.5, flowWidth(n, scale, fit) * NAT_WIDTH_FACTOR))),
@@ -128,7 +132,9 @@ const syntheticEntries = (): NationalEntriesPack => ({
   trains: 12,
   ticks_per_min: 10,
   by_class: byClass.map((row, c) =>
-    row.map((n, s) => Array.from({ length: n }, (_, k) => (c * 1777 + s * 523 + k * 4099) % 14400).sort((a, b) => a - b)),
+    row.map((n, s) =>
+      Array.from({ length: n }, (_, k) => (c * 1777 + s * 523 + k * 4099) % 14400).sort((a, b) => a - b),
+    ),
   ),
 });
 
@@ -197,7 +203,10 @@ describe("national flows by minute (A+B)", () => {
   const F: NationalFlowsPack = pair.flows;
   const E: NationalEntriesPack = pair.entries;
   // Expected per source, counted independently (a linear scan of every tick).
-  const EXPECT = pair.source === "full" ? { sections: 9105, total: 608916, at1095: 450530 } : { sections: 466, total: 34895, at1095: 25670 };
+  const EXPECT =
+    pair.source === "full"
+      ? { sections: 9105, total: 608916, at1095: 450530 }
+      : { sections: 466, total: 34895, at1095: 25670 };
   const sum = (a: Uint32Array) => a.reduce((x, y) => x + y, 0);
 
   test(`${pair.source} files: the pair matches and 24:00 equals B`, () => {
@@ -207,7 +216,13 @@ describe("national flows by minute (A+B)", () => {
     expect(E.trains).toBe(F.trains);
     expect(sum(nationalCountsAt(E, [], 1440))).toBe(EXPECT.total);
     expect(sum(nationalCountsAt(E, [], 1095))).toBe(EXPECT.at1095);
-    const subsets = [[], ...FLOW_CLASSES.map((c) => [c]), ["G", "D", "C"], ["S", "Z", "T", "K", "plain"], ["K", "plain"]];
+    const subsets = [
+      [],
+      ...FLOW_CLASSES.map((c) => [c]),
+      ["G", "D", "C"],
+      ["S", "Z", "T", "K", "plain"],
+      ["K", "plain"],
+    ];
     for (const cls of subsets) {
       expect(Array.from(nationalCountsAt(E, cls, 1440))).toEqual(Array.from(nationalCounts(F, cls)));
     }
@@ -247,8 +262,26 @@ describe("national city counts", () => {
     idx: [3, 7],
     dep: [10, 4],
     arr: [9, 5],
-    dep_by_class: [[4, 0], [6, 1], [0, 0], [0, 0], [0, 3], [0, 0], [0, 0], [0, 0]],
-    arr_by_class: [[1, 1], [8, 0], [0, 0], [0, 0], [0, 4], [0, 0], [0, 0], [0, 0]],
+    dep_by_class: [
+      [4, 0],
+      [6, 1],
+      [0, 0],
+      [0, 0],
+      [0, 3],
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ],
+    arr_by_class: [
+      [1, 1],
+      [8, 0],
+      [0, 0],
+      [0, 0],
+      [0, 4],
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ],
   };
   const withCities: NationalFlowsPack = { ...nf, cities };
   test("no cities field: nothing, no crash", () => {
@@ -256,10 +289,20 @@ describe("national city counts", () => {
   });
   test("no filter is the totals; a filter sums the class rows", () => {
     const all = nationalCityCounts(withCities, []);
-    expect([all.idx, Array.from(all.dep), Array.from(all.arr)]).toEqual([[3, 7], [10, 4], [9, 5]]);
+    expect([all.idx, Array.from(all.dep), Array.from(all.arr)]).toEqual([
+      [3, 7],
+      [10, 4],
+      [9, 5],
+    ]);
     const g = nationalCityCounts(withCities, ["G"]);
-    expect([Array.from(g.dep), Array.from(g.arr)]).toEqual([[4, 0], [1, 1]]);
+    expect([Array.from(g.dep), Array.from(g.arr)]).toEqual([
+      [4, 0],
+      [1, 1],
+    ]);
     const gd = nationalCityCounts(withCities, ["G", "D", "G"]);
-    expect([Array.from(gd.dep), Array.from(gd.arr)]).toEqual([[10, 1], [9, 1]]);
+    expect([Array.from(gd.dep), Array.from(gd.arr)]).toEqual([
+      [10, 1],
+      [9, 1],
+    ]);
   });
 });

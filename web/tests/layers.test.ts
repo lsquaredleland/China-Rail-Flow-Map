@@ -1,12 +1,36 @@
 // Deck flow layers: buildPassData / layer props, no GPU.
 import { describe, expect, test } from "bun:test";
-import { LINE_COLOR, boxSide, WIDTH_K, WIDTH_KNEE, speedBand, flowColor, flowUnits, flowPasses, getSelCache, isFerrySection, isTrainShown, mapStyle, newModelCaches, rgba, stationR, stationStates, stationZoomK } from "../src/lib";
+import {
+  LINE_COLOR,
+  boxSide,
+  WIDTH_K,
+  WIDTH_KNEE,
+  speedBand,
+  flowColor,
+  flowUnits,
+  flowPasses,
+  getSelCache,
+  isFerrySection,
+  isTrainShown,
+  mapStyle,
+  newModelCaches,
+  rgba,
+  stationR,
+  stationStates,
+  stationZoomK,
+} from "../src/lib";
 import type { MapStyle, SelCache, SelInput } from "../src/lib";
 import type { ModelState } from "../src/lib";
 import { buildPassData, flowPassLayers } from "../src/components/map/deck/layers/flows";
 import type { DestVM } from "../src/types";
 import { stationDots, stationLayers, stationRipples, stationRings } from "../src/components/map/deck/layers/stations";
-import { buildTrainBuffers, glowOf, shownTrains, tailLength, trainLayers } from "../src/components/map/deck/layers/trains";
+import {
+  buildTrainBuffers,
+  glowOf,
+  shownTrains,
+  tailLength,
+  trainLayers,
+} from "../src/components/map/deck/layers/trains";
 import { BOX_DIST, BoxLayer, CIRCLE_DIST } from "../src/components/map/deck/BoxLayer";
 import { ScatterplotLayer } from "@deck.gl/layers";
 import { origin, pack, propsOf } from "./fixture";
@@ -76,7 +100,12 @@ describe("buildPassData", () => {
 
   test("by: section colours each path by its own section's speed band", () => {
     const ramp = { bands: ["#010101", "#020202", "#030303", "#040404"], untagged: "#0F0F0F" };
-    const speedStyle = { ...style, key: "test|speed", speedBands: ramp, enc: { ...style.enc, lineColor: LINE_COLOR.speedLimit } } as MapStyle;
+    const speedStyle = {
+      ...style,
+      key: "test|speed",
+      speedBands: ramp,
+      enc: { ...style.enc, lineColor: LINE_COLOR.speedLimit },
+    } as MapStyle;
     const sp = buildPassData(set, items, speedStyle, 1, pass.maxN);
     const seen = new Set<string>();
     for (let p = 0; p < sp.data.length; p++) {
@@ -124,7 +153,9 @@ describe("buildPassData", () => {
     const proxies = layers.filter((l) => l.id.startsWith("pick-"));
     expect(proxies.map((l) => l.id)).toEqual(["pick-flows-focus"]);
     expect(proxies[0].props.pickable).toBe(true);
-    expect((proxies[0].props as any).idxToSec).toBe(buildPassData(set, passes[1].items, style, 1, passes[1].maxN).idxToSec);
+    expect((proxies[0].props as any).idxToSec).toBe(
+      buildPassData(set, passes[1].items, style, 1, passes[1].maxN).idxToSec,
+    );
     const l: any = flows[1];
     const pdf = buildPassData(set, passes[1].items, style, 1, passes[1].maxN);
     expect(propsOf(l).getWidth(undefined, { index: 0 })).toBeCloseTo((flowUnits(pdf.n[0]) * WIDTH_K) / 12.5, 9);
@@ -172,7 +203,7 @@ describe("buildPassData", () => {
     // every chain keeps one count and colour, taken from a section of the pass
     const counts = new Set(Array.from(pdf.n));
     for (let i = 0; i < d.length; i++) {
-      const w = propsOf(f).getWidth(undefined, { index: i }) * 12.5 / WIDTH_K;
+      const w = (propsOf(f).getWidth(undefined, { index: i }) * 12.5) / WIDTH_K;
       expect([...counts].some((n) => Math.abs(flowUnits(n) - w) < 1e-6)).toBe(true);
     }
     // vertices: each chain has its sections' vertices minus the shared joints
@@ -187,8 +218,14 @@ describe("buildPassData", () => {
 
 describe("station layers", () => {
   const stIn = (animTime: number, pd: DestVM | null) => ({
-    points: cur.dests, panelDest: pd, hoverIdx: -1, style, animEnabled: true,
-    animTime, totalMins: cur.timeline?.totalMins, sk: 0.5,
+    points: cur.dests,
+    panelDest: pd,
+    hoverIdx: -1,
+    style,
+    animEnabled: true,
+    animTime,
+    totalMins: cur.timeline?.totalMins,
+    sk: 0.5,
   });
 
   test("animating: a city is drawn only once a shown train has stopped there", () => {
@@ -230,7 +267,8 @@ describe("station layers", () => {
       const withR = states.filter((s) => s.ripple);
       expect(rp.length).toBe(withR.length);
       for (let k = 0; k < rp.length; k++) {
-        const s = withR[k], f = s.ripple!.frac;
+        const s = withR[k],
+          f = s.ripple!.frac;
         const r = s.r0 * s.kd; // the circle as drawn now, not its full-day size
         expect(rp[k].r).toBeCloseTo(r + f * Math.max(3, 0.8 * r), 9);
         expect(rp[k].col[3]).toBe(Math.round(255 * Math.max(0, 1 - f)));
@@ -244,14 +282,34 @@ describe("station layers", () => {
     const firstFull = dots.findIndex((d) => d.fill[3] === 255);
     expect(dots.slice(0, firstFull).every((d) => d.fill[3] < 255)).toBe(true);
     expect(dots.slice(firstFull).every((d) => d.fill[3] === 255)).toBe(true);
-    const rings = stationRings({ panelDest: pd, hoverStation: null, hoverOrigin: true, originPt: [0, 0], sk: 0.5, style });
+    const rings = stationRings({
+      panelDest: pd,
+      hoverStation: null,
+      hoverOrigin: true,
+      originPt: [0, 0],
+      sk: 0.5,
+      style,
+    });
     expect(rings.map((r) => r.w)).toEqual([3, 2]);
     expect(rings[1].r).toBe(14.5);
   });
 
   test("layer ids and origin disc", () => {
     const states = stationStates({ ...stIn(0, null), animEnabled: false }, null);
-    const ls = stationLayers({ states, style, hasDest: false, originPt: [1, 2], originPlaces: [[1, 2]], panelDest: null, hoverStation: null, hoverOrigin: false, sk: 0.5, closeup: null, key: "k", posKey: "p" });
+    const ls = stationLayers({
+      states,
+      style,
+      hasDest: false,
+      originPt: [1, 2],
+      originPlaces: [[1, 2]],
+      panelDest: null,
+      hoverStation: null,
+      hoverOrigin: false,
+      sk: 0.5,
+      closeup: null,
+      key: "k",
+      posKey: "p",
+    });
     expect(ls.map((l) => l.id)).toEqual(["stations", "ripples", "origin", "rings"]);
     expect(propsOf(ls[2]).getRadius).toBe(9);
     // paper draws discs: the plain ScatterplotLayer, never the box subclass
@@ -274,7 +332,20 @@ describe("station layers", () => {
   test("box marker: squares of the circle's area, rings keep their px gap", () => {
     const box = { ...style, key: "test|box", marker: { ...style.marker, shape: "box" } } as MapStyle;
     const states = stationStates({ ...stIn(0, null), animEnabled: false }, null);
-    const ls = stationLayers({ states, style: box, hasDest: false, originPt: [1, 2], originPlaces: [[1, 2]], panelDest: dest, hoverStation: null, hoverOrigin: false, sk: 0.5, closeup: null, key: "k", posKey: "p" });
+    const ls = stationLayers({
+      states,
+      style: box,
+      hasDest: false,
+      originPt: [1, 2],
+      originPlaces: [[1, 2]],
+      panelDest: dest,
+      hoverStation: null,
+      hoverOrigin: false,
+      sk: 0.5,
+      closeup: null,
+      key: "k",
+      posKey: "p",
+    });
     expect(ls.map((l) => l.id)).toEqual(["stations", "ripples", "origin", "rings"]);
     for (const l of ls) expect(l).toBeInstanceOf(BoxLayer);
     const dots = stationDots(states, box, false);
@@ -285,7 +356,14 @@ describe("station layers", () => {
       expect((2 * half) ** 2).toBeCloseTo(Math.PI * dots[i].r ** 2, 6); // same area as the disc
     }
     expect(propsOf(ls[2]).getRadius).toBeCloseTo((9 * Math.sqrt(Math.PI)) / 2, 9);
-    const rings = stationRings({ panelDest: dest, hoverStation: null, hoverOrigin: false, originPt: [0, 0], sk: 0.5, style: box });
+    const rings = stationRings({
+      panelDest: dest,
+      hoverStation: null,
+      hoverOrigin: false,
+      originPt: [0, 0],
+      sk: 0.5,
+      style: box,
+    });
     const g = stationR(dest.trains) * stationZoomK(stationR(dest.trains), 0.5);
     expect(rings[0].r).toBeCloseTo(boxSide(g) / 2 + 3.8, 9);
   });
@@ -331,7 +409,15 @@ describe("train layers", () => {
   test("train dot getRadius 3 + ring width 2 (outer edge 4 px); isolated 4.15 / 2.7", () => {
     const act = tl.getActiveTrains(600).slice(0, 20);
     const mk = (iso: string | null) =>
-      trainLayers({ trains: act, scale: 100, isolatedCode: iso, selectedCode: null, hoveredCode: null, animTime: 600, style: PAPER });
+      trainLayers({
+        trains: act,
+        scale: 100,
+        isolatedCode: iso,
+        selectedCode: null,
+        hoveredCode: null,
+        animTime: 600,
+        style: PAPER,
+      });
     const dot = mk(null).find((l) => l.id === "trains")!;
     expect(propsOf(dot).getRadius).toBe(3);
     expect(propsOf(dot).getLineWidth).toBe(2);
@@ -345,7 +431,10 @@ describe("train layers", () => {
   });
 
   test("tails: 12 px x speedFrac (22 isolated), none dwelling / on chord; source = pos - heading*len/scale", () => {
-    const act = tl.getActiveTrains(600).filter((x) => !x.isDwelling && !x.onChord && (x.speedFrac ?? 1) > 0.5).slice(0, 10);
+    const act = tl
+      .getActiveTrains(600)
+      .filter((x) => !x.isDwelling && !x.onChord && (x.speedFrac ?? 1) > 0.5)
+      .slice(0, 10);
     const b = buildTrainBuffers(act, 50, null, null, null, PAPER);
     expect(b.count).toBe(act.length);
     expect(b.tailCount).toBe(act.length);

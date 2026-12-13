@@ -2,7 +2,6 @@
 import type { MapCtx, AnimState, AnimListener } from "./context";
 import { getSelCache } from "../../lib";
 
-
 /* ---------- 24h timeline animation controls ---------- */
 
 /** Where the clock starts (and wraps back to): midnight in national mode;
@@ -107,7 +106,6 @@ export function getAnimState(M: MapCtx): AnimState {
   };
 }
 
-
 export function notifyAnimListeners(M: MapCtx) {
   const { S } = M;
   const state = getAnimState(M);
@@ -119,7 +117,6 @@ export function notifyAnimListeners(M: MapCtx) {
     }
   });
 }
-
 
 export function animLoop(M: MapCtx, timestamp: number) {
   const { S, activeTimeline } = M;
@@ -150,7 +147,6 @@ export function animLoop(M: MapCtx, timestamp: number) {
   st.lastRafTimestamp = timestamp;
   st.animRafId = requestAnimationFrame((ts) => animLoop(M, ts));
 }
-
 
 export function setPlaying(M: MapCtx, playing: boolean) {
   const { S, activeTimeline } = M;
@@ -183,12 +179,10 @@ export function setPlaying(M: MapCtx, playing: boolean) {
   notifyAnimListeners(M);
 }
 
-
 export function togglePlaying(M: MapCtx) {
   const { S } = M;
   setPlaying(M, !S.current.animPlaying);
 }
-
 
 export function setTime(M: MapCtx, tMins: number) {
   const { S, activeTimeline } = M;
@@ -200,13 +194,11 @@ export function setTime(M: MapCtx, tMins: number) {
   notifyAnimListeners(M);
 }
 
-
 export function setSpeed(M: MapCtx, secPerDay: number) {
   const { S } = M;
   S.current.animSpeed = Math.max(1, secPerDay);
   notifyAnimListeners(M);
 }
-
 
 export function setAnimEnabled(M: MapCtx, enabled: boolean) {
   const { S } = M;
@@ -216,7 +208,6 @@ export function setAnimEnabled(M: MapCtx, enabled: boolean) {
   M.render();
   notifyAnimListeners(M);
 }
-
 
 export function subscribeAnim(M: MapCtx, listener: AnimListener): () => void {
   const { S } = M;

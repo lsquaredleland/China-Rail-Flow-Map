@@ -1,14 +1,6 @@
 /* The per-origin view-model: buildOrigin turns the decoded atlas into
    the dests / srcs / flows / train rows the UI reads. */
-import type {
-  ArrVM,
-  DayTimelineVM,
-  DecodedAtlas,
-  DepVM,
-  DestVM,
-  OriginVM,
-  SrcVM,
-} from "../types";
+import type { ArrVM, DayTimelineVM, DecodedAtlas, DepVM, DestVM, OriginVM, SrcVM } from "../types";
 import { decodeFlat, decodeSecs, flatBB } from "./decode";
 import { enName, fmtClock } from "./format";
 import { haversineKm } from "./geo";
@@ -16,16 +8,7 @@ import { buildDayTimeline } from "./timeline";
 
 /* ---------- per-origin view-model ---------- */
 
-export const FLOW_CLASSES = [
-  "G",
-  "D",
-  "C",
-  "S",
-  "Z",
-  "T",
-  "K",
-  "plain",
-] as const;
+export const FLOW_CLASSES = ["G", "D", "C", "S", "Z", "T", "K", "plain"] as const;
 
 /** Bucket index of a class name chosen in the UI (a FLOW_CLASSES entry; -1 if none). */
 export function flowClassIndex(name: string): number {
@@ -38,16 +21,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   const flows = o.flows.map((f) => ({
     s: f[0],
     n: f[1],
-    byClass: [
-      f[2] || 0,
-      f[3] || 0,
-      f[4] || 0,
-      f[5] || 0,
-      f[6] || 0,
-      f[7] || 0,
-      f[8] || 0,
-      f[9] || 0,
-    ],
+    byClass: [f[2] || 0, f[3] || 0, f[4] || 0, f[5] || 0, f[6] || 0, f[7] || 0, f[8] || 0, f[9] || 0],
   }));
   // Widest first, narrower on top: strokes are opaque, so where a
   // narrower section shares ground with a wider one it reads as a
@@ -138,8 +112,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
       calls: ((o.calls || [])[di] || []).map((call) => {
         const rawDep = (o.deps || [])[call[0]];
         const depMins = rawDep ? rawDep[2] : -1;
-        const dur =
-          depMins >= 0 && call[1] >= 0 ? call[3] * 1440 + call[1] - depMins : -1;
+        const dur = depMins >= 0 && call[1] >= 0 ? call[3] * 1440 + call[1] - depMins : -1;
         return {
           dep: deps[call[0]],
           arr: fmtClock(call[1]),
@@ -147,12 +120,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
           dur: dur > 0 ? dur : -1,
           dayOff: call[3],
           term: call[4] === 1,
-          secCnt:
-            call[5] !== undefined
-              ? call[5]
-              : deps[call[0]]
-                ? deps[call[0]].secs.length
-                : 0,
+          secCnt: call[5] !== undefined ? call[5] : deps[call[0]] ? deps[call[0]].secs.length : 0,
           arrMins: call[1] >= 0 ? call[3] * 1440 + call[1] : -1,
         };
       }),
@@ -187,16 +155,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   const inFlows = (o.in_flows || []).map((f) => ({
     s: f[0],
     n: f[1],
-    byClass: [
-      f[2] || 0,
-      f[3] || 0,
-      f[4] || 0,
-      f[5] || 0,
-      f[6] || 0,
-      f[7] || 0,
-      f[8] || 0,
-      f[9] || 0,
-    ],
+    byClass: [f[2] || 0, f[3] || 0, f[4] || 0, f[5] || 0, f[6] || 0, f[7] || 0, f[8] || 0, f[9] || 0],
   }));
   inFlows.sort((a, b) => b.n - a.n);
   // Arrivals are built before the sources: each source's `in_calls`
@@ -282,10 +241,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
         .sort((a, b) => a - b),
       inCalls: ((o.in_calls || [])[si] || []).map((call) => {
         const bs = data.station_table[call[5]];
-        const dur =
-          call[1] >= 0 && call[2] >= 0
-            ? call[3] * 1440 + call[2] - call[1]
-            : -1;
+        const dur = call[1] >= 0 && call[2] >= 0 ? call[3] * 1440 + call[2] - call[1] : -1;
         return {
           arr: arrs[call[0]],
           board: fmtClock(call[1]),
@@ -295,12 +251,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
           started: call[4] === 1,
           bsZh: bs ? bs.zh : "—",
           bsEn: bs ? bs.en : "",
-          secCnt:
-            call[6] !== undefined
-              ? call[6]
-              : arrs[call[0]]
-                ? arrs[call[0]].secs.length
-                : 0,
+          secCnt: call[6] !== undefined ? call[6] : arrs[call[0]] ? arrs[call[0]].secs.length : 0,
           boardMins: call[1],
           arrMins: call[2] >= 0 ? call[3] * 1440 + call[2] : -1,
         };

@@ -22,13 +22,7 @@ describe("DeparturesTable modes", () => {
   };
 
   test("outbound mode: renders correct heading and row count from origin deps", () => {
-    const h = renderToStaticMarkup(
-      <DeparturesTable
-        {...baseProps}
-        cur={o}
-        direction="out"
-      />
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" />);
     expect(h).toContain("Departures from");
     expect(h).toContain("Guangzhou · 广州");
     expect(h).toContain(`<b class="dep-num-lead">${o.deps.length}</b>`);
@@ -37,14 +31,7 @@ describe("DeparturesTable modes", () => {
   });
 
   test("outbound mode while tables loading: shows loading section without table body", () => {
-    const h = renderToStaticMarkup(
-      <DeparturesTable
-        {...baseProps}
-        cur={o}
-        direction="out"
-        outTablesReady={false}
-      />
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" outTablesReady={false} />);
     expect(h).toContain("Departures from");
     expect(h).toContain("Loading the train tables");
     expect(h).not.toContain('id="depBody"');
@@ -52,14 +39,7 @@ describe("DeparturesTable modes", () => {
 
   test("outbound mode with class filter: heading reflects class tag and filtered count", () => {
     const dCount = o.deps.filter((d) => d.cls === "D").length;
-    const h = renderToStaticMarkup(
-      <DeparturesTable
-        {...baseProps}
-        cur={o}
-        direction="out"
-        selectedClasses={["D"]}
-      />
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" selectedClasses={["D"]} />);
     expect(h).toContain("D departures from");
     expect(h).toContain(`<b class="dep-num-lead">${dCount}</b>`);
     expect(h).toContain(`of ${o.deps.length}`);
@@ -67,18 +47,32 @@ describe("DeparturesTable modes", () => {
 
   test("inbound mode: renders correct heading and count for inbound arrivals", () => {
     const arrs = [
-      { cls: "G", code: "G101", tsZh: "北京", tsEn: "Beijing", hay: "", dep: "08:00", arr: "12:00", dur: 240, distKm: 1200 },
-      { cls: "D", code: "D201", tsZh: "上海", tsEn: "Shanghai", hay: "", dep: "09:00", arr: "15:00", dur: 360, distKm: 1500 },
+      {
+        cls: "G",
+        code: "G101",
+        tsZh: "北京",
+        tsEn: "Beijing",
+        hay: "",
+        dep: "08:00",
+        arr: "12:00",
+        dur: 240,
+        distKm: 1200,
+      },
+      {
+        cls: "D",
+        code: "D201",
+        tsZh: "上海",
+        tsEn: "Shanghai",
+        hay: "",
+        dep: "09:00",
+        arr: "15:00",
+        dur: 360,
+        distKm: 1500,
+      },
     ];
     const inOrigin = { ...o, arrs } as any;
 
-    const h = renderToStaticMarkup(
-      <DeparturesTable
-        {...baseProps}
-        cur={inOrigin}
-        direction="in"
-      />
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={inOrigin} direction="in" />);
     expect(h).toContain("Arrivals in");
     expect(h).toContain("Guangzhou · 广州");
     expect(h).toContain(`<b class="dep-num-lead">${arrs.length}</b>`);
@@ -88,8 +82,38 @@ describe("DeparturesTable modes", () => {
 
   test("national mode: renders All trains of China Rail heading and national count", () => {
     const list = [
-      { t: 0, code: "G1", oZh: "北京", dZh: "上海", oEn: "Beijing", dEn: "Shanghai", depMins: 480, arrMins: 720, durMins: 240, distKm: 1318, cls: "G", runsZh: "每日", runsEn: "Daily", hay: "" },
-      { t: 1, code: "D2", oZh: "广州", dZh: "深圳", oEn: "Guangzhou", dEn: "Shenzhen", depMins: 600, arrMins: 640, durMins: 40, distKm: 140, cls: "D", runsZh: "每日", runsEn: "Daily", hay: "" },
+      {
+        t: 0,
+        code: "G1",
+        oZh: "北京",
+        dZh: "上海",
+        oEn: "Beijing",
+        dEn: "Shanghai",
+        depMins: 480,
+        arrMins: 720,
+        durMins: 240,
+        distKm: 1318,
+        cls: "G",
+        runsZh: "每日",
+        runsEn: "Daily",
+        hay: "",
+      },
+      {
+        t: 1,
+        code: "D2",
+        oZh: "广州",
+        dZh: "深圳",
+        oEn: "Guangzhou",
+        dEn: "Shenzhen",
+        depMins: 600,
+        arrMins: 640,
+        durMins: 40,
+        distKm: 140,
+        cls: "D",
+        runsZh: "每日",
+        runsEn: "Daily",
+        hay: "",
+      },
     ];
     const natData: NatData = {
       rows: list as any,
@@ -99,14 +123,7 @@ describe("DeparturesTable modes", () => {
       trainTable: atlas.data.train_table,
     };
 
-    const h = renderToStaticMarkup(
-      <DeparturesTable
-        {...baseProps}
-        cur={null}
-        national={natData}
-        direction="out"
-      />
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={null} national={natData} direction="out" />);
     expect(h).toContain("All trains of");
     expect(h).toContain("China Rail");
     expect(h).toContain(`<b class="dep-num-lead">${list.length}</b>`);
@@ -115,22 +132,21 @@ describe("DeparturesTable modes", () => {
 
   const headers = (h: string) =>
     [...h.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map((m) =>
-      m[1].replace(/<[^>]*>/g, "").replace(/[▲▼]/g, "").trim(),
+      m[1]
+        .replace(/<[^>]*>/g, "")
+        .replace(/[▲▼]/g, "")
+        .trim(),
     );
 
   test("outbound origin-only: header order, no city names", () => {
-    const h = renderToStaticMarkup(
-      <DeparturesTable {...baseProps} cur={o} direction="out" />,
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" />);
     const hs = headers(h);
     expect(hs).toEqual(["Train", "Departs", "From", "Arrives", "To", "Duration", "Distance", "Stops", "Runs"]);
   });
 
   test("outbound pairwise: header order, no city names", () => {
     const dest = o.dests.find((d) => d.calls.length > 0)!;
-    const h = renderToStaticMarkup(
-      <DeparturesTable {...baseProps} cur={o} direction="out" panelCity={dest} />,
-    );
+    const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" panelCity={dest} />);
     const hs = headers(h);
     expect(hs).toEqual(["Train", "Departs", "From", "Duration", "Arrives", "Station", "Departs", "Status", "Runs"]);
     for (const x of hs) {
@@ -141,8 +157,6 @@ describe("DeparturesTable modes", () => {
 
   test("inbound headers: Departs before Origin, no city names", () => {
     const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="in" />);
-    expect(headers(h)).toEqual(
-      ["Train", "Departs", "Origin", "Arrives", "Duration", "Distance", "Stops", "Runs"],
-    );
+    expect(headers(h)).toEqual(["Train", "Departs", "Origin", "Arrives", "Duration", "Distance", "Stops", "Runs"]);
   });
 });

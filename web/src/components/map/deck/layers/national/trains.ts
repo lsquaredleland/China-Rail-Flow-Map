@@ -41,7 +41,14 @@ interface NationalFrame extends DotBuffers {
 let pool: { tl: NationalTimeline; f: NationalFrame } | null = null;
 
 /** Fills the pooled frame buffers for display minute m (0..1440). */
-export function nationalFrame(tl: NationalTimeline, atlas: DecodedAtlas, m: number, scale: number, keep: Uint8Array | null | undefined, style: MapStyle): NationalFrame {
+export function nationalFrame(
+  tl: NationalTimeline,
+  atlas: DecodedAtlas,
+  m: number,
+  scale: number,
+  keep: Uint8Array | null | undefined,
+  style: MapStyle,
+): NationalFrame {
   const GLOW = glowTable(style);
   if (!pool || pool.tl !== tl) {
     const cap = Math.max(1, maxDots(tl));
@@ -65,11 +72,13 @@ export function nationalFrame(tl: NationalTimeline, atlas: DecodedAtlas, m: numb
   const f = pool.f;
   f.dwell = [];
   const c = natPositions(tl, atlas, m, f.pos, f.qOf, keep);
-  let tc = 0, run = 0;
+  let tc = 0,
+    run = 0;
   for (let i = 0; i < c; i++) {
     if (i === 0 || f.qOf[i] !== f.qOf[i - 1]) run++;
     const o = i * 6;
-    const x = f.pos[o], y = f.pos[o + 1];
+    const x = f.pos[o],
+      y = f.pos[o + 1];
     const flags = f.pos[o + 5];
     const g = GLOW[flags & 15] || GLOW[2];
     f.line[i * 4] = g[0];

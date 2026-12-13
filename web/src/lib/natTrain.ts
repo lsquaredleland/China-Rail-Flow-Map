@@ -47,7 +47,8 @@ export function natTrainVM(
   };
   if (m.dwell) {
     for (let i = 0; i < nStops; i++) {
-      const arr = tl.sArr[s0 + i], dep = tl.sDep[s0 + i];
+      const arr = tl.sArr[s0 + i],
+        dep = tl.sDep[s0 + i];
       if (dep >= 0 && dep > arr && a >= arr && a <= dep) {
         const s = st[sd[b + 1 + i][0]];
         vm.isDwelling = true;
@@ -74,10 +75,12 @@ export function natTrainVM(
 /** The posted speed limit of the flow section at route distance d of train
     q (natXY's entry search); undefined on a throat or an untagged section. */
 function sectionAt(tl: NationalTimeline, sec: DecodedSet, q: number, d: number): number | undefined {
-  let lo = tl.pOff[q], hi = tl.pOff[q + 1] - 1;
+  let lo = tl.pOff[q],
+    hi = tl.pOff[q + 1] - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (tl.pStart[mid] <= d) lo = mid; else hi = mid - 1;
+    if (tl.pStart[mid] <= d) lo = mid;
+    else hi = mid - 1;
   }
   const v = tl.pId[lo];
   const id = v < 0 ? ~v : v;

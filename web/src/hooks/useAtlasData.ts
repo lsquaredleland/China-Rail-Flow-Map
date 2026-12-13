@@ -112,7 +112,15 @@ export function useAtlasData({
     // schedule modal also requests it.
     let schedulesPromise: Promise<SchedulesData | null> | null = null;
     let schedData: SchedulesData | null = null;
-    const flights = { outTables: false, inMap: false, inTables: false, nationalFlows: false, nationalIndex: false, nationalEntries: false, nationalTrains: false };
+    const flights = {
+      outTables: false,
+      inMap: false,
+      inTables: false,
+      nationalFlows: false,
+      nationalIndex: false,
+      nationalEntries: false,
+      nationalTrains: false,
+    };
 
     const loadSchedules = () => {
       if (!schedulesPromise) {
@@ -134,8 +142,7 @@ export function useAtlasData({
       if (!d || !at) return;
       if (schedData) at.schedules = schedData.schedules;
       // copyFields keeps the tables' per-origin fields lazy (decode.ts).
-      for (let i = 0; i < d.origins.length; i++)
-        copyFields(at.data.origins[i], d.origins[i]);
+      for (let i = 0; i < d.origins.length; i++) copyFields(at.data.origins[i], d.origins[i]);
       setOutTablesReady(true);
     };
     const applyInMap = () => {
@@ -143,8 +150,7 @@ export function useAtlasData({
       const at = atlasRef.current;
       if (!d || !at) return;
       setInMapLoading(false);
-      for (let i = 0; i < d.origins.length; i++)
-        Object.assign(at.data.origins[i], d.origins[i]);
+      for (let i = 0; i < d.origins.length; i++) Object.assign(at.data.origins[i], d.origins[i]);
       setInMapReady(true);
       // The tables follow the map file, as in every stage.
       ensureInTables();
@@ -153,8 +159,7 @@ export function useAtlasData({
       const d = inTablesRef.current;
       const at = atlasRef.current;
       if (!d || !at) return;
-      for (let i = 0; i < d.origins.length; i++)
-        copyFields(at.data.origins[i], d.origins[i]);
+      for (let i = 0; i < d.origins.length; i++) copyFields(at.data.origins[i], d.origins[i]);
       setInTablesReady(true);
     };
 
@@ -319,7 +324,13 @@ export function useAtlasData({
       const at = atlasRef.current;
       if (!d || !at) return;
       try {
-        requireNationalTrains(d.trains, at.sec.len.length, at.thr.len.length, at.data.train_table.length, NATIONAL_TRAINS_URL);
+        requireNationalTrains(
+          d.trains,
+          at.sec.len.length,
+          at.thr.len.length,
+          at.data.train_table.length,
+          NATIONAL_TRAINS_URL,
+        );
       } catch (err) {
         nationalTrainsRef.current = null;
         failLoad((err as Error).message);
@@ -435,12 +446,7 @@ export function useAtlasData({
     // in-map joins the parallel fetch; identity fields still come from
     // out-map, which always loads.
     const persistedIn = initialDirection() === "in";
-    const phase1: [
-      Promise<SharedData>,
-      Promise<OutMapData>,
-      Promise<InMapData | null>,
-      Promise<GeomAdapter>,
-    ] = [
+    const phase1: [Promise<SharedData>, Promise<OutMapData>, Promise<InMapData | null>, Promise<GeomAdapter>] = [
       // The session's geometry swaps the shared geometry before decoding.
       Promise.all([fetchData<SharedData>(SHARED_URL), loadGeom()]).then(([d, geom]) => {
         requireFmt(d.fmt, SHARED_URL);

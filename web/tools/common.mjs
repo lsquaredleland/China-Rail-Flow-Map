@@ -15,7 +15,8 @@ export function shotsTheme() {
 
 /** Positionals plus --flag / --key value (keys listed in `valued`). A bare `--` is skipped. */
 export function parseArgs(argv, valued = []) {
-  const pos = [], opt = {};
+  const pos = [],
+    opt = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--") continue;

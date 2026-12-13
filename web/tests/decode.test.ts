@@ -15,7 +15,10 @@ describe("section speed column", () => {
   test("prepAtlas: sec / inSec speed equals each section's v (0 = absent)", () => {
     const a = pack().atlas;
     let tagged = 0;
-    for (const [set, raw] of [[a.sec, a.data.sections], [a.inSec, a.data.in_sections]] as const) {
+    for (const [set, raw] of [
+      [a.sec, a.data.sections],
+      [a.inSec, a.data.in_sections],
+    ] as const) {
       expect(set.speed.length).toBe(raw.length);
       for (let s = 0; s < raw.length; s++) {
         expect(set.speed[s]).toBe(raw[s].v ?? 0);
@@ -62,8 +65,7 @@ describe("pack decode", () => {
     const p = pack();
     const limit = p.shared.sections.length + p.shared.throats.length;
     let max = -1;
-    for (const path of p.tablesRaw.paths as number[][])
-      for (const v of path) max = Math.max(max, v < 0 ? ~v : v);
+    for (const path of p.tablesRaw.paths as number[][]) for (const v of path) max = Math.max(max, v < 0 ? ~v : v);
     expect(max).toBeLessThan(limit);
     // after decodeSecs only real flow sections remain
     const nSec = p.shared.sections.length;

@@ -106,12 +106,7 @@ export interface Props {
   onSelectNatCity?: (c: { idx: number; dep: number; arr: number } | null) => void;
   legendRef: RefObject<LegendHandle | null>;
   initialCamera?: { lon: number; lat: number; zoom?: number; scale?: number } | null;
-  onViewChange?: (view: {
-    lon: number;
-    lat: number;
-    zoom: number;
-    scale: number;
-  }) => void;
+  onViewChange?: (view: { lon: number; lat: number; zoom: number; scale: number }) => void;
   children?: ReactNode | undefined;
 }
 
@@ -243,13 +238,7 @@ export interface MapCtx {
 
 type MapRefs = Pick<
   MapCtx,
-  | "wrapRef"
-  | "canvasRef"
-  | "tooltipRef"
-  | "scaleWrapRef"
-  | "scaleLabelRef"
-  | "scaleBarRef"
-  | "viewReportTimerRef"
+  "wrapRef" | "canvasRef" | "tooltipRef" | "scaleWrapRef" | "scaleLabelRef" | "scaleBarRef" | "viewReportTimerRef"
 >;
 
 export function createMapCtx(P: MapCtx["P"], refs: MapRefs): MapCtx {

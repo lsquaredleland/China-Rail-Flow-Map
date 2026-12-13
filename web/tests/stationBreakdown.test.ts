@@ -56,10 +56,18 @@ describe("major stations only", () => {
     expect(s.map((x) => x.zh)).toContain("广州南");
   });
   test("a city with no major station keeps all of them; no rest means no 其他", () => {
-    const counts = [{ zh: "甲", en: "A", n: 3 }, { zh: "乙", en: "B", n: 1 }];
+    const counts = [
+      { zh: "甲", en: "A", n: 3 },
+      { zh: "乙", en: "B", n: 1 },
+    ];
     expect(majorStations(counts, [{ zh: "丙", closeup: true }])).toEqual(counts);
     expect(majorStations(counts, undefined)).toEqual(counts);
-    expect(majorStations(counts, [{ zh: "甲", closeup: true }, { zh: "乙", closeup: true }])).toEqual(counts);
+    expect(
+      majorStations(counts, [
+        { zh: "甲", closeup: true },
+        { zh: "乙", closeup: true },
+      ]),
+    ).toEqual(counts);
     expect(majorStations(counts, [{ zh: "甲", closeup: true }])).toEqual([
       { zh: "甲", en: "A", n: 3 },
       { zh: "其他", en: "other", n: 1 },
