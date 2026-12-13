@@ -18,6 +18,13 @@ import type { PickCandidate } from "../../lib";
 import type { MapCtx } from "./context";
 import { stationT } from "./camera";
 import { closeupOf } from "./closeup";
+import {
+  PICK_CHORDS,
+  PICK_FLOWS_ALL,
+  PICK_FLOWS_FOCUS,
+  PICK_FLOWS_NATIONAL,
+  pickedSection,
+} from "./deck/layers/pickIds";
 import { getDestSectionCounts, modelState } from "./flows";
 
 /* ---------- hit testing & tooltip ---------- */
@@ -112,12 +119,12 @@ function pickNationalFlow(M: MapCtx, px: number, py: number): Hit | null {
     y: py - SEC_RADIUS,
     width: 2 * SEC_RADIUS + 1,
     height: 2 * SEC_RADIUS + 1,
-    layerIds: ["pick-flows-national"],
+    layerIds: [PICK_FLOWS_NATIONAL],
   });
   let best: Hit | null = null;
   for (const info of infos) {
     if (!info.layer || info.index < 0) continue;
-    const s = (info.layer.props as unknown as LayerProps).idxToSec?.[info.index];
+    const s = pickedSection(info.layer.props, info.index);
     const n = s === undefined ? 0 : (counts[s] ?? 0);
     if (n > 0 && (!best || (best.kind === "seg" && n > best.n))) best = { kind: "seg", s: s!, n };
   }
@@ -170,8 +177,6 @@ function pickNationalTrain(M: MapCtx, px: number, py: number): Hit | null {
   };
 }
 
-type LayerProps = { idxToSec?: Int32Array };
-
 export function pick(M: MapCtx, px: number, py: number): Hit | null {
   const deck = M.deck;
   if (!deck) return null;
@@ -185,7 +190,7 @@ export function pick(M: MapCtx, px: number, py: number): Hit | null {
   const paused = st.animEnabled && !st.animPlaying;
   const q = (radius: number, layerIds: string[]) =>
     deck.pickRect({ x: px - radius, y: py - radius, width: 2 * radius + 1, height: 2 * radius + 1, layerIds });
-  const infos = q(SEC_RADIUS, ["pick-chords", "pick-flows-all", "pick-flows-focus"]);
+  const infos = q(SEC_RADIUS, [PICK_CHORDS, PICK_FLOWS_ALL, PICK_FLOWS_FOCUS]);
 
   const cands: PickCandidate[] = [];
   const hits: Hit[] = [];
@@ -201,9 +206,7 @@ export function pick(M: MapCtx, px: number, py: number): Hit | null {
   for (const info of infos) {
     const layer = info.layer;
     if (!layer || info.index < 0) continue;
-    const props = layer.props as unknown as LayerProps;
-    const id = layer.id;
-    if (id === "pick-chords") {
+    if (layer.id === PICK_CHORDS) {
       if (direction !== "out" || destSecCounts) continue;
       const ch = (info.object as { ch?: ChordVM } | null)?.ch;
       if (!ch) continue;
@@ -212,9 +215,9 @@ export function pick(M: MapCtx, px: number, py: number): Hit | null {
       if (index < 0) continue;
       cands.push({ kind: "chord", index, line: { pts: ch.flat, off: 0, count: ch.count } });
       hits.push({ kind: "chord", chord: ch });
-    } else if (props.idxToSec && set) {
-      const s = props.idxToSec[info.index];
-      if (seen.has(s)) continue;
+    } else if (set) {
+      const s = pickedSection(layer.props, info.index);
+      if (s === undefined || seen.has(s)) continue;
       seen.add(s);
       if (!flowIdx) {
         flows = pickableFlows(modelState(M), st);
