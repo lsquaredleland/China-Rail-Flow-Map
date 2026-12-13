@@ -487,7 +487,7 @@ fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
         gaps - throat_gaps
     );
     let mut gap_list: Vec<&(f64, String)> = worst.iter().filter(|w| w.0 >= 0.0).collect();
-    gap_list.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    gap_list.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (g, what) in gap_list.iter().take(20) {
         println!("   {g:>8.1} km  {what}");
     }
@@ -1549,7 +1549,7 @@ fn check_tails_and_joins(d: &NatTrains, out_t: &Value, out_p: &[Vec<i64>]) -> Ta
             }
         }
     }
-    worst.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
     TailStats {
         tail_eq,
         tail_bad,

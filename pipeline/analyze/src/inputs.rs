@@ -68,7 +68,7 @@ impl StationPoints {
         self.osm
             .get(name)?
             .iter()
-            .min_by(|x, y| d2(x).partial_cmp(&d2(y)).unwrap())
+            .min_by(|x, y| d2(x).total_cmp(&d2(y)))
             .copied()
     }
 
@@ -88,7 +88,7 @@ impl StationPoints {
             .min_by(|x, y| {
                 let dx = (x[0] - m[0]).powi(2) + (x[1] - m[1]).powi(2);
                 let dy = (y[0] - m[0]).powi(2) + (y[1] - m[1]).powi(2);
-                dx.partial_cmp(&dy).unwrap()
+                dx.total_cmp(&dy)
             })
             .copied()
     }

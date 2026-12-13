@@ -280,7 +280,7 @@ fn main() {
             ));
         }
     }
-    corrections.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    corrections.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!(
         "chains applied: {applied_repair} repairs, {applied_correction} corrections; {unusable} chains unusable (sub-pair not ok/bridged), {rejected} rejected by sanity checks"
     );

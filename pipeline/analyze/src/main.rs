@@ -219,7 +219,7 @@ fn resolve_train(
     let mut j = dp
         .iter()
         .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+        .min_by(|a, b| a.1.total_cmp(b.1))
         .map(|(i, _)| i)
         .unwrap();
     let mut picks = vec![0usize; seq.len()];
@@ -785,12 +785,9 @@ fn main() {
                     // chord check below still guards the match geographically.
                     let key = (strip_ws(&stop_names[i - 1]), strip_ws(&stop_names[i]));
                     if let Some(entries) = track_map.get(&key) {
-                        let best = entries.iter().min_by(|x, y| {
-                            (x.chord - ch)
-                                .abs()
-                                .partial_cmp(&(y.chord - ch).abs())
-                                .unwrap()
-                        });
+                        let best = entries
+                            .iter()
+                            .min_by(|x, y| (x.chord - ch).abs().total_cmp(&(y.chord - ch).abs()));
                         if let Some(e) = best {
                             if (e.chord - ch).abs() <= 0.6 && e.audited {
                                 if let Some(t) = e.track {
@@ -927,7 +924,7 @@ fn main() {
         out_trains.push(rec);
     }
 
-    ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    ratios.sort_by(f64::total_cmp);
     if !ratios.is_empty() {
         println!(
             "route/od ratio after fix: median {:.2}  p90 {:.2}  max {:.2}",
@@ -937,7 +934,7 @@ fn main() {
         );
     }
     println!("leg speed check: {leg_flags} of {leg_total} legs imply >400 km/h");
-    worst_legs.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    worst_legs.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (sp, code, a, b) in worst_legs.iter().take(10) {
         println!("  worst leg: {code} {a} → {b} at {sp:.0} km/h");
     }
@@ -959,7 +956,7 @@ fn main() {
     // ---- extended diagnostics ----
     let total_stop_instances: usize = stops.iter().map(|s| s.stops.len()).sum();
     let total_pairs: usize = stops.iter().map(|s| s.stops.len().saturating_sub(1)).sum();
-    speeds.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    speeds.sort_by(f64::total_cmp);
     let pct = |p: f64| -> f64 {
         if speeds.is_empty() {
             0.0
@@ -995,7 +992,7 @@ fn main() {
         speeds.iter().filter(|v| **v > 300.0).count(),
         speeds.iter().filter(|v| **v > 350.0).count()
     );
-    ratio_outliers.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    ratio_outliers.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!(
         "trains with od>=100km and route/od>2: {}",
         ratio_outliers.len()
@@ -1024,7 +1021,7 @@ fn main() {
         "trains": out_trains,
     });
     if fill_track {
-        track_ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        track_ratios.sort_by(f64::total_cmp);
         let med = if track_ratios.is_empty() {
             0.0
         } else {
@@ -1495,7 +1492,7 @@ fn main() {
                 "fastest_leg_min": p.min_leg_min,
             }));
         }
-        worst.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        worst.sort_by(|a, b| b.0.total_cmp(&a.0));
         println!(
             "pairs: {n_ok} ok, {n_bridged} bridged, {n_ferry} ferry, {n_flag} flagged, {n_unrout} unroutable/snap-fail"
         );
@@ -1549,7 +1546,7 @@ fn main() {
                 }
             }
         }
-        changes.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        changes.sort_by(f64::total_cmp);
         if !changes.is_empty() {
             println!(
                 "per-train track/chord route sum: median {:.3}  p10 {:.3}  p90 {:.3}  ({} trains, {} fully on ok/bridged pairs)",

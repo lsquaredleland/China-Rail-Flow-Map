@@ -368,15 +368,15 @@ fn main() {
         let cands = osm.get(name)?;
         let mut lats: Vec<f64> = cands.iter().map(|c| c[0]).collect();
         let mut lons: Vec<f64> = cands.iter().map(|c| c[1]).collect();
-        lats.sort_by(|x, y| x.partial_cmp(y).unwrap());
-        lons.sort_by(|x, y| x.partial_cmp(y).unwrap());
+        lats.sort_by(f64::total_cmp);
+        lons.sort_by(f64::total_cmp);
         let m = [lats[lats.len() / 2], lons[lons.len() / 2]];
         cands
             .iter()
             .min_by(|x, y| {
                 let dx = (x[0] - m[0]).powi(2) + (x[1] - m[1]).powi(2);
                 let dy = (y[0] - m[0]).powi(2) + (y[1] - m[1]).powi(2);
-                dx.partial_cmp(&dy).unwrap()
+                dx.total_cmp(&dy)
             })
             .copied()
     };
@@ -675,7 +675,7 @@ fn main() {
         }
         // families: cluster candidates by length
         let mut order: Vec<usize> = (0..cands.len()).collect();
-        order.sort_by(|&x, &y| cands[x].len_km.partial_cmp(&cands[y].len_km).unwrap());
+        order.sort_by(|&x, &y| cands[x].len_km.total_cmp(&cands[y].len_km));
         let mut fams: Vec<Fam> = Vec::new();
         let mut fam_of: HashMap<usize, usize> = HashMap::new();
         for &ci in &order {

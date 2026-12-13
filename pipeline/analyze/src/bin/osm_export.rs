@@ -130,7 +130,7 @@ fn resolve_train(
     let mut j = dp
         .iter()
         .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+        .min_by(|a, b| a.1.total_cmp(b.1))
         .map(|(i, _)| i)
         .unwrap();
     let mut picks = vec![0usize; seq.len()];
@@ -638,7 +638,7 @@ fn main() {
                     pool = elems.iter().collect();
                 }
                 pool.into_iter()
-                    .min_by(|a, b| hav(a.pt, pt).partial_cmp(&hav(b.pt, pt)).unwrap())
+                    .min_by(|a, b| hav(a.pt, pt).total_cmp(&hav(b.pt, pt)))
                     .filter(|e| hav(e.pt, pt) <= 2.5)
                     .cloned()
             })();
@@ -678,7 +678,7 @@ fn main() {
                             _ => 1e8,
                         }
                     };
-                    score(x).partial_cmp(&score(y)).unwrap()
+                    score(x).total_cmp(&score(y))
                 })
             });
             match chosen_pp {

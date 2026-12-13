@@ -1703,7 +1703,7 @@ fn assemble_outbound(
         // (median over direct trains of summed track leg lengths)
         let crow = hav_km_ll(w.home_pt, [dp[1], dp[0]]).round() as i64;
         let mut rail = st.rail.clone();
-        rail.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        rail.sort_by(f64::total_cmp);
         let rail_v = if rail.is_empty() {
             -1
         } else {
@@ -1869,7 +1869,7 @@ fn assemble_inbound(
         };
         let crow = hav_km_ll(iw.home_pt, [dp[1], dp[0]]).round() as i64;
         let mut rail = st.rail.clone();
-        rail.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        rail.sort_by(f64::total_cmp);
         let rail_v = if rail.is_empty() {
             -1
         } else {
