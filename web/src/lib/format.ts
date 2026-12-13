@@ -57,6 +57,8 @@ export function trainOrigins(
 }
 
 export function esc(s: string): string {
+  // Defensive: untyped pack strings may arrive as numbers at runtime.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
   return String(s)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

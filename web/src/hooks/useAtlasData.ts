@@ -407,7 +407,8 @@ export function useAtlasData({
   useEffect(() => {
     if (selectedTrainCode === null) return;
     let live = true;
-    loader.loadSchedules().then((d) => {
+    // Fire and forget: loadSchedules never rejects (a failed fetch resolves null).
+    void loader.loadSchedules().then((d) => {
       if (live && d) setSchedulesData(d);
     });
     return () => {
@@ -417,7 +418,7 @@ export function useAtlasData({
 
   // National mode's table is timed by the schedules asset.
   const ensureSchedules = useCallback(() => {
-    loader.loadSchedules().then((d) => {
+    void loader.loadSchedules().then((d) => {
       if (d) setSchedulesData(d);
     });
   }, [loader]);
@@ -437,7 +438,7 @@ export function useAtlasData({
     const phase1: [
       Promise<SharedData>,
       Promise<OutMapData>,
-      Promise<InMapData | null> | null,
+      Promise<InMapData | null>,
       Promise<GeomAdapter>,
     ] = [
       // The session's geometry swaps the shared geometry before decoding.
@@ -448,7 +449,7 @@ export function useAtlasData({
       fetchOutMap(),
       // A failed in-map fetch must not sink phase 1: it resolves to
       // null here and the staged loader retries it below.
-      persistedIn ? fetchInMap().catch(() => null) : null,
+      persistedIn ? fetchInMap().catch(() => null) : Promise.resolve(null),
       loadGeom(),
     ];
     Promise.all(phase1)

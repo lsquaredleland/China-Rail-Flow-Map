@@ -20,7 +20,7 @@ import type {
   PrepTrain,
 } from "../../types";
 import { flowWidth, isFilteredView as isFilteredViewOf } from "../../lib";
-import type { DestWindow, MapStyle, NatFilter, SplitAnim } from "../../lib";
+import type { DestWindow, MapStyle, NatFilter } from "../../lib";
 import type { LegendHandle } from "../Legend";
 import type { DeckHandle } from "./deck/DeckHost";
 import type { NationalCityDots } from "./deck/layers/national";
@@ -129,7 +129,7 @@ export interface Pt {
 /* Engine state (the vanilla module-level variables, kept in one object). */
 function createMapState() {
   return {
-    view: { scale: 10, tx: 0, ty: 0 } as View,
+    view: { scale: 10, tx: 0, ty: 0 },
     fitScale: 10,
     viewKey: "",
     W: 0,
@@ -188,7 +188,7 @@ function createMapState() {
     unlitCities: null as Set<number> | null,
     /** City close-ups (origin view): the split animation, its progress in the
         last frame (0 merged .. 1 split) and the frame it has requested. */
-    closeup: { from: 0, to: 0, at: 0 } as SplitAnim,
+    closeup: { from: 0, to: 0, at: 0 },
     closeupK: 0,
     closeupRaf: 0,
     animPlaying: false,

@@ -73,8 +73,8 @@ export function Chart({
   const max = Math.max(1, ...counts);
   const peak = counts.indexOf(Math.max(...counts));
   const hasSub = !!subCounts && subCounts.length === n;
-  const subMax = hasSub ? Math.max(0, ...subCounts!) : 0;
-  const subPeak = hasSub && subMax > 0 ? subCounts!.indexOf(subMax) : -1;
+  const subMax = hasSub ? Math.max(0, ...subCounts) : 0;
+  const subPeak = hasSub && subMax > 0 ? subCounts.indexOf(subMax) : -1;
   const bw = PLOT_W / n;
   const gap = n > 30 ? 1 : Math.min(2, bw * 0.18);
   const barW = Math.max(0.5, bw - gap);
@@ -90,7 +90,7 @@ export function Chart({
     >
       {counts.map((c, i) => {
         const h = (c / max) * PLOT_H;
-        const sc = hasSub ? subCounts![i] : 0;
+        const sc = hasSub ? subCounts[i] : 0;
         const sh = (sc / max) * PLOT_H;
         const x = PAD_L + i * bw;
         const isSelected = selectedBins
@@ -128,7 +128,7 @@ export function Chart({
             onMouseLeave={() =>
               setHoveredBin((prev) => (prev === i ? null : prev))
             }
-            onClick={canClick ? (e) => onSelectBin!(i, e) : undefined}
+            onClick={canClick ? (e) => onSelectBin(i, e) : undefined}
           >
             <rect
               className="hist-col-bg"
@@ -297,7 +297,7 @@ export default function Histograms({
   const inbound = direction === "in";
   const hasClassFilter = !!selectedClasses && selectedClasses.length > 0;
   const clsText = hasClassFilter
-    ? selectedClasses!.map((c) => (c === "plain" ? "普" : c)).join("/")
+    ? selectedClasses.map((c) => (c === "plain" ? "普" : c)).join("/")
     : "";
 
   // Memoised so the histogram memo below (which depends on them) hits when the
@@ -346,7 +346,7 @@ export default function Histograms({
     const baseSubRows = panelCity ? subRows ?? [] : rows;
 
     const matchesClass = (r: { cls: string }) =>
-      !hasClassFilter || selectedClasses!.includes(r.cls);
+      !hasClassFilter || selectedClasses.includes(r.cls);
 
     const matchesHour = (r: { time: string }) => {
       if (activeHours.length === 0) return true;

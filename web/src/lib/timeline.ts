@@ -342,7 +342,7 @@ export function buildDayTimeline(
       train.stopPos,
       train.chordLegs || [],
       atlas,
-      schedOk ? sched!.length - nStops : -1,
+      schedOk ? sched.length - nStops : -1,
     );
 
     const dur = train.dur > 0 ? train.dur : 1;
@@ -525,7 +525,7 @@ export function buildDayTimeline(
           dwellStation = st.cityZh;
           dwellStationEn = st.cityEn;
           dwellStatus = "stop";
-          dwellDetail = `${fmtClock(st.arrMins)} - ${fmtClock(st.depMins!)}`;
+          dwellDetail = `${fmtClock(st.arrMins)} - ${fmtClock(st.depMins)}`;
         }
 
         if (pt.chordSpans) {

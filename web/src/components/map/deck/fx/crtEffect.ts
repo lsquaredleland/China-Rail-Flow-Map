@@ -58,5 +58,5 @@ const crtModule = {
 export function crtEffect(dpr: number): Effect {
   // a light, tight bloom: the lines stay crisp, the channel split carries the look
   const props: CrtProps = { split: 1.5 * dpr, glow: 0.15, radius: 1.25 * dpr };
-  return new PostProcessEffect(crtModule as never, props as never) as unknown as Effect;
+  return new PostProcessEffect(crtModule as never, props as never);
 }
