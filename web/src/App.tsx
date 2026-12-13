@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DecodedAtlas, Direction, DistUnit, OriginVM } from "./types";
-import { buildOrigin, legendTitle, natCityCounts, natFlowCounts, stationName } from "./lib";
+import { buildOrigin, legendTitle, stationName } from "./lib";
 import type { NatFilter } from "./lib";
 import { useAtlasData } from "./hooks/useAtlasData";
 import { initialNational, usePrefs, useUrlSync, writeNationalParam } from "./hooks/useUrlState";
 import { clearOriginSelection, useFilters, useCityPanel, useTrainSelection } from "./hooks/useSelection";
 import { useAnimationClock } from "./hooks/useAnimationClock";
-import { useNationalMode } from "./hooks/useNationalMode";
+import { useNationalMode, useNationalView } from "./hooks/useNationalMode";
 import MapHost, { type MapApi } from "./components/MapHost";
 import Legend, { type LegendHandle } from "./components/Legend";
 import DestinationPanel from "./components/DestinationPanel";
@@ -14,14 +14,14 @@ import DeparturesTable from "./components/DeparturesTable";
 import Footnote from "./components/Footnote";
 import { TimelineScrubber } from "./components/TimelineScrubber";
 import TrainScheduleModal from "./components/TrainScheduleModal";
-import AppHeader, { compactStats } from "./components/AppHeader";
+import AppHeader from "./components/AppHeader";
 import Toolbar from "./components/Toolbar";
 import ActiveFilterBar from "./components/ActiveFilterBar";
 import { MapCardSlot, cardBand } from "./components/MapCards";
 import { IsolationChip, TimelineExpandButton } from "./components/MapOverlays";
 import type { CityPointVM } from "./types";
 import { useNationalTable } from "./hooks/useNationalTable";
-import { track } from "./lib/analytics";
+import { track, tracked } from "./lib/analytics";
 
 export default function App() {
   const atlasRef = useRef<DecodedAtlas | null>(null);
@@ -41,15 +41,16 @@ export default function App() {
   // Each click on a train opens a fresh timetable (expanded), even the same
   // train or one picked while another's card was minimised: the key remounts it.
   const [trainOpenSeq, setTrainOpenSeq] = useState(0);
+  const mode = national ? "national" : "origin";
   const toggleIsolate = (c: string) => {
-    if (c !== isolatedTrainCode) track("train_isolate", { mode: national ? "national" : "origin" });
+    if (c !== isolatedTrainCode) track("train_isolate", { mode });
     setIsolatedTrainCode((prev) => (prev === c ? null : c));
   };
   const openTrain = (code: string | null) => {
     setSelectedTrainCode(code);
     if (code) {
       setTrainOpenSeq((n) => n + 1);
-      track("train_open", { mode: national ? "national" : "origin", train_class: code[0] });
+      track("train_open", { mode, train_class: code[0] });
     }
   };
 
@@ -172,45 +173,16 @@ export default function App() {
     ensureNationalIndex,
     ensureSchedules,
   });
-  // National numbers under every active filter: per-city departures / arrivals,
-  // trains per section, and the header's three stats.
-  const natSel = natData?.sel ?? null;
-  const natCityLive = useMemo(
-    () => (national && nationalFlows ? natCityCounts(nationalFlows, nationalIndex, natFilter, natSel) : null),
-    [national, nationalFlows, nationalIndex, natFilter, natSel],
-  );
-  const natStats = useMemo(() => {
-    if (!national || !nationalFlows) return null;
-    let trains = atlas ? atlas.data.train_table.length : 0;
-    if (natSel) {
-      trains = 0;
-      for (let t = 0; t < natSel.length; t++) trains += natSel[t];
-    }
-    let cities = 0;
-    if (natCityLive)
-      for (let i = 0; i < natCityLive.dep.length; i++) if (natCityLive.dep[i] + natCityLive.arr[i] > 0) cities++;
-    const flows = natFlowCounts(nationalFlows, nationalIndex, natFilter, natSel);
-    let maxFlow = 0;
-    for (let i = 0; i < flows.length; i++) if (flows[i] > maxFlow) maxFlow = flows[i];
-    return { trains, cities: nationalFlows.cities ? cities : null, maxFlow };
-  }, [national, nationalFlows, nationalIndex, natFilter, natSel, natCityLive, atlas]);
-  // The national city card: the same panel as the origin view's, with its own rows.
-  const natCityNow = (() => {
-    if (!natCity || !natCityLive) return natCity;
-    const i = natCityLive.idx.indexOf(natCity.idx);
-    return i < 0
-      ? { ...natCity, dep: 0, arr: 0 }
-      : { idx: natCity.idx, dep: natCityLive.dep[i], arr: natCityLive.arr[i] };
-  })();
-  const natPoint =
-    natCityNow && natCityRow ? { idx: natCityNow.idx, zh: natCityRow.zh, en: natCityRow.en, trains: 0 } : null;
-  const natRows: [string, string][] | undefined = natCityNow
-    ? [
-        ["Departures", String(natCityNow.dep)],
-        ["Arrivals", String(natCityNow.arr)],
-      ]
-    : undefined;
-  const natSub = natCityNow ? `${natCityNow.dep} departures · ${natCityNow.arr} arrivals` : undefined;
+  const { natStats, natPoint, natRows, natSub } = useNationalView({
+    national,
+    atlas,
+    nationalFlows,
+    nationalIndex,
+    natFilter,
+    natSel: natData?.sel ?? null,
+    natCity,
+    natCityRow,
+  });
   // The isolated train belongs to the outbound animation.
   useEffect(() => {
     if (direction === "in" && !national) setIsolatedTrainCode(null);
@@ -332,16 +304,6 @@ export default function App() {
     <>
       <div className="stage">
         <AppHeader
-          compact={compactStats({
-            cur: national ? null : cur,
-            viewCur: national ? null : viewCur,
-            direction,
-            filtered: selectedClasses.length > 0 || filters.hasHistFilter,
-            outTablesReady,
-            inTablesReady,
-            trainCount: national && natStats ? natStats.trains : atlas ? atlas.data.train_table.length : 0,
-            national: national ? { cities: natStats?.cities ?? null, maxFlow: natStats?.maxFlow ?? null } : null,
-          })}
           cur={national ? null : cur}
           viewCur={national ? null : viewCur}
           direction={direction}
@@ -374,20 +336,11 @@ export default function App() {
           cur={cur}
           mapRef={mapRef}
           showNetwork={showNetwork}
-          onToggleNetwork={() => {
-            track("ui_toggle", { control: "network" });
-            setShowNetwork((v) => !v);
-          }}
+          onToggleNetwork={tracked("ui_toggle", { control: "network" }, () => setShowNetwork((v) => !v))}
           showLabels={showLabels}
-          onToggleLabels={() => {
-            track("ui_toggle", { control: "labels" });
-            setShowLabels((v) => !v);
-          }}
+          onToggleLabels={tracked("ui_toggle", { control: "labels" }, () => setShowLabels((v) => !v))}
           showInfra={showInfra}
-          onToggleInfra={() => {
-            track("ui_toggle", { control: "infra" });
-            toggleInfra();
-          }}
+          onToggleInfra={tracked("ui_toggle", { control: "infra" }, toggleInfra)}
           distUnit={distUnit}
           onSetDistUnit={setDistUnit}
           dark={dark}
@@ -397,10 +350,7 @@ export default function App() {
           onSetDark={setDark}
           national={national}
           showFlows={natFlowsOn}
-          onToggleFlows={() => {
-            track("ui_toggle", { control: "national_flows" });
-            toggleNatFlows();
-          }}
+          onToggleFlows={tracked("ui_toggle", { control: "national_flows" }, toggleNatFlows)}
           activeFilterCount={
             selectedClasses.length +
             [hours, distBins, durBins, selectedTrainCodes].filter((a) => a && a.length > 0).length
