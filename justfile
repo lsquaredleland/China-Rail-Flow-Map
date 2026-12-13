@@ -31,6 +31,7 @@ check-web:
     cd web && bun install --frozen-lockfile
     cd web && bun run typecheck
     cd web && bun run lint
+    cd web && bun run knip
     cd web && bun run build
     cd web && bun test
 

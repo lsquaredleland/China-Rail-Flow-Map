@@ -562,4 +562,3 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({
   );
 };
 
-export default TimelineScrubber;

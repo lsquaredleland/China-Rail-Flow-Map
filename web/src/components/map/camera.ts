@@ -3,7 +3,6 @@
 import type { MapCtx } from "./context";
 import {
   fitCountryView,
-  fitExtentView,
   fitGuangzhouInitialView,
   fitHomeView,
   stationT as stationTOf,
@@ -48,20 +47,6 @@ export function updateScaleBar(M: MapCtx) {
   }
   bar.style.width = Math.max(2, Math.round(toPx(chosen))) + "px";
   label.textContent = chosen.toLocaleString("en-US") + " " + unit;
-}
-
-
-export function fitExtent(
-  M: MapCtx,
-  lon0: number,
-  lat0: number,
-  lon1: number,
-  lat1: number,
-  pad: number,
-) {
-  const { S } = M;
-  const { W, H, view } = S.current;
-  Object.assign(view, fitExtentView(W, H, lon0, lat0, lon1, lat1, pad));
 }
 
 export function fitCountryCalc(M: MapCtx) {

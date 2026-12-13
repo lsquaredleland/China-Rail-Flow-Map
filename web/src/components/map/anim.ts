@@ -39,7 +39,7 @@ function isoRun(M: MapCtx): { start: number; dur: number; wrap: boolean } | null
 
 /** Where the clock goes `deltaMins` after `t` when an isolated train passes its final stop: back
     to its start. Null when no train is isolated or the train is not mid-run. */
-export function isoLoopTime(M: MapCtx, t: number, deltaMins: number): number | null {
+function isoLoopTime(M: MapCtx, t: number, deltaMins: number): number | null {
   const run = isoRun(M);
   if (!run) return null;
   const e = run.wrap ? (((t - run.start) % 1440) + 1440) % 1440 : t - run.start;

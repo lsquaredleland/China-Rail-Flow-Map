@@ -156,7 +156,7 @@ export function getDestSectionCounts(
 
 /* Trains of the selected destination that have already entered each
    section at minute tMins. */
-export function getActiveDestSectionCounts(
+function getActiveDestSectionCounts(
   s: ModelState,
   caches: ModelCaches,
   tMins: number,

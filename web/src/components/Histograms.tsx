@@ -250,7 +250,7 @@ export function Chart({
 /** Tick-fill patterns a skin's CSS may fill the bars with (styles/skins/terminal:
     `fill: url(#histTick)`); paper never references them. Zero-size and out
     of the flex flow, so they change no layout. */
-export function TickPatterns() {
+function TickPatterns() {
   return (
     <svg aria-hidden="true" focusable="false" width="0" height="0" style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}>
       <defs>
