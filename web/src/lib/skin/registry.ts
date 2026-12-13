@@ -21,6 +21,16 @@ export const SKINS: Readonly<Record<SkinId, SkinDef>> = { paper: PAPER, terminal
 /** The skin used when nothing else selects one. */
 export const DEFAULT_SKIN: SkinId = "paper";
 
+/** Hosts whose default skin is not DEFAULT_SKIN (docs/HOSTING.md): one build
+    serves every host, and the hostname only picks the skin a visit starts in.
+    The pre-paint script in index.template.html lists the same hosts. */
+export const HOST_SKINS: Readonly<Record<string, SkinId>> = { "terminal.lsquared.cc": "terminal" };
+
+/** The default skin on `hostname`. */
+export function hostSkin(hostname: string): SkinId {
+  return Object.prototype.hasOwnProperty.call(HOST_SKINS, hostname) ? HOST_SKINS[hostname] : DEFAULT_SKIN;
+}
+
 /** The mode a skin actually draws for a requested mode: the request when the
     skin supports it, else the skin's default (e.g. a dark-only skin). */
 export function resolveMode(skin: SkinId, requested: Mode): Mode {
@@ -29,9 +39,9 @@ export function resolveMode(skin: SkinId, requested: Mode): Mode {
 }
 
 /** A skin id from untrusted text (`?skin=`, storage): a registered id as is,
-    anything else (unknown, empty, null) the default skin. */
-export function parseSkin(s: string | null | undefined): SkinId {
-  return s && Object.prototype.hasOwnProperty.call(SKINS, s) ? (s as SkinId) : DEFAULT_SKIN;
+    anything else (unknown, empty, null) `fallback` (the default skin). */
+export function parseSkin(s: string | null | undefined, fallback: SkinId = DEFAULT_SKIN): SkinId {
+  return s && Object.prototype.hasOwnProperty.call(SKINS, s) ? (s as SkinId) : fallback;
 }
 
 /** True when the skin supports both modes, i.e. the day/night toggle applies. */

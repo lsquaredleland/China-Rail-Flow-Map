@@ -1,15 +1,17 @@
-/* Google Analytics 4. It loads only on the production host, so local
-   builds, tests and preview deployments send nothing and track() is a
-   no-op there. A Measurement ID is public (it ships in every page). */
+/* Google Analytics 4. It loads only on the production hosts (one GA stream;
+   GA records the hostname with every page view, so the two hosts can be told
+   apart in reports), so local builds, tests and preview deployments send
+   nothing and track() is a no-op there. A Measurement ID is public (it ships
+   in every page). */
 
 const GA_ID = "G-Z5R7L1HYS1";
-const PROD_HOST = "minard.lsquared.cc";
+const PROD_HOSTS = ["minard.lsquared.cc", "terminal.lsquared.cc"];
 
 type Gtag = (...args: unknown[]) => void;
 type Params = Record<string, string | number | boolean>;
 
 export function initAnalytics(): void {
-  if (window.location.hostname !== PROD_HOST) return;
+  if (!PROD_HOSTS.includes(window.location.hostname)) return;
   const w = window as unknown as { dataLayer: unknown[]; gtag: Gtag };
   w.dataLayer = w.dataLayer || [];
   // gtag.js reads the `arguments` object, not an array.
