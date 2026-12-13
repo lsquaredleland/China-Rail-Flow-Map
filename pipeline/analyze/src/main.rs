@@ -401,7 +401,7 @@ fn main() {
     };
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) if e.name().as_ref() == b"node" => {
+            Ok(Event::Start(e)) if e.name().as_ref() == "node" => {
                 mode = Mode::Node;
                 cur = Cand {
                     pt: [
@@ -415,7 +415,7 @@ fn main() {
                 cur_name_hans.clear();
                 cur_railway.clear();
             }
-            Ok(Event::Start(e)) if e.name().as_ref() == b"way" => {
+            Ok(Event::Start(e)) if e.name().as_ref() == "way" => {
                 mode = Mode::Way;
                 cur = Cand::default();
                 cur_name.clear();
@@ -424,12 +424,12 @@ fn main() {
                 cur_railway.clear();
                 way_refs.clear();
             }
-            Ok(Event::Empty(e)) if e.name().as_ref() == b"nd" && mode == Mode::Way => {
+            Ok(Event::Empty(e)) if e.name().as_ref() == "nd" && mode == Mode::Way => {
                 if let Ok(r) = attr(&e, "ref").parse::<u64>() {
                     way_refs.push(r);
                 }
             }
-            Ok(Event::Empty(e)) if e.name().as_ref() == b"tag" && mode != Mode::None => {
+            Ok(Event::Empty(e)) if e.name().as_ref() == "tag" && mode != Mode::None => {
                 let k = attr(&e, "k");
                 let v = attr(&e, "v");
                 match k.as_str() {
@@ -443,7 +443,7 @@ fn main() {
                     _ => {}
                 }
             }
-            Ok(Event::End(e)) if e.name().as_ref() == b"node" && mode == Mode::Node => {
+            Ok(Event::End(e)) if e.name().as_ref() == "node" && mode == Mode::Node => {
                 mode = Mode::None;
                 if cur_railway == "station" || cur_railway == "halt" {
                     for key in matched_keys(&cur_name_zh, &cur_name, &cur_name_hans, &want) {
@@ -452,7 +452,7 @@ fn main() {
                     }
                 }
             }
-            Ok(Event::End(e)) if e.name().as_ref() == b"way" && mode == Mode::Way => {
+            Ok(Event::End(e)) if e.name().as_ref() == "way" && mode == Mode::Way => {
                 mode = Mode::None;
                 if cur_railway == "station" || cur_railway == "halt" {
                     let keys = matched_keys(&cur_name_zh, &cur_name, &cur_name_hans, &want);
@@ -485,7 +485,7 @@ fn main() {
         let mut buf2: Vec<u8> = Vec::with_capacity(1 << 16);
         loop {
             match reader2.read_event_into(&mut buf2) {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"node" => {
+                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "node" => {
                     if let Ok(id) = attr(&e, "id").parse::<u64>() {
                         if needed.contains(&id) {
                             coords.insert(

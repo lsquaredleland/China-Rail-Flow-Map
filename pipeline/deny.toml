@@ -7,14 +7,8 @@ all-features = false
 [advisories]
 # RustSec advisories: vulnerabilities and unsound crates fail; yanked crates too.
 yanked = "deny"
-# Known findings in the versions Cargo.lock pins today (2026-12-13). The pipeline
-# reads only local, curated inputs (no untrusted XML or JSON), and a dependency
-# bump can change the pack bytes, so the bump is its own PR behind the byte gate.
-# Remove each entry when that PR lands.
-ignore = [
-    { id = "RUSTSEC-2026-0194", reason = "quick-xml quadratic duplicate-attribute check: trusted local OSM XML only" },
-    { id = "RUSTSEC-2026-0195", reason = "quick-xml NsReader allocation: NsReader is not used" },
-]
+# No ignores: add one only with a reason and a removal condition.
+ignore = []
 
 [licenses]
 # The licences our dependency tree uses today (MIT-compatible, permissive).

@@ -340,7 +340,7 @@ fn main() {
             };
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Empty(e)) if e.name().as_ref() == b"node" => {
+                Ok(Event::Empty(e)) if e.name().as_ref() == "node" => {
                     // tagless nodes arrive as empty events, so they still need coords
                     let id: u64 = attr(&e, "id").parse().unwrap_or(0);
                     coords.insert(
@@ -351,7 +351,7 @@ fn main() {
                         ],
                     );
                 }
-                Ok(Event::Start(e)) if e.name().as_ref() == b"node" => {
+                Ok(Event::Start(e)) if e.name().as_ref() == "node" => {
                     mode = Mode::Node;
                     cur_id = attr(&e, "id").parse().unwrap_or(0);
                     cur_pt = [
@@ -363,7 +363,7 @@ fn main() {
                     railway.clear();
                     subway = false;
                 }
-                Ok(Event::Start(e)) if e.name().as_ref() == b"way" => {
+                Ok(Event::Start(e)) if e.name().as_ref() == "way" => {
                     mode = Mode::Way;
                     cur_id = attr(&e, "id").parse().unwrap_or(0);
                     names.clear();
@@ -371,12 +371,12 @@ fn main() {
                     subway = false;
                     refs.clear();
                 }
-                Ok(Event::Empty(e)) if e.name().as_ref() == b"nd" && mode == Mode::Way => {
+                Ok(Event::Empty(e)) if e.name().as_ref() == "nd" && mode == Mode::Way => {
                     if let Ok(r) = attr(&e, "ref").parse::<u64>() {
                         refs.push(r);
                     }
                 }
-                Ok(Event::Empty(e)) if e.name().as_ref() == b"tag" && mode != Mode::None => {
+                Ok(Event::Empty(e)) if e.name().as_ref() == "tag" && mode != Mode::None => {
                     let k = attr(&e, "k");
                     let v = attr(&e, "v");
                     match k.as_str() {
@@ -389,7 +389,7 @@ fn main() {
                         _ => {}
                     }
                 }
-                Ok(Event::End(e)) if e.name().as_ref() == b"node" && mode == Mode::Node => {
+                Ok(Event::End(e)) if e.name().as_ref() == "node" && mode == Mode::Node => {
                     mode = Mode::None;
                     if (railway == "station" || railway == "halt") && !names.is_empty() {
                         push_station(
@@ -404,7 +404,7 @@ fn main() {
                         );
                     }
                 }
-                Ok(Event::End(e)) if e.name().as_ref() == b"way" && mode == Mode::Way => {
+                Ok(Event::End(e)) if e.name().as_ref() == "way" && mode == Mode::Way => {
                     mode = Mode::None;
                     if railway == "rail" {
                         for w in refs.windows(2) {

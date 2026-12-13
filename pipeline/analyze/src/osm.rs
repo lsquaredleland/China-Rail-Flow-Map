@@ -105,9 +105,10 @@ pub fn scan_ways(data: &[u8]) -> WayClasses {
     use quick_xml::Reader;
     let attr = |e: &BytesStart, key: &[u8]| -> String {
         for a in e.attributes().flatten() {
-            if a.key.as_ref() == key {
-                return a
-                    .unescape_value()
+            if a.key.as_ref().as_bytes() == key {
+                // Plain unescape, no attribute-value whitespace normalisation
+                // (what `unescape_value` did in quick-xml 0.38).
+                return quick_xml::escape::unescape(&a.value)
                     .map(std::borrow::Cow::into_owned)
                     .unwrap_or_default();
             }
@@ -143,7 +144,7 @@ pub fn scan_ways(data: &[u8]) -> WayClasses {
     let mut hsr_nodes: HashSet<i64> = HashSet::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) if e.name().as_ref() == b"way" => {
+            Ok(Event::Start(e)) if e.name().as_ref() == "way" => {
                 in_way = true;
                 is_rail = false;
                 highspeed = false;
@@ -153,12 +154,12 @@ pub fn scan_ways(data: &[u8]) -> WayClasses {
                 name_en.clear();
                 refs.clear();
             }
-            Ok(Event::Empty(e)) if in_way && e.name().as_ref() == b"nd" => {
+            Ok(Event::Empty(e)) if in_way && e.name().as_ref() == "nd" => {
                 if let Ok(r) = attr(&e, b"ref").parse::<i64>() {
                     refs.push(r);
                 }
             }
-            Ok(Event::Empty(e)) if in_way && e.name().as_ref() == b"tag" => {
+            Ok(Event::Empty(e)) if in_way && e.name().as_ref() == "tag" => {
                 let k = attr(&e, b"k");
                 let v = attr(&e, b"v");
                 match k.as_str() {
@@ -171,7 +172,7 @@ pub fn scan_ways(data: &[u8]) -> WayClasses {
                     _ => {}
                 }
             }
-            Ok(Event::End(e)) if e.name().as_ref() == b"way" => {
+            Ok(Event::End(e)) if e.name().as_ref() == "way" => {
                 in_way = false;
                 if is_rail && refs.len() >= 2 {
                     if let Some(v) = maxspeed.filter(|_| !is_service) {

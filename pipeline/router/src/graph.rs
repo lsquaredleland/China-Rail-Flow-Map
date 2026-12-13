@@ -195,9 +195,10 @@ impl WayTags {
 
 fn attr(e: &quick_xml::events::BytesStart, key: &str) -> String {
     for a in e.attributes().flatten() {
-        if a.key.as_ref() == key.as_bytes() {
-            return a
-                .unescape_value()
+        if a.key.as_ref() == key {
+            // Plain unescape, no attribute-value whitespace normalisation
+            // (what `unescape_value` did in quick-xml 0.38).
+            return quick_xml::escape::unescape(&a.value)
                 .map(std::borrow::Cow::into_owned)
                 .unwrap_or_default();
         }
@@ -229,17 +230,17 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
         let mut n_transit = 0usize;
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) if e.name().as_ref() == b"way" => {
+                Ok(Event::Start(e)) if e.name().as_ref() == "way" => {
                     in_way = true;
                     tags = WayTags::default();
                     refs = Vec::new();
                 }
-                Ok(Event::Empty(e)) if in_way && e.name().as_ref() == b"nd" => {
+                Ok(Event::Empty(e)) if in_way && e.name().as_ref() == "nd" => {
                     if let Ok(r) = attr(&e, "ref").parse::<u64>() {
                         refs.push(r);
                     }
                 }
-                Ok(Event::Empty(e)) if in_way && e.name().as_ref() == b"tag" => {
+                Ok(Event::Empty(e)) if in_way && e.name().as_ref() == "tag" => {
                     let v = attr(&e, "v");
                     let k = attr(&e, "k");
                     if cfg.transit_keys.contains(&k)
@@ -266,7 +267,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
                         }
                     }
                 }
-                Ok(Event::End(e)) if e.name().as_ref() == b"way" => {
+                Ok(Event::End(e)) if e.name().as_ref() == "way" => {
                     in_way = false;
                     if tags.transit && tags.rail {
                         n_transit += 1;
@@ -302,7 +303,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
         let mut buf: Vec<u8> = Vec::with_capacity(1 << 16);
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"node" => {
+                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "node" => {
                     if let Ok(id) = attr(&e, "id").parse::<u64>() {
                         if needed.contains(&id) {
                             coord_map.insert(
@@ -315,7 +316,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
                         }
                     }
                 }
-                Ok(Event::Start(e)) if e.name().as_ref() == b"way" => break,
+                Ok(Event::Start(e)) if e.name().as_ref() == "way" => break,
                 Ok(Event::Eof) => break,
                 Err(e) => panic!("XML error (pass 2): {e:?}"),
                 _ => {}
