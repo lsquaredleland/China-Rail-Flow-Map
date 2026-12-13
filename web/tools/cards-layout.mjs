@@ -196,6 +196,9 @@ for (const [w, h] of part === "cards"
       console.log(`${tag}: ${parts.map(([n]) => n).join(", ")} checked`);
     }
     // the 24h bar open: one compact row, the collapse button fully on screen
+    // The expand button can render late on a slow runner, and a click on a missing
+    // button does nothing; wait for it first so a timeout names the real cause.
+    await wait(pg, "!!document.querySelector('button[title^=\"Expand 24h\"]')", "expand-24h button");
     await click(pg, 'button[title^="Expand 24h"]');
     await wait(pg, "document.querySelector('.timeline-bar-dock')", "timeline bar");
     {
