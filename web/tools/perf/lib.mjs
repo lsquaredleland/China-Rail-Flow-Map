@@ -65,7 +65,7 @@ try {
     }
     // --select 深圳 selects that destination; --infra 1 turns the infrastructure overlay on.
     if (opt.select) { await pg.evaluate((zh) => window.__mapApi.selectDestByZh(zh), opt.select); await sleep(1500); }
-    if (opt.infra) { await pg.evaluate(() => { const e = document.querySelector("#tglInfra"); e && e.click(); }); await sleep(800); }
+    if (opt.infra) { await pg.evaluate(() => { const e = document.querySelector("#tglInfra"); if (e) e.click(); }); await sleep(800); }
     await pg.evaluate(() => { window.__mapApi.setAnimEnabled(true); window.__mapApi.setPlaying(false); });
     for (const [name, kind] of Object.entries(cfg.views)) {
       if (kind === "fit") await pg.evaluate(() => window.__mapApi.fitCountry());

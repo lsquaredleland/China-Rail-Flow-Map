@@ -109,7 +109,6 @@ describe("national layers", () => {
 });
 
 describe("national class filter on the dots", () => {
-  const classOf = (q: number) => atlas.data.train_table[tl.tIdx[q]].class;
   test("no filter keeps everything (null mask)", () => {
     expect(nationalKeep(tl, natSelect(atlas.data.train_table, null, { ...NOF, classes: [] }))).toBeNull();
   });

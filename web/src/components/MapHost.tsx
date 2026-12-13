@@ -116,10 +116,13 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
 
   /* ---------- lifecycle ---------- */
   useEffect(() => {
+    // M.S is the map's one mutable state object (never reassigned), so reading
+    // it at cleanup is reading the live animation frame id, as intended.
+    const st = M.S.current;
     return () => {
-      if (M.S.current.animRafId !== null) {
-        cancelAnimationFrame(M.S.current.animRafId);
-        M.S.current.animRafId = null;
+      if (st.animRafId !== null) {
+        cancelAnimationFrame(st.animRafId);
+        st.animRafId = null;
       }
     };
   }, [M]);
@@ -175,6 +178,8 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       canvas.removeEventListener("wheel", onWheel);
+      // The pending view-report timer is the one set last, so the ref is read at cleanup on purpose.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       if (viewReportTimerRef.current) clearTimeout(viewReportTimerRef.current);
     };
   }, [M]);

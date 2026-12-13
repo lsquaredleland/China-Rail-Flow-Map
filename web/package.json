@@ -8,7 +8,8 @@
   "scripts": {
     "build": "node bundle.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives src tests tools bundle.mjs",
+    "test": "bun test",
     "shots": "node tools/shots/shots.mjs",
     "shots:cmp": "node tools/shots/cmp.mjs",
     "perf": "node tools/perf/national.mjs",

@@ -4,7 +4,6 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import Histograms, { Chart } from "../src/components/Histograms";
 import type { HistRow } from "../src/lib";
-import { origin } from "./fixture";
 
 describe("Histograms component", () => {
   test("renders 3 figures for outbound departures", () => {

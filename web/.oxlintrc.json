@@ -16,5 +16,13 @@
     "react/set-state-in-effect": "off",
     "react/immutability": "off"
   },
-  "ignorePatterns": ["dist/**", "public/**"]
+  "overrides": [
+    {
+      // Tests and tools read untyped fixtures and page handles; they are typed
+      // separately (tsconfig.test.json) and this override narrows as they are.
+      "files": ["tests/**", "tools/**"],
+      "rules": { "typescript/no-explicit-any": "off" }
+    }
+  ],
+  "ignorePatterns": ["dist/**", "public/**", "shots-out/**"]
 }

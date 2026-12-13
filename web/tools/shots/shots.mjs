@@ -94,7 +94,7 @@ const SCENARIOS = {
   "class-filter-G": async (pg) => {
     await pg.evaluate(() => {
       const el = [...document.querySelectorAll(".cls-filter .cls-btn")].find((e) => e.textContent.trim() === "G");
-      el && el.click();
+      if (el) el.click();
     });
     await sleep(1200);
   },
@@ -113,7 +113,7 @@ const SCENARIOS = {
 const selectSZ = async (pg) => { await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳")); await sleep(1500); };
 const filterG = (pg) => pg.evaluate(() => {
   const el = [...document.querySelectorAll(".cls-filter .cls-btn")].find((e) => e.textContent.trim() === "G");
-  el && el.click();
+  if (el) el.click();
 });
 const EXTENDED = {
   "inbound-selected-city": async (pg) => { await clickBtn(pg, "Inbound"); await sleep(7000); await selectSZ(pg); },

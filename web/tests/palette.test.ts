@@ -6,7 +6,7 @@ import { mapStyle, palette, rgba } from "../src/lib";
 /** Independent parse: canvas-style CSS colour -> [r, g, b, round(255a)]. */
 function parse(css: string): number[] {
   if (css.startsWith("#")) {
-    const h = css.length === 4 ? [...css.slice(1)].map((c) => c + c).join("") : css.slice(1);
+    const h = css.length === 4 ? Array.from(css.slice(1), (c) => c + c).join("") : css.slice(1);
     return [0, 2, 4].map((i) => Number.parseInt(h.slice(i, i + 2), 16)).concat(255);
   }
   const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(css);
