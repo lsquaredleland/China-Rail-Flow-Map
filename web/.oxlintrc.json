@@ -37,18 +37,45 @@
     // loops guarded by an invariant (`t >= 0 && q < n`) are deliberate early exits;
     "no-unmodified-loop-condition": "off",
     // `export {}` is what makes a .d.ts a module (src/debug.d.ts).
-    "unicorn/require-module-specifiers": "off"
+    "unicorn/require-module-specifiers": "off",
+
+    // Type-aware rules (`oxlint --type-aware`, via oxlint-tsgolint):
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    // 65 casts, mostly where pack JSON enters typed code; wave 3 types that boundary
+    // (named pack columns, structural guards) and turns this on.
+    "typescript/no-unsafe-type-assertion": "off",
+    // Effects return a cleanup on some paths and nothing on others by design.
+    "typescript/consistent-return": "off"
   },
   "overrides": [
     {
       // Tests and tools read untyped fixtures and page handles and keep short-lived
       // scratch names; they are typed by tsconfig.test.json, not linted for style.
-      "files": ["tests/**", "tools/**"],
+      "files": ["tests/**", "tools/**", "bundle.mjs"],
       "rules": {
         "typescript/no-explicit-any": "off",
         "no-shadow": "off",
         "import/no-named-as-default-member": "off",
-        "max-lines-per-function": "off"
+        "max-lines-per-function": "off",
+        // type-aware style rules that only add noise in tests and tools (the
+        // pre-paint test evaluates the inline script with Function on purpose)
+        "typescript/no-implied-eval": "off",
+        "typescript/unbound-method": "off",
+        "typescript/require-array-sort-compare": "off",
+        "typescript/no-misused-spread": "off",
+        "typescript/no-unnecessary-type-parameters": "off",
+        "typescript/no-unnecessary-type-conversion": "off",
+        "typescript/no-meaningless-void-operator": "off",
+        // judged against tsconfig.json, which does not cover tests: casts the test
+        // config needs look unnecessary from there
+        "typescript/no-unnecessary-type-assertion": "off",
+        // untyped .mjs: template expressions over values the checker cannot see
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unnecessary-template-expression": "off"
       }
     }
   ],

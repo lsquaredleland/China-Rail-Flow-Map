@@ -10,7 +10,7 @@
     "typecheck": "bun run typecheck:src && bun run typecheck:test",
     "typecheck:src": "tsc --noEmit",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
-    "lint": "oxlint --deny-warnings --report-unused-disable-directives src tests tools bundle.mjs",
+    "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives src tests tools bundle.mjs",
     "test": "bun test",
     "shots": "node tools/shots/shots.mjs",
     "shots:cmp": "node tools/shots/cmp.mjs",
@@ -32,7 +32,9 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "esbuild": "0.28.2",
+    "knip": "6.56.0",
     "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2009",
     "pixelmatch": "8.0.0",
     "puppeteer-core": "25.16.0",
     "typescript": "^7.0.2"

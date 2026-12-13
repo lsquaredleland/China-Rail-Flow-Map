@@ -55,7 +55,7 @@ export function maybeReloadForFailedImport(): boolean {
   const raw = session.get(RELOAD_KEY);
   const last = raw === null || !Number.isFinite(+raw) ? null : +raw;
   const now = Date.now();
-  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  const online = typeof navigator === "undefined" || navigator.onLine;
   if (importFailureDecision(last, now, online) !== "reload") return false;
   session.set(RELOAD_KEY, String(now));
   startReload();

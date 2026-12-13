@@ -45,7 +45,7 @@ export default function WindowedTable({
   cols: number;
   className?: string | undefined;
   /** The scroller returns to the top when this changes. */
-  resetKey?: unknown | undefined;
+  resetKey?: unknown;
   /** The table's `thead` and `tbody`, for the window. */
   children: (w: TableWindow) => ReactNode;
 }) {

@@ -96,6 +96,8 @@ export function dropDepthPickBuffer(picker: PickerInternals | null | undefined):
   const { device } = picker;
   const resize = picker._resizeBuffer.bind(picker);
   picker._resizeBuffer = (canvasContext) => {
+    // Called with `device` as this below (real.call(device, f)).
+    // oxlint-disable-next-line typescript/unbound-method
     const real = device.isTextureFormatRenderable;
     device.isTextureFormatRenderable = (f) => f !== "rgba32float" && real.call(device, f);
     try {
@@ -318,6 +320,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
         if (cv === canvas) render();
       },
       onError: (err: Error) => {
+        // Defensive: deck may hand over a non-Error despite the type.
+        // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
         stats.errors.push(String(err && err.message));
         // The getContext probe passed but device creation failed: no frame will ever come.
         if (!loaded && !destroyed) onFatal?.();

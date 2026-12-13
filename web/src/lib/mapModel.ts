@@ -364,7 +364,7 @@ export function isolatedCorridor(
     if (!isProgressive || animTime >= arrMins) {
       for (let i = 0; i < isoSecs.length; i++) out.secs.push({ s: isoSecs[i], rev: rev(i) });
     } else if (animTime >= depMins) {
-      const curTr = trainsAt(timeline!, animTime).find((t) => t.code === isoTrain.code);
+      const curTr = trainsAt(timeline, animTime).find((t) => t.code === isoTrain.code);
       const totalDist = isoPt?.totalDist || 1;
       const targetDist =
         curTr && curTr.curDist !== undefined
@@ -397,7 +397,7 @@ export function isolatedCorridor(
     if (!isProgressive || animTime >= arrMins) {
       out.chord = { chord: ch };
     } else if (animTime >= depMins) {
-      const curTr = trainsAt(timeline!, animTime).find((t) => t.code === isoTrain.code);
+      const curTr = trainsAt(timeline, animTime).find((t) => t.code === isoTrain.code);
       if (curTr) out.chord = { chord: ch, to: { lon: curTr.lon, lat: curTr.lat } };
     }
   }
@@ -503,7 +503,7 @@ export function pickableFlows(s: ModelState, caches: ModelCaches): FlowVM[] {
   if (s.iso && running) {
     activeIsoSecs = new Set<number>();
     const isoTrain = isolatedTrain(s);
-    const isoPt = isoTrain ? timeline!.getPrepTrain(isoTrain.code) : undefined;
+    const isoPt = isoTrain ? timeline.getPrepTrain(isoTrain.code) : undefined;
     if (isoTrain && isoPt && s.animTime >= isoTrain.depMins) {
       const targetDist = trainDistAt(isoPt, s.animTime);
       const secStarts = isoPt.secStarts;
@@ -524,7 +524,7 @@ export function pickableFlows(s: ModelState, caches: ModelCaches): FlowVM[] {
         if ((activeDestCounts.get(f.s) ?? 0) <= 0) continue;
       } else if (activeIsoSecs !== null) {
         if (!activeIsoSecs.has(f.s)) continue;
-      } else if ((timeline!.secFlowSteps.get(f.s)?.[step] ?? 0) <= 0) continue;
+      } else if ((timeline.secFlowSteps.get(f.s)?.[step] ?? 0) <= 0) continue;
     }
     out.push(f);
   }

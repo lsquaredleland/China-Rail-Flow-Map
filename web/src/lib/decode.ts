@@ -386,7 +386,7 @@ export function readSafetensors(u8: Uint8Array): Columns {
   if (md.format !== COLUMNS_FORMAT) throw new Error(`not a ${COLUMNS_FORMAT} file`);
   const body = u8.byteOffset + 8 + hl;
   const cols: Columns["cols"] = {};
-  for (const [name, t] of Object.entries(h) as [string, { dtype: keyof typeof DTYPES; shape: number[]; data_offsets: [number, number] }][]) {
+  for (const [name, t] of Object.entries<{ dtype: keyof typeof DTYPES; shape: number[]; data_offsets: [number, number] }>(h)) {
     if (name === "__metadata__") continue;
     const Arr = DTYPES[t.dtype];
     if (!Arr) throw new Error(`${name}: unsupported dtype ${t.dtype}`);
