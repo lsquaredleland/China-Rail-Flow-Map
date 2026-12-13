@@ -1,16 +1,21 @@
 [package]
 name = "analyze-rs"
 version = "0.1.0"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = { version = "1.0", features = ["preserve_order"] }
-quick-xml = "0.38"
+serde.workspace = true
+serde_json.workspace = true
+quick-xml.workspace = true
 brotli = "9"
-rayon = "1.12"
+rayon.workspace = true
 sha2 = "0.10"
 
 [dev-dependencies]
 # Reference reader: tests check our hand-written files against it.
 safetensors = "0.8"
+
+[lints]
+workspace = true
