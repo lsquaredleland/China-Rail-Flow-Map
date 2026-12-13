@@ -4,17 +4,13 @@ import type { Palette, RampStop } from "../../../types";
 import { palette } from "../../palette";
 import { LINE_COLOR, NODE_COLOR, NODE_SIZE } from "../encodings";
 import { ink, palInks, pick } from "../inks";
-import type { SkinDef } from "../types";
+import type { SkinLook } from "../types";
 
 /* The saffron band of the time ramp, and its night lift on cards. */
 const SAFFRON: readonly number[] = [227, 166, 63];
 const SAFFRON_CARD_NIGHT: [number, number, number] = [240, 184, 90];
 
-export const PAPER: SkinDef = {
-  id: "paper",
-  modes: ["light", "dark"],
-  defaultMode: "light",
-  fx: null,
+export const PAPER: SkinLook = {
   offersGeom: false,
   build(mode) {
     const dark = mode === "dark";
@@ -22,8 +18,13 @@ export const PAPER: SkinDef = {
     const cardPal: Palette = dark
       ? {
           ...pal,
-          ramp: pal.ramp.map(([t, c]) =>
-            [t, c[0] === SAFFRON[0] && c[1] === SAFFRON[1] && c[2] === SAFFRON[2] ? SAFFRON_CARD_NIGHT : c] as RampStop),
+          ramp: pal.ramp.map(
+            ([t, c]) =>
+              [
+                t,
+                c[0] === SAFFRON[0] && c[1] === SAFFRON[1] && c[2] === SAFFRON[2] ? SAFFRON_CARD_NIGHT : c,
+              ] as RampStop,
+          ),
         }
       : pal;
     return {

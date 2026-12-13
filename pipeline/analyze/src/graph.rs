@@ -85,7 +85,7 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
                     }
                 }
                 Ok(Event::Eof) => break,
-                Err(e) => panic!("XML error (graph pass 1): {:?}", e),
+                Err(e) => panic!("XML error (graph pass 1): {e:?}"),
                 _ => {}
             }
             buf.clear();
@@ -111,7 +111,7 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
                     }
                 }
                 Ok(Event::Eof) => break,
-                Err(e) => panic!("XML error (graph pass 2): {:?}", e),
+                Err(e) => panic!("XML error (graph pass 2): {e:?}"),
                 _ => {}
             }
             buf.clear();
@@ -259,7 +259,7 @@ pub fn astar(
         // pop order still guarantees first pop of dst is optimal; neighbors
         // relax against current best g.
         for &(v, w) in &g.adj[u as usize] {
-            let ng = gu + w as f64;
+            let ng = gu + f64::from(w);
             if stamp[v as usize] != run || ng < gscore[v as usize] {
                 stamp[v as usize] = run;
                 gscore[v as usize] = ng;
@@ -306,7 +306,7 @@ pub fn astar_ferry(
         let gu = gscore[u as usize];
         let fu = ferry_flag[u as usize];
         for &(v, w) in &g.adj[u as usize] {
-            let ng = gu + w as f64;
+            let ng = gu + f64::from(w);
             if stamp[v as usize] != run || ng < gscore[v as usize] {
                 stamp[v as usize] = run;
                 gscore[v as usize] = ng;
@@ -324,7 +324,7 @@ pub fn attr(e: &quick_xml::events::BytesStart, key: &str) -> String {
         if a.key.as_ref() == key.as_bytes() {
             return a
                 .unescape_value()
-                .map(|c| c.into_owned())
+                .map(std::borrow::Cow::into_owned)
                 .unwrap_or_default();
         }
     }
@@ -357,7 +357,7 @@ pub fn dijkstra_limited(
             continue;
         }
         for &(v, w) in &g.adj[u as usize] {
-            let nd = du + w as f64;
+            let nd = du + f64::from(w);
             if nd <= max_dist && (stamp[v as usize] != run || nd < dist[v as usize]) {
                 if stamp[v as usize] != run {
                     visited.push(v);
@@ -408,7 +408,7 @@ pub fn astar_path(
         }
         let gu = gscore[u as usize];
         for &(v, w) in &g.adj[u as usize] {
-            let ng = gu + w as f64;
+            let ng = gu + f64::from(w);
             if stamp[v as usize] != run || ng < gscore[v as usize] {
                 stamp[v as usize] = run;
                 gscore[v as usize] = ng;
@@ -424,7 +424,10 @@ pub fn astar_path(
 /// Dijkstra (radius-limited) with parent tracking. Fills dist/stamp/parent;
 /// `visited` returns reached node ids. Reconstruct a path to any visited
 /// node by walking parent[] back to src.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn dijkstra_parents(
     g: &Graph,
     src: u32,
@@ -450,7 +453,7 @@ pub fn dijkstra_parents(
             continue;
         }
         for &(v, w) in &g.adj[u as usize] {
-            let nd = du + w as f64;
+            let nd = du + f64::from(w);
             if nd <= max_dist && (stamp[v as usize] != run || nd < dist[v as usize]) {
                 if stamp[v as usize] != run {
                     visited.push(v);

@@ -1,27 +1,105 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "unicorn", "oxc"],
-  "categories": { "correctness": "error" },
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error", "suspicious": "error" },
   "rules": {
     // The pipeline owns domain types; the client keeps them typed end to end.
     "typescript/no-explicit-any": "error",
     "react-hooks/rules-of-hooks": "error",
-    // Each case is a judgement call (stale-closure risk vs. re-render cost).
+    // Each case is a judgement call (stale-closure risk vs. re-render cost);
+    // `bun run lint` denies warnings, so a new one must be fixed or justified inline.
     "react-hooks/exhaustive-deps": "warn",
+    // Module graph stays acyclic (checked on 2026-12-13: no cycles).
+    "import/no-cycle": "error",
+    // Size ratchet: the largest function is App (495 lines, 2026-12-13; then useAtlasData 411,
+    // buildDayTimeline 377). Lower this as the big ones are split; never raise it.
+    "max-lines-per-function": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+
     // `new Array(n).fill(0)` is the codebase's preallocation idiom.
     "unicorn/no-new-array": "off",
     // React Compiler rules: they flag the deliberate ref-based rendering
     // (deck.gl state in refs, read during render) this app uses for speed.
     "react/refs": "off",
     "react/set-state-in-effect": "off",
-    "react/immutability": "off"
+    "react/immutability": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "react/memo-dependencies": "off",
+
+    // suspicious rules that do not fit this codebase:
+    // the automatic JSX runtime (tsconfig "jsx": "react-jsx") needs no React in scope;
+    "react/react-in-jsx-scope": "off",
+    // window debug handles (__mapApi, ...) and unused-binding names start with _;
+    "no-underscore-dangle": "off",
+    // in-place sort of a fresh local array is the intent (and toSorted is not in the ES2020 lib);
+    "unicorn/no-array-sort": "off",
+    // small helpers defined next to their single caller read better than at module scope;
+    "unicorn/consistent-function-scoping": "off",
+    // loops guarded by an invariant (`t >= 0 && q < n`) are deliberate early exits;
+    "no-unmodified-loop-condition": "off",
+    // `export {}` is what makes a .d.ts a module (src/debug.d.ts).
+    "unicorn/require-module-specifiers": "off",
+
+    // Type-aware rules (`oxlint --type-aware`, via oxlint-tsgolint):
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    // On for src since wave 3 (67 findings, then 17): each remaining cast carries an
+    // oxlint-disable-next-line with its reason (pack boundary, deck.gl typings,
+    // Object.keys / fromEntries). Tests and tools are exempt below.
+    "typescript/no-unsafe-type-assertion": "error",
+    // Effects return a cleanup on some paths and nothing on others by design.
+    "typescript/consistent-return": "off"
   },
   "overrides": [
     {
-      // Tests and tools read untyped fixtures and page handles; they are typed
-      // separately (tsconfig.test.json) and this override narrows as they are.
-      "files": ["tests/**", "tools/**"],
-      "rules": { "typescript/no-explicit-any": "off" }
+      // The lazy deck chunk is its own esbuild graph (bundle.mjs). A barrel import pulls
+      // every module the barrel re-exports into that graph, duplicating module state
+      // (caches such as secGeometryCache in lib/timeline.ts) already in the entry.
+      // Import the concrete module instead (e.g. ../../../../lib/timeline).
+      "files": ["src/components/map/deck/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)lib(/index)?$",
+                "message": "Import the concrete lib module (e.g. lib/timeline), not the barrel: the barrel duplicates entry module state in the lazy deck chunk."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Tests and tools read untyped fixtures and page handles and keep short-lived
+      // scratch names; they are typed by tsconfig.test.json, not linted for style.
+      "files": ["tests/**", "tools/**", "bundle.mjs"],
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "no-shadow": "off",
+        "import/no-named-as-default-member": "off",
+        "max-lines-per-function": "off",
+        // type-aware style rules that only add noise in tests and tools (the
+        // pre-paint test evaluates the inline script with Function on purpose)
+        "typescript/no-implied-eval": "off",
+        "typescript/unbound-method": "off",
+        "typescript/require-array-sort-compare": "off",
+        "typescript/no-misused-spread": "off",
+        "typescript/no-unnecessary-type-parameters": "off",
+        "typescript/no-unnecessary-type-conversion": "off",
+        "typescript/no-meaningless-void-operator": "off",
+        // judged against tsconfig.json, which does not cover tests: casts the test
+        // config needs look unnecessary from there
+        "typescript/no-unnecessary-type-assertion": "off",
+        // untyped .mjs: template expressions over values the checker cannot see
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unnecessary-template-expression": "off",
+        // fixtures and page handles are cast to the types under test
+        "typescript/no-unsafe-type-assertion": "off"
+      }
     }
   ],
   "ignorePatterns": ["dist/**", "public/**", "shots-out/**"]

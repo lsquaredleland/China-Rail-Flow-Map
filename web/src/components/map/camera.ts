@@ -1,14 +1,7 @@
 /* Camera: fit/zoom maths, the distance scale bar, canvas resize, the
    debounced view report and the per-frame tail. */
-import type { MapCtx } from "./context";
-import {
-  fitCountryView,
-  fitExtentView,
-  fitGuangzhouInitialView,
-  fitHomeView,
-  stationT as stationTOf,
-  zoomBounds,
-} from "../../lib";
+import type { CameraState, FrameState, MapCtx } from "./context";
+import { fitCountryView, fitGuangzhouInitialView, fitHomeView, stationT as stationTOf, zoomBounds } from "../../lib";
 
 /* ---------- distance scale bar ----------
    The projection is equirectangular (px = lon/lat degrees x view.scale),
@@ -31,16 +24,11 @@ export function updateScaleBar(M: MapCtx) {
   }
   wrap.style.display = "";
   const latC = toLat(st.H / 2);
-  const kmPerDegLon =
-    ((Math.PI / 180) * 6371 * Math.cos((latC * Math.PI) / 180)) || 1;
+  const kmPerDegLon = (Math.PI / 180) * 6371 * Math.cos((latC * Math.PI) / 180) || 1;
   const pxPerKm = st.view.scale / kmPerDegLon;
   const unit = P.current.distUnit;
-  const steps =
-    unit === "km"
-      ? [10, 20, 50, 100, 200, 500, 1000]
-      : [10, 20, 50, 100, 200, 500];
-  const toPx = (d: number) =>
-    unit === "km" ? d * pxPerKm : d * 1.609344 * pxPerKm;
+  const steps = unit === "km" ? [10, 20, 50, 100, 200, 500, 1000] : [10, 20, 50, 100, 200, 500];
+  const toPx = (d: number) => (unit === "km" ? d * pxPerKm : d * 1.609344 * pxPerKm);
   let chosen = steps[0];
   for (let i = 0; i < steps.length; i++) {
     if (toPx(steps[i]) <= 140) chosen = steps[i];
@@ -48,20 +36,6 @@ export function updateScaleBar(M: MapCtx) {
   }
   bar.style.width = Math.max(2, Math.round(toPx(chosen))) + "px";
   label.textContent = chosen.toLocaleString("en-US") + " " + unit;
-}
-
-
-export function fitExtent(
-  M: MapCtx,
-  lon0: number,
-  lat0: number,
-  lon1: number,
-  lat1: number,
-  pad: number,
-) {
-  const { S } = M;
-  const { W, H, view } = S.current;
-  Object.assign(view, fitExtentView(W, H, lon0, lat0, lon1, lat1, pad));
 }
 
 export function fitCountryCalc(M: MapCtx) {
@@ -92,14 +66,12 @@ export function fitHomeCalc(M: MapCtx) {
 /* Zoom progress for station sizes: 0 at the national fit, 1 at the
    maximum zoom (fitScale * 60, see zoomAt), log-spaced. Once per
    frame/pick; each dot's growth then follows its own base radius. */
-export function stationT(M: MapCtx) {
-  const { view, fitScale } = M.S.current;
-  return stationTOf(view, fitScale);
+export function stationT(cam: CameraState) {
+  return stationTOf(cam.view, cam.fitScale);
 }
 
 export function zoomAt(M: MapCtx, px: number, py: number, factor: number) {
-  const { S } = M;
-  const st = S.current;
+  const st: CameraState = M.S.current;
   const { min, max } = zoomBounds(st.fitScale);
   const ns = Math.min(max, Math.max(min, st.view.scale * factor));
   const k = ns / st.view.scale;
@@ -113,7 +85,7 @@ export function zoomAt(M: MapCtx, px: number, py: number, factor: number) {
 /** Moves the view by (dx, dy) CSS px (the map content moves the other way)
     and zooms by e^logZoom about the centre (within the zoom bounds); one render. */
 export function nudgeView(M: MapCtx, dx: number, dy: number, logZoom = 0) {
-  const st = M.S.current;
+  const st: CameraState = M.S.current;
   st.view.tx -= dx;
   st.view.ty -= dy;
   if (logZoom) {
@@ -144,7 +116,6 @@ function reportViewChange(M: MapCtx) {
   });
 }
 
-
 function scheduleViewReport(M: MapCtx) {
   const { P, viewReportTimerRef } = M;
   if (!P.current.onViewChange) return;
@@ -153,7 +124,6 @@ function scheduleViewReport(M: MapCtx) {
     reportViewChange(M);
   }, 250);
 }
-
 
 /** Padding-box extent: the border-box size less two border widths (CSS lengths such as "1.5px"). */
 export function paddingBoxSize(borderBox: number, borderA: string, borderB: string): number {
@@ -177,9 +147,7 @@ export function resize(M: MapCtx) {
   // rotation): remember the centre in lon/lat before the size
   // changes, then re-anchor the translation on it afterwards.
   const keepCentre =
-    st.interacted && st.W > 0 && st.H > 0 && P.current.cur
-      ? { lon: toLon(st.W / 2), lat: toLat(st.H / 2) }
-      : null;
+    st.interacted && st.W > 0 && st.H > 0 && P.current.cur ? { lon: toLon(st.W / 2), lat: toLat(st.H / 2) } : null;
   // Device-pixel-ratio-aware backing store, capped at 3: foldables
   // and flagship phones run ~3x, and a 2x cap leaves strokes soft.
   st.DPR = Math.min(3, window.devicePixelRatio || 1);
@@ -194,8 +162,7 @@ export function resize(M: MapCtx) {
       if (!st.initialViewApplied && P.current.initialCamera) {
         fitCountryCalc(M);
         const ic = P.current.initialCamera;
-        const targetScale =
-          ic.scale || (256 * Math.pow(2, ic.zoom || 5)) / 360;
+        const targetScale = ic.scale || (256 * Math.pow(2, ic.zoom || 5)) / 360;
         st.view.scale = targetScale;
         st.view.tx = st.W / 2 - ic.lon * targetScale;
         st.view.ty = st.H / 2 + ic.lat * targetScale;
@@ -215,7 +182,6 @@ export function resize(M: MapCtx) {
   M.render();
 }
 
-
 /* The end of every frame: Legend, scale bar, view report. */
 export function frameTail(M: MapCtx) {
   const { S, P } = M;
@@ -228,7 +194,7 @@ export function frameTail(M: MapCtx) {
       !P.current.national,
       P.current.showInfra,
       st.animEnabled,
-      stationT(M),
+      stationT(st),
     );
   updateScaleBar(M);
   // Only a moved view re-arms the debounce: the animation loop draws
@@ -241,8 +207,7 @@ export function frameTail(M: MapCtx) {
 }
 
 export function scheduleDraw(M: MapCtx) {
-  const { S } = M;
-  const st = S.current;
+  const st: FrameState = M.S.current;
   if (st.rafPending) return;
   st.rafPending = true;
   requestAnimationFrame(() => {

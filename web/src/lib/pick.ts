@@ -177,7 +177,14 @@ export function pickPriority(
         const j = off + k * 2;
         step(
           c,
-          distToSeg(px, py, pts[j] * scale + tx, -pts[j + 1] * scale + ty, pts[j + 2] * scale + tx, -pts[j + 3] * scale + ty),
+          distToSeg(
+            px,
+            py,
+            pts[j] * scale + tx,
+            -pts[j + 1] * scale + ty,
+            pts[j + 2] * scale + tx,
+            -pts[j + 3] * scale + ty,
+          ),
         );
       }
     } else step(c, dist[i]);

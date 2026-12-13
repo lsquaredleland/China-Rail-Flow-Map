@@ -1,8 +1,8 @@
 /* Chained flow paths (MapStyle.flowJoin "chain", the angular look): a pure
    transform of a pass's binary path data, plus the helpers the flow layers
    share. No deck.gl imports, so it is unit-testable on its own. */
-import { flowCommonWidth } from "../../../../lib";
-import type { RGBA } from "../../../../lib";
+import { flowCommonWidth } from "../../../../lib/palette";
+import type { RGBA } from "../../../../lib/palette";
 
 /** deck.gl binary path data: one Float32 (x, y) run per path. */
 export type BinaryData = {
@@ -29,17 +29,16 @@ export const newDrawId = (): number => nextId++;
 /** A deck getColor accessor reading each path's RGBA from `pd`, its alpha
     scaled by `alphaK`. */
 export function pathColor(pd: Pick<DrawData, "rgba">, alphaK = 1) {
-  return (_: unknown, { index, target }: { index: number; target?: number[] }): RGBA => {
-    const t = target ?? [0, 0, 0, 0];
+  return (_: unknown, { index, target }: { index: number; target?: RGBA }): RGBA => {
+    const t: RGBA = target ?? [0, 0, 0, 0];
     t[0] = pd.rgba[index * 4];
     t[1] = pd.rgba[index * 4 + 1];
     t[2] = pd.rgba[index * 4 + 2];
     const a = pd.rgba[index * 4 + 3];
     t[3] = alphaK === 1 ? a : Math.round(a * alphaK);
-    return t as unknown as RGBA;
+    return t;
   };
 }
-
 
 /** `pd` with consecutive paths of the same count and colour joined into one
     path wherever exactly two of them meet at a point (so the joint is a mitre
@@ -90,7 +89,10 @@ export function chainedDraw(pd: DrawData, fitScale: number): DrawData {
       const y = other(x);
       if (y < 0) break;
       const q = y >> 1;
-      if (q === p0) { ring = true; break; }
+      if (q === p0) {
+        ring = true;
+        break;
+      }
       x = q * 2 + (1 - (y & 1)); // leave q through its other end
     }
     // x is the free end of the start path: traverse forward from it
@@ -155,7 +157,11 @@ export function chainedDraw(pd: DrawData, fitScale: number): DrawData {
   });
   const d: DrawData = {
     id: newDrawId(),
-    data: { length: chains.length, startIndices: starts, attributes: { getPath: { value: out.subarray(0, w), size: 2 } } },
+    data: {
+      length: chains.length,
+      startIndices: starts,
+      attributes: { getPath: { value: out.subarray(0, w), size: 2 } },
+    },
     n,
     rgba,
   };

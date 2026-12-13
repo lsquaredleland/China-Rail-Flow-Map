@@ -8,7 +8,10 @@ use crate::model::{self, Cand, Shape};
 use std::collections::{HashMap, HashSet};
 
 /// Candidate corridors for one pair.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn gen_candidates(
     g: &Graph,
     fine: &FineIndex,
@@ -104,7 +107,7 @@ pub fn gen_candidates(
                 match g.index_of(*id) {
                     Some(i) => {
                         if nodes.last() != Some(&i) {
-                            nodes.push(i)
+                            nodes.push(i);
                         }
                     }
                     None => ok = false,

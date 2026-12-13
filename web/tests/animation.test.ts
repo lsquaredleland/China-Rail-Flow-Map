@@ -27,8 +27,12 @@ describe("trainDistAt / dwell", () => {
         const pt = tl.getPrepTrain(code);
         if (!pt) continue;
         // walk the legs: [departure or a stop's departure] -> [next stop's arrival or the end]
-        let d0 = 0, t0 = pt.depMins;
-        const ends = [...(pt.stops || []).map((st) => ({ d: st.dist, a: st.arrMins, dep: st.depMins })), { d: pt.totalDist, a: pt.arrMins, dep: null as number | null }];
+        let d0 = 0,
+          t0 = pt.depMins;
+        const ends = [
+          ...(pt.stops || []).map((st) => ({ d: st.dist, a: st.arrMins, dep: st.depMins })),
+          { d: pt.totalDist, a: pt.arrMins, dep: null as number | null },
+        ];
         for (const e of ends) {
           const dur = Math.max(1, e.a - t0);
           if (e.d > d0 && e.a - t0 >= 1) {
@@ -123,7 +127,8 @@ describe("final-step flows == static flows", () => {
       const known = new Set(o.flows.map((f) => f.s));
       for (const [s, a] of tl.secFlowSteps) if (a[lastStep(tl)] > 0) expect(known.has(s)).toBe(true);
       // cumulative: never decreases
-      for (const a of tl.secFlowSteps.values()) for (let i = 1; i < a.length; i++) expect(a[i]).toBeGreaterThanOrEqual(a[i - 1]);
+      for (const a of tl.secFlowSteps.values())
+        for (let i = 1; i < a.length; i++) expect(a[i]).toBeGreaterThanOrEqual(a[i - 1]);
       // no filter returns the origin itself
       expect(filterOrigin(o, { classes: [], hours: [], distBins: [], durBins: [], trainCodes: [] })).toBe(o);
     });
@@ -208,11 +213,29 @@ describe("isolated train loops the clock", () => {
   const g = globalThis as unknown as Record<string, unknown>;
   g["requestAnimationFrame"] ??= () => 0;
   g["cancelAnimationFrame"] ??= () => {};
-  const ref = <T,>() => ({ current: null as T | null });
+  const ref = <T>() => ({ current: null as T | null });
   const ctx = (national: boolean, iso: string | null): MapCtx =>
     createMapCtx(
-      { current: { atlas: pack().atlas, cur: origin("广州"), baseCur: origin("广州"), direction: "out", national, isolatedTrainCode: iso, style: mapStyle("paper", "light") } as unknown as Props },
-      { wrapRef: ref(), canvasRef: ref(), tooltipRef: ref(), scaleWrapRef: ref(), scaleLabelRef: ref(), scaleBarRef: ref(), viewReportTimerRef: { current: null } },
+      {
+        current: {
+          atlas: pack().atlas,
+          cur: origin("广州"),
+          baseCur: origin("广州"),
+          direction: "out",
+          national,
+          isolatedTrainCode: iso,
+          style: mapStyle("paper", "light"),
+        } as unknown as Props,
+      },
+      {
+        wrapRef: ref(),
+        canvasRef: ref(),
+        tooltipRef: ref(),
+        scaleWrapRef: ref(),
+        scaleLabelRef: ref(),
+        scaleBarRef: ref(),
+        viewReportTimerRef: { current: null },
+      },
     );
   const step = (M: MapCtx, mins: number) => {
     const st = M.S.current;
@@ -223,7 +246,9 @@ describe("isolated train loops the clock", () => {
   test("origin view: past the train's arrival the clock returns to its departure", () => {
     const o = origin("广州");
     const tl = o.timeline;
-    const code = o.deps.find((d) => (tl.getPrepTrain(d.code)?.arrMins ?? 0) > (tl.getPrepTrain(d.code)?.depMins ?? 0) + 30)!.code;
+    const code = o.deps.find(
+      (d) => (tl.getPrepTrain(d.code)?.arrMins ?? 0) > (tl.getPrepTrain(d.code)?.depMins ?? 0) + 30,
+    )!.code;
     const pt = tl.getPrepTrain(code)!;
     const M = ctx(false, code);
     const st = M.S.current;
@@ -274,10 +299,17 @@ describe("national clock (P2.2)", () => {
   const g = globalThis as unknown as Record<string, unknown>;
   g["requestAnimationFrame"] ??= () => 0;
   g["cancelAnimationFrame"] ??= () => {};
-  const ref = <T,>() => ({ current: null as T | null });
+  const ref = <T>() => ({ current: null as T | null });
   const ctx = (national: boolean): MapCtx => {
     const P = {
-      current: { atlas: pack().atlas, cur: origin("广州"), baseCur: origin("广州"), direction: "out", national, style: mapStyle("paper", "light") } as unknown as Props,
+      current: {
+        atlas: pack().atlas,
+        cur: origin("广州"),
+        baseCur: origin("广州"),
+        direction: "out",
+        national,
+        style: mapStyle("paper", "light"),
+      } as unknown as Props,
     };
     return createMapCtx(P, {
       wrapRef: ref(),

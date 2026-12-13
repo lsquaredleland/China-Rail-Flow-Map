@@ -2,7 +2,7 @@
    the same misconvergence ghosts as the page's CSS text-shadow (red 0.09em
    left, green 0.075em right, a 0.22em bloom), which a CSS filter on the
    canvas cannot give text inside an opaque label box. */
-import type { Fx } from "../../../../lib";
+import type { Fx } from "../../../../lib/skin";
 
 /** ctx.fillText, with the effect's ghosts when `fx` is "crt". */
 export function fillText(ctx: CanvasRenderingContext2D, fx: Fx, text: string, x: number, y: number, fs: number): void {

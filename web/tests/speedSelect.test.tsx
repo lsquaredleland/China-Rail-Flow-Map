@@ -5,7 +5,12 @@ import SpeedSelect, { SPEED_MULTIPLIERS, nextSpeed } from "../src/components/Spe
 
 describe("SpeedSelect (the speed button, phone and desktop)", () => {
   test("0.5x, 1x, 2x, 4x map to 120, 60, 30, 15 seconds per day", () => {
-    expect(SPEED_MULTIPLIERS.map((o) => [o.label, o.secs])).toEqual([["0.5×", 120], ["1×", 60], ["2×", 30], ["4×", 15]]);
+    expect(SPEED_MULTIPLIERS.map((o) => [o.label, o.secs])).toEqual([
+      ["0.5×", 120],
+      ["1×", 60],
+      ["2×", 30],
+      ["4×", 15],
+    ]);
   });
 
   test("shows the current multiplier (2x on the default 30 s)", () => {

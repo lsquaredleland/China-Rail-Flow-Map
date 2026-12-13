@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import Histograms, { Chart } from "../src/components/Histograms";
 import type { HistRow } from "../src/lib";
+import { emptyFilters } from "../src/hooks/filters";
 
 describe("Histograms component", () => {
   test("renders 3 figures for outbound departures", () => {
@@ -13,14 +14,12 @@ describe("Histograms component", () => {
       { time: "14:00", distKm: 1200, dur: 360, cls: "D" },
       { time: "20:30", distKm: 2100, dur: 600, cls: "K" },
     ];
-    const h = renderToStaticMarkup(
-      <Histograms rows={rows} where="Guangzhou" unit="km" direction="out" />
-    );
+    const h = renderToStaticMarkup(<Histograms rows={rows} where="Guangzhou" unit="km" direction="out" />);
     expect(h).toContain("Departures by hour");
     expect(h).toContain("Trains by journey distance");
     expect(h).toContain("Trains by journey time");
     expect(h).toContain("Click a bar to filter");
-    expect(h).toContain("role=\"img\"");
+    expect(h).toContain('role="img"');
     expect(h).toContain("busiest hour is");
   });
 
@@ -29,9 +28,7 @@ describe("Histograms component", () => {
       { time: "09:30", distKm: 350, dur: 120, cls: "G" },
       { time: "15:45", distKm: 800, dur: 300, cls: "D" },
     ];
-    const h = renderToStaticMarkup(
-      <Histograms rows={rows} where="Guangzhou" unit="km" direction="in" />
-    );
+    const h = renderToStaticMarkup(<Histograms rows={rows} where="Guangzhou" unit="km" direction="in" />);
     expect(h).toContain("Arrivals by hour");
     expect(h).toContain("Trains by journey distance");
     expect(h).toContain("Trains by journey time");
@@ -44,9 +41,7 @@ describe("Histograms component", () => {
       { time: "14:00", distKm: 1200, dur: 360, cls: "D" },
       { time: "20:30", distKm: 2100, dur: 600, cls: "K" },
     ];
-    const h = renderToStaticMarkup(
-      <Histograms rows={rows} where="China" unit="km" direction="out" />
-    );
+    const h = renderToStaticMarkup(<Histograms rows={rows} where="China" unit="km" direction="out" />);
     expect(h).toContain("Departures by hour");
     expect(h).toContain("Trains by journey distance");
     expect(h).toContain("Trains by journey time");
@@ -61,13 +56,7 @@ describe("Histograms component", () => {
       { time: "12:00", distKm: 200, dur: 120, cls: "D" },
     ];
     const h = renderToStaticMarkup(
-      <Histograms
-        rows={rows}
-        where="China"
-        unit="km"
-        direction="out"
-        selectedHour={8}
-      />
+      <Histograms rows={rows} where="China" unit="km" direction="out" filters={{ ...emptyFilters(), hours: [8] }} />,
     );
     expect(h).toContain("is-selected");
     expect(h).toContain("is-dimmed");
@@ -79,13 +68,17 @@ describe("Histograms component", () => {
       { time: "08:00", distKm: 100, dur: 60, cls: "G" },
       { time: "08:30", distKm: 100, dur: 60, cls: "D" },
     ];
-    const all = renderToStaticMarkup(
-      <Histograms rows={rows} where="China" unit="km" direction="out" />
-    );
+    const all = renderToStaticMarkup(<Histograms rows={rows} where="China" unit="km" direction="out" />);
     expect(all).toContain("08:00–09:00 · 2 trains");
 
     const gOnly = renderToStaticMarkup(
-      <Histograms rows={rows} where="China" unit="km" direction="out" selectedClasses={["G"]} />
+      <Histograms
+        rows={rows}
+        where="China"
+        unit="km"
+        direction="out"
+        filters={{ ...emptyFilters(), classes: ["G"] }}
+      />,
     );
     // Sub-bar / filtered count indicates 1 G train out of 2 total
     expect(gOnly).toContain("1 G (of 2 trains)");

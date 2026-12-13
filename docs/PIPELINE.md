@@ -148,10 +148,10 @@ national files above, array rows, integer-minute times, geometry at 1e4. The out
 file are 宜昌 174, 香港 110 and 拉萨 12. (The earlier 12306-era pack was a strict top-100 cut,
 #1 广州 1,201/day … #100 麻城 137/day.)
 - **Infrastructure (`atlas-v2-shared.json`)**: `sections` (4,519 HSR / 4,587 conv, current pack; 12306-era: 4,274 / 3,257) and `in_sections` (4,495 HSR / 4,560 conv; 12306-era: 4,146 / 3,116) carry `h: 1` when OSM ways have `highspeed=yes` or `maxspeed >= 200` km/h.
-- **Line names and speed limits (shared, since 2026-10-28)**: `lines` is a table of OSM line names `[name, name:en]` (`""` when OSM has no English name), in order of first use. A section's `l` lists the indices of the lines holding at least 20% of its named length, largest share first; its `v` is the OSM `maxspeed` (km/h) over most of its tagged length, omitted when under half of it is tagged. Both come from non-`service` rail ways (`osm::scan_ways`; `atlas.rs` `chain_lines` / `chain_speed`). Current pack: 814 lines, 96% of sections named, 88% with a `v`. The client shows them on the section card, and the limit of the section under a moving train.
+- **Line names and speed limits (shared, since 2026-10-28)**: `lines` is a table of OSM line names `[name, name:en]` (`""` when OSM has no English name), in order of first use. A section's `l` lists the indices of the lines holding at least 20% of its named length, largest share first; its `v` is the OSM `maxspeed` (km/h) over most of its tagged length, omitted when under half of it is tagged. Both come from non-`service` rail ways (`osm::scan_ways`; `atlas/sections.rs` `chain_lines` / `chain_speed`). Current pack: 814 lines, 96% of sections named, 88% with a `v`. The client shows them on the section card, and the limit of the section under a moving train.
 - **8-Class Flow Breakdown (`out-map` / `in-map`)**: `flows` and `in_flows` rows pack `[sec_idx, total, g, d, c, s, z, t, k, plain]` (trailing zero counts stripped).
 - **National table (`atlas-v2-national.json`, P3.1; shipped since 2026-10-25)**: `{fmt, trains, total, by_class}`, arrays parallel to `sections`: distinct trains/day per section, every train counted once nationally, split into the same 8 classes. Format and rule: `atlaspack.rs` header and `docs/history/DECKGL_MIGRATION.md` (P3.1 as built).
-- **City close-ups (`station_table` `pt` / `city` / `closeup`)**: each station's `[lon, lat]` and `city_table` index (a point over 60 km from its city takes the name's OSM candidate nearest the city; one still that far keeps no `city`), and `closeup: true` on the major stations of the origin cities, which the client splits a city's dot into from z9. The rules (owner-approved 2026-10-27) are in `atlas.rs` `closeup_stations`: 20+ trains/day, and named after the city or the city + 东/西/南/北, or (at 3%+ of the city's station calls) 30+ long-distance (not C / S) trains starting or ending there, or 100+ stopping from 3+ neighbouring stations; at most 8 per city, a city with fewer than two splits into none. `data/closeup_stations.json` `include` / `exclude` win over the rules (the airport stations are included). `atlas` prints a `closeup` line per origin city (kept with their rule, dropped with trains/day); goldens gate `closeup_cities` / `closeup_stations`.
+- **City close-ups (`station_table` `pt` / `city` / `closeup`)**: each station's `[lon, lat]` and `city_table` index (a point over 60 km from its city takes the name's OSM candidate nearest the city; one still that far keeps no `city`), and `closeup: true` on the major stations of the origin cities, which the client splits a city's dot into from z9. The rules (owner-approved 2026-10-27) are in `atlas/closeup.rs` `closeup_stations`: 20+ trains/day, and named after the city or the city + 东/西/南/北, or (at 3%+ of the city's station calls) 30+ long-distance (not C / S) trains starting or ending there, or 100+ stopping from 3+ neighbouring stations; at most 8 per city, a city with fewer than two splits into none. `data/closeup_stations.json` `include` / `exclude` win over the rules (the airport stations are included). `atlas` prints a `closeup` line per origin city (kept with their rule, dropped with trains/day); goldens gate `closeup_cities` / `closeup_stations`.
 - **Per-Train Section Indices (`out-tables` / `in-tables`)**: packs ordered section index lists (`dep_secs` / `arr_secs`) and per-call section cutoff counts (`sec_cnt`), allowing the client to highlight exact city-pair train corridors at 100% opacity over ~18% ghosted trunks.
 **Actual live recipe (verified 2026-10-25: the train-export pack).** The
 committed pack is built from the train export (`data/raw/train-exports-2026-10-25`,
@@ -195,7 +195,7 @@ R=$PWD/../staging/swap-11k/run1/router
 # with `[schedule] source = "timetables"` (drop `export` / `supplements`),
 # `--files ../staging/inputs/output`, and CRFM_SCHEDULE /
 # CRFM_SCHEDULE_SUPPLEMENTS unset; its goldens are
-# pipeline/goldens-12306fix.proposed.json.
+# docs/history/goldens-12306fix.reference.json.
 # pair_path_fixes.json goes FIRST (first record per pair wins): pairs whose
 # station snapped to a homonym (禹州, 郏县; 恩平/江门–阳江, which the router
 # leaves bridged). Regenerate with scripts/o9_fix_paths.py (header has the
@@ -260,9 +260,9 @@ unset), and a timetables build is unchanged byte for byte.
 - **Goldens:** `pipeline/goldens.json` is the export pack's baseline since
   the swap (regenerated with `audit --update-goldens` from the shipped
   build). The 12306 pack's baseline is kept as a reference in
-  `pipeline/goldens-12306fix.proposed.json` (not gated in CI).
+  `docs/history/goldens-12306fix.reference.json` (not gated in CI).
 
-**Pack format `fmt: 6`** (every one of shared / out-map / in-map /
+**Pack format `fmt: 6`** (`pack::DATA_FMT` in `pipeline/analyze/src/pack.rs`; every one of shared / out-map / in-map /
 out-tables / in-tables carries `fmt: 6`; the client refuses anything else.
 Documented in the `atlaspack.rs` header; 5 = 4 plus renumbered sections, delta
 map flows and per-train paths, O15 + O6; 6 = 5 plus station throats in the
@@ -305,7 +305,7 @@ rebuild, and what `audit` expands to):
   (`chains.rs`). Chains are also cut where a row's walk leaves or joins
   equal-count track mid-way (it stops, turns back, or turns off while the
   track goes on: a reversal at a station or a junction), so rows run whole
-  sections (`atlas.rs` `chain_cuts`).
+  sections (`legwalk.rs` `chain_cuts`).
 - Positions (`dep_chord_legs`, `arr_chord_legs`, `dep_stop_pos`, and
   `dep_off` / `arr_len`) index the whole path, throats included; `sec_cnt`
   counts flow sections only.
@@ -325,7 +325,7 @@ rebuild, and what `audit` expands to):
 - `atlas-v2-schedules.json` is generated from `data/raw/stops*.jsonl`,
   indexed by train `t`, with rows `[stIdx, arrMins, depMins, dayOff, legKm, legKmh]`
   (`legKmh`: the arriving leg's timetable average speed, 0 when unknown or over
-  400 km/h; `atlas.rs` `leg_kmh`)
+  400 km/h; `atlas/schedules.rs` `leg_kmh`)
   and station names normalized.
 
 **Provenance (`shared.build`).** `atlas` records, and `atlaspack` copies into
@@ -467,7 +467,7 @@ their own frame; the join is deliberately unchanged.
 Rebase deliberately with `audit --update-goldens`. Dropped chains / flow lost
 are enforced only in the full audit, not `--pack-only`. Current key values
 (the 11k train-export pack, since 2026-10-25; the 12306 pack's are in
-`pipeline/goldens-12306fix.proposed.json`):
+`docs/history/goldens-12306fix.reference.json`):
 - 102 origins (incl. 香港); 11,248 national trains over 9,105 sections
   (in_sections 9,054); Chengdu outbound 801 trains / widest 176 / 801
   fully tracked; Chengdu inbound 784 / widest 148

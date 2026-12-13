@@ -144,8 +144,18 @@ test("section walk is per segment, as Canvas: the best is sticky inside a polyli
   // Busy A: its first segment is 4.26 px away, a later one 3.55 px. The later one is not 0.75 px
   // nearer, so A's running best stays 4.26 and B (less busy, 3.33 px) is more than 0.75 px nearer:
   // B wins although A's minimum is only 0.22 px farther.
-  const A: PickCandidate = { kind: "section", index: 0, n: 127, line: { pts: [-20, -4.26, 20, -4.26, 20, -3.55, -20, -3.55], off: 0, count: 4 } };
-  const B: PickCandidate = { kind: "section", index: 1, n: 27, line: { pts: [-50, -3.33, 50, -3.33], off: 0, count: 2 } };
+  const A: PickCandidate = {
+    kind: "section",
+    index: 0,
+    n: 127,
+    line: { pts: [-20, -4.26, 20, -4.26, 20, -3.55, -20, -3.55], off: 0, count: 4 },
+  };
+  const B: PickCandidate = {
+    kind: "section",
+    index: 1,
+    n: 27,
+    line: { pts: [-50, -3.33, 50, -3.33], off: 0, count: 2 },
+  };
   expect(pickPriority([A, B], 0, 0, view)).toBe(B);
   // With the nearer segment first the minimum is kept and the busier A wins the tie.
   const A2: PickCandidate = { ...A, line: { pts: [-20, -3.55, 20, -3.55, 20, -4.26, -20, -4.26], off: 0, count: 4 } };

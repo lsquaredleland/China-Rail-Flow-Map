@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Legend from "../src/components/Legend";
 import { SPEED_BANDS, mapStyle } from "../src/lib";
 
-const markup = (skin: Parameters<typeof mapStyle>[0]) => renderToStaticMarkup(<Legend title="t" style={mapStyle(skin, "dark")} />);
+const markup = (skin: Parameters<typeof mapStyle>[0]) =>
+  renderToStaticMarkup(<Legend title="t" style={mapStyle(skin, "dark")} />);
 
 describe("Legend", () => {
   test("paper: circle samples, the speed key hidden, no box samples", () => {

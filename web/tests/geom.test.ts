@@ -7,7 +7,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import type { DecodedOutline, NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../src/types";
-import { applyOcti, applyOctiOrigins, applyOctiTrains, requireOcti, urlWithGeom, type OctiPack } from "../src/lib/geom/octi";
+import {
+  applyOcti,
+  applyOctiOrigins,
+  applyOctiTrains,
+  requireOcti,
+  urlWithGeom,
+  type OctiPack,
+} from "../src/lib/geom/octi";
 import { decodeFlat } from "../src/lib/decode";
 import { REAL_GEOM, octiGeom } from "../src/lib/geom";
 

@@ -4,7 +4,10 @@
 use osmpbf::{Element, ElementReader, RelMemberType};
 use std::collections::{HashMap, HashSet};
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 fn dp(pts: &[[f64; 2]], eps: f64, keep: &mut [bool]) {
     let n = pts.len();
     if n < 3 {
@@ -132,9 +135,8 @@ fn snap_chains(chains: Chains, tol_km: f64) -> (Chains, Chains) {
                 }
             }
         }
-        let (d, i, ei, j, ej) = match best {
-            Some(b) => b,
-            None => break,
+        let Some((d, i, ei, j, ej)) = best else {
+            break;
         };
         if d > tol_km {
             break;
@@ -358,7 +360,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         || is_coastline
                     {
                         let refs: Vec<i64> = w.refs().collect();
-                        for n in refs.iter() {
+                        for n in &refs {
                             nodes.insert(*n);
                         }
                         refs_map.insert(wid, refs);
@@ -465,7 +467,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
             let (mut mnx, mut mxx, mut mny, mut mxy) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
-            for q in sm.iter() {
+            for q in &sm {
                 mnx = mnx.min(q[0]);
                 mxx = mxx.max(q[0]);
                 mny = mny.min(q[1]);
@@ -480,8 +482,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     keep_rings.sort_by_key(|r| std::cmp::Reverse(r.len()));
-    let ring_pts: usize = keep_rings.iter().map(|r| r.len()).sum();
-    let line_pts: usize = keep_lines.iter().map(|l| l.len()).sum();
+    let ring_pts: usize = keep_rings.iter().map(std::vec::Vec::len).sum();
+    let line_pts: usize = keep_lines.iter().map(std::vec::Vec::len).sum();
 
     let out = serde_json::json!({
         "about": "China national boundary outline + Taiwan + Hainan + territorial islands + Nine-dash line, Douglas-Peucker simplified at 1 km (0.009 deg), Google-polyline-encoded at 1e4 precision [lat, lon] order.",

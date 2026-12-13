@@ -106,7 +106,7 @@ impl Graph {
                     continue;
                 };
                 for (x, y) in [(a, b), (b, a)] {
-                    for e in self.adj[x as usize].iter_mut() {
+                    for e in &mut self.adj[x as usize] {
                         if e.to == y && e.flags & F_PROD == 0 {
                             e.flags |= F_PROD;
                             if x < y {
@@ -198,7 +198,7 @@ fn attr(e: &quick_xml::events::BytesStart, key: &str) -> String {
         if a.key.as_ref() == key.as_bytes() {
             return a
                 .unescape_value()
-                .map(|c| c.into_owned())
+                .map(std::borrow::Cow::into_owned)
                 .unwrap_or_default();
         }
     }
@@ -464,11 +464,11 @@ impl Metric {
     }
 
     fn raw_cost(&self, e: &Edge) -> f64 {
-        let km = e.km as f64;
+        let km = f64::from(e.km);
         match *self {
             Metric::Distance => km,
             Metric::Time { cap, hsr_mult } => {
-                let t = km / (e.vmax as f64).min(cap);
+                let t = km / f64::from(e.vmax).min(cap);
                 if e.flags & F_HSR != 0 && e.vmax >= 250 {
                     t * hsr_mult
                 } else {
@@ -615,7 +615,10 @@ impl FineIndex {
 /// snap set (each node entered/left at its snap cost), edges priced by
 /// `metric` and multiplied by `penalty` where listed. Gives up once
 /// the bound exceeds `max_cost`. Returns (cost, node path).
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn route(
     g: &Graph,
     buf: &mut Buffers,
@@ -799,7 +802,7 @@ pub fn reach(g: &Graph, from: &Snap, max_km: f64) -> HashMap<u32, (f64, u32)> {
             if e.flags & F_FERRY != 0 {
                 continue;
             }
-            let nd = du + e.km as f64;
+            let nd = du + f64::from(e.km);
             if nd <= max_km && out.get(&e.to).is_none_or(|x| nd < x.0) {
                 out.insert(e.to, (nd, u));
                 heap.push(Reverse((nd.to_bits(), e.to)));

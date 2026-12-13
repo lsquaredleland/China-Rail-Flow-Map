@@ -16,9 +16,17 @@ const outDir = path.resolve(pos[1] || "shots-phone");
 const only = opt.only ? new Set(opt.only.split(",")) : null;
 fs.mkdirSync(outDir, { recursive: true });
 
-const click = (pg, sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
+const click = (pg, sel) =>
+  pg.evaluate((s) => {
+    const e = document.querySelector(s);
+    if (e) e.click();
+    return !!e;
+  }, sel);
 const settled = (pg) => pg.waitForFunction("window.__deckStats && window.__deckStats.settled", { timeout: 20000 });
-const selectSZ = async (pg) => { await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳")); await sleep(1500); };
+const selectSZ = async (pg) => {
+  await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳"));
+  await sleep(1500);
+};
 
 const SCENARIOS = {
   initial: async () => {},
@@ -26,11 +34,20 @@ const SCENARIOS = {
   "timeline-expanded": async (pg) => {
     await click(pg, 'button[title^="Expand 24h"]');
     await sleep(600);
-    await pg.evaluate(() => { window.__mapApi.setPlaying(false); window.__mapApi.setTime(522); });
+    await pg.evaluate(() => {
+      window.__mapApi.setPlaying(false);
+      window.__mapApi.setTime(522);
+    });
     await sleep(500);
   },
-  "filters-open": async (pg) => { await click(pg, "#filtersBtn"); await sleep(400); },
-  "options-open": async (pg) => { await click(pg, "#moreBtn"); await sleep(400); },
+  "filters-open": async (pg) => {
+    await click(pg, "#filtersBtn");
+    await sleep(400);
+  },
+  "options-open": async (pg) => {
+    await click(pg, "#moreBtn");
+    await sleep(400);
+  },
   departures: async (pg) => {
     await selectSZ(pg);
     await pg.evaluate(() => document.getElementById("departures")?.scrollIntoView());
@@ -54,11 +71,16 @@ for (const [name, run] of Object.entries(SCENARIOS)) {
   if (only && !only.has(name)) continue;
   const ctx = await browser.createBrowserContext();
   const pg = await ctx.newPage();
-  pg.on("pageerror", (e) => { errors++; console.log(`  pageerror [${name}]`, e.message); });
+  pg.on("pageerror", (e) => {
+    errors++;
+    console.log(`  pageerror [${name}]`, e.message);
+  });
   await pg.emulateMediaFeatures([{ name: "prefers-color-scheme", value: THEME }]);
   await pg.setViewport({ width: VW, height: VH, deviceScaleFactor: 2, isMobile: VW <= 640, hasTouch: VW <= 640 });
   await pg.goto(`${url}/?theme=${THEME}${process.env.SHOTS_QUERY || ""}`, { waitUntil: "networkidle0" });
-  await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", { timeout: 60000 });
+  await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", {
+    timeout: 60000,
+  });
   await sleep(3000);
   await pg.evaluate(() => document.fonts.ready);
   await settled(pg);

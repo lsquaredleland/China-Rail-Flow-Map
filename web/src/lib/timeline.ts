@@ -273,7 +273,11 @@ export function prepTrainPath(
           ? totalDist
           : Math.max(
               prevDist,
-              k >= nPath ? totalDist : virt[k] > 0 && virtStop[k] === firstStopJ + i ? pathStarts[k] - virt[k] : pathStarts[k],
+              k >= nPath
+                ? totalDist
+                : virt[k] > 0 && virtStop[k] === firstStopJ + i
+                  ? pathStarts[k] - virt[k]
+                  : pathStarts[k],
             );
       prevDist = dist;
       stopDist[i] = dist;
@@ -287,10 +291,7 @@ interface TrainEntries {
   times: number[];
 }
 
-export function buildDayTimeline(
-  cur: OriginVM,
-  atlas: AtlasVM,
-): DayTimelineVM {
+export function buildDayTimeline(cur: OriginVM, atlas: AtlasVM): DayTimelineVM {
   const secSet = atlas.sec;
   const stepMins = 5;
 
@@ -342,14 +343,11 @@ export function buildDayTimeline(
       train.stopPos,
       train.chordLegs || [],
       atlas,
-      schedOk ? sched!.length - nStops : -1,
+      schedOk ? sched.length - nStops : -1,
     );
 
     const dur = train.dur > 0 ? train.dur : 1;
-    const depMins =
-      typeof train.depMins === "number" && train.depMins >= 0
-        ? train.depMins
-        : 0;
+    const depMins = typeof train.depMins === "number" && train.depMins >= 0 ? train.depMins : 0;
     const arrMins = depMins + dur;
 
     const fromStation = train.fsZh || "";
@@ -491,12 +489,7 @@ export function buildDayTimeline(
         const boardStart = Math.max(0, pt.depMins - 10);
         // 8 min disembarkation dwell at final terminus
         const termEnd = pt.arrMins + 8;
-        if (
-          tMins < boardStart ||
-          tMins > termEnd ||
-          pt.totalDist <= 0 ||
-          pt.secs.length === 0
-        ) {
+        if (tMins < boardStart || tMins > termEnd || pt.totalDist <= 0 || pt.secs.length === 0) {
           continue;
         }
 
@@ -525,7 +518,7 @@ export function buildDayTimeline(
           dwellStation = st.cityZh;
           dwellStationEn = st.cityEn;
           dwellStatus = "stop";
-          dwellDetail = `${fmtClock(st.arrMins)} - ${fmtClock(st.depMins!)}`;
+          dwellDetail = `${fmtClock(st.arrMins)} - ${fmtClock(st.depMins)}`;
         }
 
         if (pt.chordSpans) {
@@ -551,7 +544,9 @@ export function buildDayTimeline(
               depTime: pt.depTime,
               arrTime: pt.arrTime,
               durMins: pt.dur,
-              progressPct: Math.round((Math.max(0, Math.min(pt.totalDist, targetDist)) / Math.max(1, pt.totalDist)) * 100),
+              progressPct: Math.round(
+                (Math.max(0, Math.min(pt.totalDist, targetDist)) / Math.max(1, pt.totalDist)) * 100,
+              ),
               isDwelling,
               dwellStation,
               dwellStationEn,
@@ -584,10 +579,7 @@ export function buildDayTimeline(
           sLen = thrGeo.secLengths[s] || 0;
         } else {
           let secIdx = 0;
-          while (
-            secIdx < pt.secs.length - 1 &&
-            pt.secStarts[secIdx + 1] <= targetDist
-          ) {
+          while (secIdx < pt.secs.length - 1 && pt.secStarts[secIdx + 1] <= targetDist) {
             secIdx++;
           }
           s = pt.secs[secIdx];
@@ -597,9 +589,7 @@ export function buildDayTimeline(
           sLen = secLengths[s] || 0;
         }
         // If traversed in reverse, effective distance along vertices starts from the end
-        const distInSecEffective = isSecRev
-          ? Math.max(0, Math.min(sLen, sLen - distInSec))
-          : distInSec;
+        const distInSecEffective = isSecRev ? Math.max(0, Math.min(sLen, sLen - distInSec)) : distInSec;
 
         // Find which segment within section s
         const off = gSet.off[s];
@@ -619,7 +609,9 @@ export function buildDayTimeline(
               depTime: pt.depTime,
               arrTime: pt.arrTime,
               durMins: pt.dur,
-              progressPct: Math.round((Math.max(0, Math.min(pt.totalDist, targetDist)) / Math.max(1, pt.totalDist)) * 100),
+              progressPct: Math.round(
+                (Math.max(0, Math.min(pt.totalDist, targetDist)) / Math.max(1, pt.totalDist)) * 100,
+              ),
               isDwelling,
               dwellStation,
               dwellStationEn,
@@ -640,10 +632,7 @@ export function buildDayTimeline(
           k++;
         }
         const segLen = cum[k + 1] - cum[k];
-        const segAlpha =
-          segLen > 0
-            ? Math.max(0, Math.min(1, (distInSecEffective - cum[k]) / segLen))
-            : 0;
+        const segAlpha = segLen > 0 ? Math.max(0, Math.min(1, (distInSecEffective - cum[k]) / segLen)) : 0;
         const lon0 = gSet.pts[off + k * 2];
         const lat0 = gSet.pts[off + k * 2 + 1];
         const lon1 = gSet.pts[off + (k + 1) * 2];

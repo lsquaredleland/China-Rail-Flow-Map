@@ -7,18 +7,16 @@
    Sections are appended per concern; keep each under its own banner. */
 import type {
   ActiveTrainVM,
-  ArrVM,
   ChordVM,
   CityPointVM,
   DayTimelineVM,
   DepVM,
-  DestVM,
   Direction,
   FlowVM,
   OriginVM,
   PrepTrain,
-  SrcVM,
 } from "../types";
+import { asDest, asSrc } from "./cityPoint";
 import { stationZoomK } from "./palette";
 import type { MapStyle } from "./skin";
 import type { DestWindow } from "./stopEffects";
@@ -64,10 +62,7 @@ export function newModelCaches(): ModelCaches {
 
 /** A filtered view (class, histogram or train filter) is a subset of the
     full origin `baseCur`; selecting a city alone is not a filter. */
-export function isFilteredView(
-  cur: OriginVM | null,
-  baseCur: OriginVM | null | undefined,
-): boolean {
+export function isFilteredView(cur: OriginVM | null, baseCur: OriginVM | null | undefined): boolean {
   if (!cur || !baseCur || cur === baseCur) return false;
   return (
     cur.deps.length !== baseCur.deps.length ||
@@ -99,10 +94,7 @@ function isolatedTrain(s: ModelState) {
 }
 
 /* Exact per-train section counts for a selected station. */
-export function getDestSectionCounts(
-  s: ModelState,
-  caches: ModelCaches,
-): Map<number, number> | null {
+export function getDestSectionCounts(s: ModelState, caches: ModelCaches): Map<number, number> | null {
   const dest = s.panelDest;
   const cur = s.cur;
   if (!dest || !cur) return null;
@@ -111,7 +103,7 @@ export function getDestSectionCounts(
 
   if (s.dir === "out") {
     if (cur.o.dep_secs && cur.o.dep_secs.length > 0) {
-      const d = dest as DestVM;
+      const d = asDest(dest);
       const secCounts = new Map<number, number>();
       const calls = d.calls || [];
       for (let i = 0; i < calls.length; i++) {
@@ -131,7 +123,7 @@ export function getDestSectionCounts(
     }
   } else {
     if (cur.o.arr_secs && cur.o.arr_secs.length > 0) {
-      const src = dest as SrcVM;
+      const src = asSrc(dest);
       const secCounts = new Map<number, number>();
       const inCalls = src.inCalls || [];
       for (let i = 0; i < inCalls.length; i++) {
@@ -156,11 +148,7 @@ export function getDestSectionCounts(
 
 /* Trains of the selected destination that have already entered each
    section at minute tMins. */
-export function getActiveDestSectionCounts(
-  s: ModelState,
-  caches: ModelCaches,
-  tMins: number,
-): Map<number, number> {
+function getActiveDestSectionCounts(s: ModelState, caches: ModelCaches, tMins: number): Map<number, number> {
   const counts = new Map<number, number>();
   const cur = s.cur;
   const dest = s.panelDest;
@@ -170,13 +158,9 @@ export function getActiveDestSectionCounts(
   // Per-selection: each call's sections (once each, first entry) with their
   // route position on the train's PrepTrain, so the frame loop only calls
   // trainDistAt and compares distances.
-  if (
-    !caches.activeDestCache ||
-    caches.activeDestCache.cur !== cur ||
-    caches.activeDestCache.dest !== dest
-  ) {
+  if (!caches.activeDestCache || caches.activeDestCache.cur !== cur || caches.activeDestCache.dest !== dest) {
     const items: NonNullable<ModelCaches["activeDestCache"]>["items"] = [];
-    const calls = (dest as DestVM).calls || [];
+    const calls = asDest(dest).calls || [];
     for (let i = 0; i < calls.length; i++) {
       const c = calls[i];
       const dep = c.dep;
@@ -249,11 +233,7 @@ export function flowPasses(s: ModelState, caches: ModelCaches): FlowPass[] {
   const step = isAnimated && timeline ? animStep(timeline, s.animTime) : 0;
   // A filtered view keeps the full origin's scale, so its bands stay
   // proportional to the faded full-origin context drawn underneath.
-  const curMaxN = filtered
-    ? baseMaxN
-    : isAnimated && timeline
-      ? timeline.maxFlowSteps[step] || maxN
-      : maxN;
+  const curMaxN = filtered ? baseMaxN : isAnimated && timeline ? timeline.maxFlowSteps[step] || maxN : maxN;
   const effectiveMaxN = Math.max(1, curMaxN);
 
   let activeFlows: FlowItem[];
@@ -364,7 +344,7 @@ export function isolatedCorridor(
     if (!isProgressive || animTime >= arrMins) {
       for (let i = 0; i < isoSecs.length; i++) out.secs.push({ s: isoSecs[i], rev: rev(i) });
     } else if (animTime >= depMins) {
-      const curTr = trainsAt(timeline!, animTime).find((t) => t.code === isoTrain.code);
+      const curTr = trainsAt(timeline, animTime).find((t) => t.code === isoTrain.code);
       const totalDist = isoPt?.totalDist || 1;
       const targetDist =
         curTr && curTr.curDist !== undefined
@@ -377,10 +357,7 @@ export function isolatedCorridor(
           curSecIdx++;
         }
       } else {
-        curSecIdx = Math.min(
-          isoSecs.length - 1,
-          Math.floor((targetDist / totalDist) * isoSecs.length),
-        );
+        curSecIdx = Math.min(isoSecs.length - 1, Math.floor((targetDist / totalDist) * isoSecs.length));
       }
       for (let i = 0; i < curSecIdx; i++) out.secs.push({ s: isoSecs[i], rev: rev(i) });
       out.secs.push({
@@ -397,7 +374,7 @@ export function isolatedCorridor(
     if (!isProgressive || animTime >= arrMins) {
       out.chord = { chord: ch };
     } else if (animTime >= depMins) {
-      const curTr = trainsAt(timeline!, animTime).find((t) => t.code === isoTrain.code);
+      const curTr = trainsAt(timeline, animTime).find((t) => t.code === isoTrain.code);
       if (curTr) out.chord = { chord: ch, to: { lon: curTr.lon, lat: curTr.lat } };
     }
   }
@@ -409,7 +386,8 @@ export function isolatedCorridor(
     draw time) at `alpha`. */
 export interface InfraPass {
   alpha: number;
-  sections: FlowVM[];
+  /** The sections to stroke (the drawn flows; only `s` is read). */
+  sections: readonly Pick<FlowVM, "s">[];
 }
 
 export function infraPasses(s: ModelState, caches: ModelCaches): InfraPass[] {
@@ -443,11 +421,7 @@ export function chordPlan(s: ModelState, caches: ModelCaches, forPick = false): 
   const isIsolated = Boolean(s.iso);
   // In a filtered view every chord is faded context (as on main), not gated by time.
   const filtered = isFilteredView(cur, s.baseCur);
-  const alpha = isIsolated
-    ? s.style.alpha.isoChord
-    : s.panelDest || filtered
-      ? s.style.alpha.context
-      : 1;
+  const alpha = isIsolated ? s.style.alpha.isoChord : s.panelDest || filtered ? s.style.alpha.context : 1;
   const isAnimated = s.animEnabled && !s.showInfra && (forPick || !filtered);
   const timeline = activeTimeline(s);
   const gated = isAnimated && !!timeline && s.animTime < timeline.totalMins;
@@ -503,7 +477,7 @@ export function pickableFlows(s: ModelState, caches: ModelCaches): FlowVM[] {
   if (s.iso && running) {
     activeIsoSecs = new Set<number>();
     const isoTrain = isolatedTrain(s);
-    const isoPt = isoTrain ? timeline!.getPrepTrain(isoTrain.code) : undefined;
+    const isoPt = isoTrain ? timeline.getPrepTrain(isoTrain.code) : undefined;
     if (isoTrain && isoPt && s.animTime >= isoTrain.depMins) {
       const targetDist = trainDistAt(isoPt, s.animTime);
       const secStarts = isoPt.secStarts;
@@ -524,7 +498,7 @@ export function pickableFlows(s: ModelState, caches: ModelCaches): FlowVM[] {
         if ((activeDestCounts.get(f.s) ?? 0) <= 0) continue;
       } else if (activeIsoSecs !== null) {
         if (!activeIsoSecs.has(f.s)) continue;
-      } else if ((timeline!.secFlowSteps.get(f.s)?.[step] ?? 0) <= 0) continue;
+      } else if ((timeline.secFlowSteps.get(f.s)?.[step] ?? 0) <= 0) continue;
     }
     out.push(f);
   }
@@ -543,12 +517,7 @@ export function pickableChords(s: ModelState, caches: ModelCaches): ChordVM[] {
 /** The hovered section's highlight: the train count to size it by (the
     selected pair's own count where it has one), or null when the section
     is not on show at the current animation time. */
-export function highlightSegN(
-  s: ModelState,
-  caches: ModelCaches,
-  sIdx: number,
-  n: number,
-): number | null {
+export function highlightSegN(s: ModelState, caches: ModelCaches, sIdx: number, n: number): number | null {
   const cur = s.cur;
   if (!cur) return null;
   const timeline = activeTimeline(s);
@@ -605,15 +574,14 @@ export interface SelCache {
   cityTimes: Map<number, number[]>;
 }
 
-const pointsOf = (s: SelInput): CityPointVM[] =>
-  !s.cur ? [] : s.direction === "out" ? s.cur.dests : s.cur.srcs;
+const pointsOf = (s: SelInput): CityPointVM[] => (!s.cur ? [] : s.direction === "out" ? s.cur.dests : s.cur.srcs);
 
 /* The outbound destination's per-train window (null: no destination, or
    inbound, which has no animation). */
 function computeDestWindow(s: SelInput): DestWindow | null {
   const { cur, panelDest: pd } = s;
   if (!cur || !pd || s.direction !== "out") return null;
-  const dest = (cur.dests.find((d) => d.idx === pd.idx) || pd) as DestVM;
+  const dest = asDest(cur.dests.find((d) => d.idx === pd.idx) || pd);
   return dest.calls ? destWindow(dest.calls) : null;
 }
 
@@ -630,7 +598,7 @@ function computeAllowedTrainCodes(s: SelInput): Set<string> | null {
 
   const allowed = new Set<string>();
   if (s.direction === "out") {
-    const dest = cur.dests.find((d) => d.idx === pd.idx) || (pd as DestVM);
+    const dest = cur.dests.find((d) => d.idx === pd.idx) || asDest(pd);
     if (dest && dest.calls) {
       for (let i = 0; i < dest.calls.length; i++) {
         const c = dest.calls[i];
@@ -640,7 +608,7 @@ function computeAllowedTrainCodes(s: SelInput): Set<string> | null {
       }
     }
   } else {
-    const src = cur.srcs.find((x) => x.idx === pd.idx) || (pd as SrcVM);
+    const src = cur.srcs.find((x) => x.idx === pd.idx) || asSrc(pd);
     if (src && src.inCalls) {
       for (let i = 0; i < src.inCalls.length; i++) {
         const c = src.inCalls[i];
@@ -660,11 +628,11 @@ function computeCityAllowedArrivalTimes(
   win: DestWindow | null,
 ): number[] {
   if (direction === "out") {
-    const calls = (c as DestVM)?.calls;
+    const calls = asDest(c)?.calls;
     if (!calls || calls.length === 0) return [];
     return stopArrivalTimes(calls, allowedCodes, win);
   } else {
-    const src = c as SrcVM;
+    const src = asSrc(c);
     const inCalls = src?.inCalls;
     if (!inCalls || inCalls.length === 0) return [];
     const times: number[] = [];
@@ -693,10 +661,7 @@ function computeCityAllowedArrivalTimes(
 
 /** The selection cache for `s`. `memo.selCache` is the caller-owned slot:
     returned as is while the selection is unchanged, replaced otherwise. */
-export function getSelCache(
-  s: SelInput,
-  memo: { selCache: SelCache | null },
-): SelCache | null {
+export function getSelCache(s: SelInput, memo: { selCache: SelCache | null }): SelCache | null {
   const cur = s.cur;
   if (!cur) return null;
   const panelDest = s.panelDest ?? null;
@@ -742,10 +707,18 @@ export function isolatedCityIdxs(ends: (number | null | undefined)[] | null): Se
 /** The origin view's isolated train's far end (outbound: its final stop's city
     among the dests; inbound: the city it started from); the origin marker is
     always drawn. Null when no train is isolated. */
-export function originIsolatedCities(cur: OriginVM | null, dir: Direction, iso: string | null | undefined): Set<number> | null {
+export function originIsolatedCities(
+  cur: OriginVM | null,
+  dir: Direction,
+  iso: string | null | undefined,
+): Set<number> | null {
   if (!iso || !cur) return null;
-  const t = dir === "out" ? cur.deps.find((d) => d.code === iso) : cur.arrs.find((a) => a.code === iso);
-  return isolatedCityIdxs(t ? [dir === "out" ? (t as DepVM).tcIdx : (t as ArrVM).fcIdx] : []);
+  if (dir === "out") {
+    const d = cur.deps.find((x) => x.code === iso);
+    return isolatedCityIdxs(d ? [d.tcIdx] : []);
+  }
+  const a = cur.arrs.find((x) => x.code === iso);
+  return isolatedCityIdxs(a ? [a.fcIdx] : []);
 }
 
 export interface StationInput {
@@ -791,14 +764,8 @@ export function stationStates(s: StationInput, sel: SelCache | null): StationSta
   const dim = s.style.alpha.context;
 
   function one(c: CityPointVM): StationState {
-    const cityArrTimes = allowedCodes
-      ? sel?.cityTimes.get(c.idx) ?? null
-      : c.arrTimes || null;
-    const totalCityTrains = allowedCodes
-      ? cityArrTimes
-        ? cityArrTimes.length
-        : 0
-      : c.trains;
+    const cityArrTimes = allowedCodes ? (sel?.cityTimes.get(c.idx) ?? null) : c.arrTimes || null;
+    const totalCityTrains = allowedCodes ? (cityArrTimes ? cityArrTimes.length : 0) : c.trains;
 
     // Dynamic city circle sizing: circle grows only when an allowed train arrives at this city
     let effectiveTrains = totalCityTrains;
@@ -806,7 +773,7 @@ export function stationStates(s: StationInput, sel: SelCache | null): StationSta
     let pulseDt = 0;
     if (isAnimated) {
       const t = s.animTime;
-      if (t >= (s.totalMins as number)) {
+      if (t >= (s.totalMins ?? Infinity)) {
         // Finished: all trips completed
         effectiveTrains = totalCityTrains;
       } else if (cityArrTimes && cityArrTimes.length > 0) {

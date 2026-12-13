@@ -7,5 +7,45 @@ members = [
     "outline",
 ]
 
+[workspace.package]
+edition = "2021"
+rust-version = "1.99"
+license = "MIT"
+
+# Dependencies used by two or more crates. A crate opts in with
+# `name.workspace = true` (and may add features of its own).
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+# preserve_order: JSON objects keep insertion order, which the pack bytes rely on.
+serde_json = { version = "1.0", features = ["preserve_order"] }
+quick-xml = "0.38"
+rayon = "1.12"
+osmpbf = "0.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+# Pedantic lints the code is clean of; keep it that way.
+uninlined_format_args = "warn"
+explicit_iter_loop = "warn"
+redundant_closure_for_method_calls = "warn"
+manual_let_else = "warn"
+semicolon_if_nothing_returned = "warn"
+redundant_clone = "warn"
+map_unwrap_or = "warn"
+cast_lossless = "warn"
+# Never apply these suggestions: fused multiply-add (mul_add) and hypot round
+# differently from the plain expressions, which changes float bits and
+# therefore the pack bytes.
+suboptimal_flops = "allow"
+imprecise_flops = "allow"
+
 [profile.release]
 opt-level = 3
+# Integer overflow panics in release too: a silent wrap would corrupt the pack.
+overflow-checks = true

@@ -34,7 +34,10 @@ describe("DestinationPanel (national)", () => {
     const h = renderToStaticMarkup(
       <DestinationPanel
         point={{ idx: 3, zh: "武汉", en: "Wuhan", trains: 0 }}
-        rows={[["Departures", "120"], ["Arrivals", "98"]]}
+        rows={[
+          ["Departures", "120"],
+          ["Arrivals", "98"],
+        ]}
         direction="out"
         unit="km"
         onClose={noop}

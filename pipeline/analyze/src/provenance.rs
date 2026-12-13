@@ -205,10 +205,7 @@ mod tests {
             sha256_files(&[a.clone(), b.clone()]),
             Some(sha256_hex(b"abc"))
         );
-        assert_ne!(
-            sha256_files(&[b.clone(), a.clone()]),
-            Some(sha256_hex(b"abc"))
-        );
+        assert_ne!(sha256_files(&[b, a.clone()]), Some(sha256_hex(b"abc")));
         assert_eq!(sha256_files(&[a, d.join("missing")]), None);
         std::fs::remove_dir_all(&d).ok();
     }

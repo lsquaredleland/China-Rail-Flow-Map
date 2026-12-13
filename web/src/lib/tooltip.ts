@@ -1,21 +1,7 @@
 /* Tooltip HTML builders (pure). */
-import type {
-  AtlasData,
-  CityPointVM,
-  DecodedAtlas,
-  DestVM,
-  Direction,
-  DistUnit,
-  Hit,
-  OriginVM,
-  SrcVM,
-} from "../types";
-import {
-  esc,
-  fmtSpeed,
-  sourceRows,
-  stationRows,
-} from "./format";
+import type { AtlasData, CityPointVM, DecodedAtlas, Direction, DistUnit, Hit, OriginVM } from "../types";
+import { esc, fmtSpeed, sourceRows, stationRows } from "./format";
+import { asDest, asSrc } from "./cityPoint";
 import { rampColor } from "./palette";
 import { stationLabel } from "./geo";
 import type { MapStyle } from "./skin";
@@ -63,14 +49,23 @@ function sectionCardHtml(hit: Extract<Hit, { kind: "seg" }>, t: TooltipInput): s
     (sub ? (t.direction === "out" ? " to " : " from ") + esc(t.panelDest!.en) : " per day");
   const kicker = sub ? "of " + hit.n + " on this section" : "on this section";
   let html =
-    "<div class='sc-head'><div class='sc-n'>" + n + "</div>" +
-    "<div class='sc-what'><div class='sc-label'>" + what + "</div>" +
-    "<div class='tc-kicker'>" + kicker + "</div></div>" +
+    "<div class='sc-head'><div class='sc-n'>" +
+    n +
+    "</div>" +
+    "<div class='sc-what'><div class='sc-label'>" +
+    what +
+    "</div>" +
+    "<div class='tc-kicker'>" +
+    kicker +
+    "</div></div>" +
     "<div class='sc-swatch'></div></div>";
   const lines = (t.lines ?? []).map(
     ([zh, en]) =>
-      "<div class='sc-line'><div class='sc-zh'>" + esc(zh) + "</div>" +
-      (en ? "<div class='sc-en'>" + esc(en) + "</div>" : "") + "</div>",
+      "<div class='sc-line'><div class='sc-zh'>" +
+      esc(zh) +
+      "</div>" +
+      (en ? "<div class='sc-en'>" + esc(en) + "</div>" : "") +
+      "</div>",
   );
   if (t.ferry) {
     lines.push(
@@ -83,7 +78,11 @@ function sectionCardHtml(hit: Extract<Hit, { kind: "seg" }>, t: TooltipInput): s
     const [v, unit] = fmtSpeed(t.speed, t.distUnit).split(" ");
     html +=
       "<div class='sc-foot'><span class='tc-kicker'>Line speed limit</span>" +
-      "<span class='sc-speed'><b>" + v + "</b> " + unit + "</span></div>";
+      "<span class='sc-speed'><b>" +
+      v +
+      "</b> " +
+      unit +
+      "</span></div>";
   }
   return html;
 }
@@ -104,26 +103,42 @@ function cityTitleHtml(c: { zh: string; en: string }): string {
     the city's dot) and distances. */
 function cityCardHtml(c: CityPointVM, t: TooltipInput): string {
   const out = t.direction === "out";
-  const rows = out
-    ? stationRows(c as DestVM, t.cur.en, t.distUnit)
-    : sourceRows(c as SrcVM, t.cur.en, t.distUnit);
+  const rows = out ? stationRows(asDest(c), t.cur.en, t.distUnit) : sourceRows(asSrc(c), t.cur.en, t.distUnit);
   const row = ([k, v]: [string, string], swatch = "", accent = false) =>
-    "<div class='cc-row'><span>" + esc(k) + "</span><b" + (accent ? " class='cc-accent'" : "") + ">" +
-    swatch + esc(v) + "</b></div>";
-  const fastest = (c as DestVM | SrcVM).fastest;
+    "<div class='cc-row'><span>" +
+    esc(k) +
+    "</span><b" +
+    (accent ? " class='cc-accent'" : "") +
+    ">" +
+    swatch +
+    esc(v) +
+    "</b></div>";
+  const fastest = c.fastest;
   const swatch =
-    fastest > 0
-      ? "<i class='cc-swatch' style='background:" + rampColor(fastest, t.style.pal) + "'></i>"
-      : "";
+    fastest > 0 ? "<i class='cc-swatch' style='background:" + rampColor(fastest, t.style.pal) + "'></i>" : "";
   return (
     cityTitleHtml(c) +
-    "<div class='sc-head'><div class='sc-n'>" + rows[0][1] + "</div>" +
+    "<div class='sc-head'><div class='sc-n'>" +
+    rows[0][1] +
+    "</div>" +
     "<div class='sc-what'><div class='sc-label'>direct trains / day</div>" +
-    "<div class='tc-kicker'>" + (out ? "from " : "to ") + esc(t.cur.en) + "</div></div>" +
+    "<div class='tc-kicker'>" +
+    (out ? "from " : "to ") +
+    esc(t.cur.en) +
+    "</div></div>" +
     "<div class='sc-swatch'></div></div>" +
-    "<div class='cc-rows'>" + row(rows[1]) + row(rows[2]) + "</div>" +
-    "<div class='cc-rows'>" + row(rows[3], swatch, true) + row(rows[4]) + "</div>" +
-    "<div class='cc-rows sc-foot'>" + row(rows[5]) + row(rows[6]) + "</div>"
+    "<div class='cc-rows'>" +
+    row(rows[1]) +
+    row(rows[2]) +
+    "</div>" +
+    "<div class='cc-rows'>" +
+    row(rows[3], swatch, true) +
+    row(rows[4]) +
+    "</div>" +
+    "<div class='cc-rows sc-foot'>" +
+    row(rows[5]) +
+    row(rows[6]) +
+    "</div>"
   );
 }
 
@@ -131,12 +146,18 @@ function cityCardHtml(c: CityPointVM, t: TooltipInput): string {
     title over the day's departures and arrivals on a paper strip. */
 function natCityCardHtml(c: { zh: string; en: string }, dep: number, arr: number): string {
   const cell = (n: number, label: string) =>
-    "<div class='nc-cell'><div class='sc-n'>" + n.toLocaleString("en-US") + "</div>" +
-    "<div class='tc-kicker'>" + label + "</div></div>";
+    "<div class='nc-cell'><div class='sc-n'>" +
+    n.toLocaleString("en-US") +
+    "</div>" +
+    "<div class='tc-kicker'>" +
+    label +
+    "</div></div>";
   return (
     cityTitleHtml(c) +
-    "<div class='nc-totals'>" + cell(dep, dep === 1 ? "departure" : "departures") +
-    cell(arr, arr === 1 ? "arrival" : "arrivals") + "</div>"
+    "<div class='nc-totals'>" +
+    cell(dep, dep === 1 ? "departure" : "departures") +
+    cell(arr, arr === 1 ? "arrival" : "arrivals") +
+    "</div>"
   );
 }
 
@@ -176,9 +197,7 @@ export function tooltipHtml(hit: Hit, t: TooltipInput): string {
         " &middot; " +
         esc(c.en) +
         "</div><div class='t-sub'>" +
-        (isOrigin
-          ? "Click again to set as origin city"
-          : "Click again to clear selection") +
+        (isOrigin ? "Click again to set as origin city" : "Click again to clear selection") +
         "</div>";
     } else {
       html = cityCardHtml(c, t);
@@ -225,11 +244,11 @@ export function tooltipHtml(hit: Hit, t: TooltipInput): string {
       `<span style='font-size:13px;font-weight:600;'>${fromDisplay} &rarr; ${toDisplay}</span>` +
       "</div>" +
       (tr.isDwelling
-        ? (tr.dwellStatus === "origin"
+        ? tr.dwellStatus === "origin"
           ? `<div style='font-size:12px;color:${ink.statusDwell.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName} &middot; ${esc(tr.dwellDetail || "")}</div>`
           : tr.dwellStatus === "dest"
             ? `<div style='font-size:12px;color:${ink.statusArrived.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🏁</span> Arrived at ${dwellName} &middot; Final Stop</div>`
-            : `<div style='font-size:12px;color:${ink.statusDwell.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName}${tr.dwellDetail ? ` &middot; ${esc(tr.dwellDetail)}` : ""}</div>`)
+            : `<div style='font-size:12px;color:${ink.statusDwell.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName}${tr.dwellDetail ? ` &middot; ${esc(tr.dwellDetail)}` : ""}</div>`
         : "") +
       (tr.onChord
         ? `<div style='font-size:12px;color:${ink.statusMuted.css};margin-bottom:6px;'>No track geometry on this leg (straight-line stand-in)</div>`

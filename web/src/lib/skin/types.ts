@@ -5,14 +5,15 @@
 import type { Palette } from "../../types";
 import type { RGBA } from "../palette";
 import type { LineColorEncoding, NodeColorEncoding, NodeSizeEncoding, SpeedRamp } from "./encodings";
+import type { SKIN_MANIFEST } from "./manifest";
 
 /** Light or dark: the day/night axis, independent of the skin. */
 export type Mode = "light" | "dark";
 
-/** A registered skin: "paper" (the original look, light and dark) or
-    "terminal" (a vector-terminal look: dark only, speed-coloured lines, box
-    cities, angular tracks). */
-export type SkinId = "paper" | "terminal";
+/** A registered skin, a key of the manifest: "paper" (the original look,
+    light and dark) or "terminal" (a vector-terminal look: dark only,
+    speed-coloured lines, box cities, angular tracks). */
+export type SkinId = keyof typeof SKIN_MANIFEST;
 
 /** A screen effect over the whole page: "crt" (the CRT capture look:
     misconverged glyphs, bloom, a post pass over the map) or none. */
@@ -220,3 +221,7 @@ export interface SkinDef {
   /** Builds the style for a supported mode (called once per mode, memoised). */
   build(mode: Mode): Omit<MapStyle, "skin" | "mode" | "fx" | "key">;
 }
+
+/** What a skin's file in skins/ declares; the rest of its SkinDef comes from
+    the manifest (registry.ts). */
+export type SkinLook = Pick<SkinDef, "offersGeom" | "build">;

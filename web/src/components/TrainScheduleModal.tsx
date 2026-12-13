@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useState, type RefObject } from "react";
 import type { DepVM, ArrVM, DistUnit, RawTrain, SchedulesData } from "../types";
-import { RunsLabel } from "./departures/RunsCell";
 import type { MapApi } from "./MapHost";
-import { fmtDurationWords, formatScheduleStops, stationName, tripStatus, unrollStops } from "../lib";
-import type { AlignedStop, MapStyle } from "../lib";
-import { TrainCard, cardBand, type TrainCardState } from "./MapCards";
-import { useDialogFocus } from "../hooks/useDialog";
+import type { MapStyle } from "../lib";
+import { TrainCard, cardBand } from "./MapCards";
+import { badgeAndNumber, cardSummary, journeyTicks, nowBlock, type TrainVM } from "./schedule/align";
+import { useCloseWithTimeline, useEscape, useLiveAnim, useScheduleModel, useStopWindow } from "./schedule/hooks";
+import { NowSection, OriginLine, ScheduleActions, ScheduleHeader } from "./schedule/Header";
+import { ModalShell } from "./schedule/ModalShell";
+import { StopTable } from "./schedule/StopTable";
 
 interface Props {
   code: string | null;
@@ -61,233 +63,37 @@ export default function TrainScheduleModal({
 }: Props) {
   const titleId = useId();
   const [minimized, setMinimized] = useState(false);
-  // Closing the animation bar closes a minimised card (it tracks the clock).
-  const prevTimelineOpen = useRef(timelineOpen);
-  useEffect(() => {
-    const was = prevTimelineOpen.current;
-    prevTimelineOpen.current = timelineOpen;
-    if (was && !timelineOpen && minimized) onClose();
-  }, [timelineOpen, minimized, onClose]);
-  const [rawTime, setLiveTime] = useState<number>(() => currentTime ?? 360);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-
-  // Subscribe to live simulation ticks
-  useEffect(() => {
-    if (!mapRef?.current?.subscribeAnim) return;
-    const unsub = mapRef.current.subscribeAnim((st) => {
-      setLiveTime(st.time);
-      setIsPlaying(st.isPlaying);
-    });
-    return unsub;
-  }, [mapRef]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
-
-  const stops = useMemo(() => {
-    if (!code || trainT === null || !schedulesData) return null;
-    return formatScheduleStops(schedulesData, stationTable, trainT);
-  }, [code, trainT, schedulesData, stationTable]);
-
-  // The stops on one monotonic clock, unrolled once (midnight rollovers).
-  const unrolled = useMemo(() => (stops ? unrollStops(stops) : null), [stops]);
-
-  // National mode has no origin row: the train's own first and last stops stand
-  // in for it (the same fields the origin row gives the header, the route line
-  // and the jump button).
-  const trainVM = useMemo<DepVM | ArrVM | null | undefined>(() => {
-    if (trainVMProp || !national || !unrolled || unrolled.stops.length < 2 || !code) return trainVMProp;
-    const first = unrolled.stops[0], last = unrolled.stops[unrolled.stops.length - 1];
-    const arrAbs = unrolled.day * 1440 + (last.arrMins >= 0 ? last.arrMins : unrolled.prev);
-    const dep = first.depMins >= 0 ? first.depMins : 0;
-    return {
-      code,
-      cls: trainRow?.class ?? code.charAt(0),
-      ci: trainRow?.ci ?? 7,
-      dep: first.dep,
-      arr: last.arr,
-      depMins: dep,
-      arrMins: arrAbs,
-      dur: Math.max(0, arrAbs - dep),
-      fsZh: first.stZh,
-      fsEn: first.stEn,
-      tsZh: last.stZh,
-      tsEn: last.stEn,
-    } as unknown as DepVM;
-  }, [trainVMProp, national, unrolled, code, trainRow]);
-
-  // Identify the station corresponding to the currently selected city (e.g. Guangzhou, Wuhan, Beijing)
-  const originStationZh = trainVM
-    ? (trainVM.fsZh || trainVM.tsZh || "")
-    : "";
-
-  const matchesOrigin = useCallback(
-    (s: { stZh: string; stEn: string }) =>
-      !!(
-        (originStationZh && (s.stZh === originStationZh || s.stEn === originStationZh)) ||
-        (originCityZh && (s.stZh === originCityZh || s.stZh.startsWith(originCityZh))) ||
-        (originCityEn &&
-          (s.stEn.toLowerCase() === originCityEn.toLowerCase() ||
-            s.stEn.toLowerCase().startsWith(originCityEn.toLowerCase())))
-      ),
-    [originStationZh, originCityZh, originCityEn],
-  );
-
-  const originStop = useMemo(() => {
-    if (!stops || national) return null; // national mode has no selected origin
-    return stops.find(matchesOrigin) || null;
-  }, [stops, national, matchesOrigin]);
-
-  // Align schedule stops chronologically and anchor to the selected trainVM's simulation departure/arrival
-  const alignedStops = useMemo<AlignedStop[] | null>(() => {
-    if (!unrolled || unrolled.stops.length === 0) return null;
-    const unrolledStops = unrolled.stops;
-
-    // The anchor stop is the selected station/city
-    const anchorIdx = trainVM ? unrolledStops.findIndex(matchesOrigin) : -1;
-
-    let timeShift = 0;
-    if (anchorIdx >= 0 && trainVM) {
-      const anchor = unrolledStops[anchorIdx];
-      const isArrVM = "fcIdx" in trainVM;
-      if (isArrVM && anchor.unrolledArr >= 0) {
-        timeShift = trainVM.arrMins - anchor.unrolledArr;
-      } else if (anchor.unrolledDep >= 0) {
-        timeShift = trainVM.depMins - anchor.unrolledDep;
-      }
-    }
-
-    return unrolledStops.map((s) => ({
-      ...s,
-      simArrMins: s.unrolledArr >= 0 ? s.unrolledArr + timeShift : -1,
-      simDepMins: s.unrolledDep >= 0 ? s.unrolledDep + timeShift : -1,
-    }));
-  }, [unrolled, trainVM, matchesOrigin]);
-
-  // The national clock wraps every 24 h: take the run's occurrence at or after
-  // its start (a run past midnight is then still on the line after 00:00);
-  // between the end and the next start the train waits for tomorrow's departure.
-  const liveTime = useMemo(() => {
-    if (!national || !alignedStops || alignedStops.length === 0) return rawTime;
-    const first = alignedStops[0].simDepMins, last = alignedStops[alignedStops.length - 1].simArrMins;
-    const t = rawTime + 1440 * Math.ceil((first - rawTime) / 1440);
-    return t > last ? t - 1440 : t;
-  }, [national, alignedStops, rawTime]);
-
-  // Determine current active trip status
-  const currentStatus = useMemo(() => tripStatus(alignedStops, liveTime), [alignedStops, liveTime]);
-
-  // In the origin view the journey runs from the selected origin's stop (the
-  // stops before it are still listed); in national mode, from the first stop.
-  const startIdx =
-    originStop && alignedStops ? Math.max(0, alignedStops.findIndex((s) => s.stIdx === originStop.stIdx)) : 0;
-  const overallProgress = useMemo(() => {
-    if (!alignedStops || alignedStops.length === 0) return 0;
-    const first = alignedStops[startIdx];
-    const last = alignedStops[alignedStops.length - 1];
-    const totalTrip = Math.max(1, last.simArrMins - first.simDepMins);
-    return Math.max(0, Math.min(1, (liveTime - first.simDepMins) / totalTrip));
-  }, [alignedStops, liveTime, startIdx]);
-
-  const legProgress = useMemo(() => {
-    if (!currentStatus || currentStatus.state !== "transit" || !alignedStops) return 0;
-    const curr = alignedStops[currentStatus.fromIdx];
-    const next = alignedStops[currentStatus.toIdx];
-    const legDur = Math.max(1, next.simArrMins - curr.simDepMins);
-    return Math.max(0, Math.min(1, (liveTime - curr.simDepMins) / legDur));
-  }, [currentStatus, alignedStops, liveTime]);
-
-  // The timetable scrolls; the footer says which stops are in view, and the
-  // list opens on the train's current position.
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [win, setWin] = useState<[number, number]>([1, 1]);
-  const rowTop = (el: HTMLElement, r: HTMLElement) =>
-    r.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-  const updateWindow = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    let a = 0, b = 0;
-    el.querySelectorAll<HTMLElement>("tr[data-stop]").forEach((r) => {
-      const mid = rowTop(el, r) + r.offsetHeight / 2;
-      if (mid >= el.scrollTop + head && mid <= el.scrollTop + el.clientHeight) {
-        const i = Number(r.dataset["stop"]) + 1;
-        if (!a) a = i;
-        b = i;
-      }
-    });
-    if (a) setWin((w) => (w[0] === a && w[1] === b ? w : [a, b]));
-  };
-  const openedOn = useRef<string | null>(null);
-  const focusIdx = !currentStatus
-    ? 0
-    : currentStatus.state === "stopped"
-      ? currentStatus.stopIdx
-      : currentStatus.state === "transit"
-        ? currentStatus.fromIdx
-        : currentStatus.state === "post" && alignedStops
-          ? alignedStops.length - 1
-          : 0;
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !alignedStops || openedOn.current === code) {
-      updateWindow();
-      return;
-    }
-    openedOn.current = code;
-    // Start the window two stops above the current one, its first row flush
-    // under the sticky column header (not cut by it).
-    const row = el.querySelector<HTMLElement>(`tr[data-stop="${Math.max(0, focusIdx - 2)}"]`);
-    const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    if (row) el.scrollTop = Math.max(0, rowTop(el, row) - head);
-    updateWindow();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, alignedStops, minimized]);
+  useCloseWithTimeline(timelineOpen, minimized, onClose);
+  const { rawTime, isPlaying } = useLiveAnim(mapRef, currentTime);
+  useEscape(onClose);
+  const m = useScheduleModel({
+    code,
+    trainT,
+    trainRow,
+    schedulesData,
+    stationTable,
+    trainVMProp,
+    national,
+    originCityZh,
+    originCityEn,
+    rawTime,
+  });
+  const { trainVM, originStop, alignedStops, liveTime, currentStatus: st, startIdx } = m;
+  const { scrollRef, win, updateWindow } = useStopWindow(code, alignedStops, st, minimized);
 
   if (!code) return null;
 
   const cls = trainVM ? trainVM.cls : code.charAt(0);
-  const isHighSpeed = cls === "G" || cls === "D" || cls === "C";
-  const legDist = (km: number) =>
-    unit === "mi" ? `${(km * 0.621371).toFixed(1)} mi` : `${km} km`;
 
   // Minimized floating train card (not modal: the map stays usable)
   if (minimized) {
-    const st = alignedStops;
-    const nm = (i: number) => (st ? stationName(st[i].stZh, st[i].stEn, "zh-en") : "");
-    let state: TrainCardState = "en-route";
-    let leg = "";
-    if (currentStatus && st) {
-      if (currentStatus.state === "transit") {
-        leg = `${nm(currentStatus.fromIdx)} → ${nm(currentStatus.toIdx)}`;
-      } else if (currentStatus.state === "stopped") {
-        state = "stopped";
-        leg = nm(currentStatus.stopIdx);
-      } else if (currentStatus.state === "pre") {
-        state = "not-departed";
-        leg = `departs ${st[0].dep}`;
-      } else {
-        state = "arrived";
-        leg = nm(st.length - 1);
-      }
-    }
+    const card = cardSummary(code, alignedStops, st, trainVM);
     return (
       <TrainCard
         code={code}
-        route={
-          trainVM
-            ? `${stationName(trainVM.fsZh || "", trainVM.fsEn, "zh-en")} → ${stationName(trainVM.tsZh || "", trainVM.tsEn, "zh-en")}`
-            : st && st.length > 1
-              ? `${nm(0)} → ${nm(st.length - 1)}`
-              : code
-        }
-        state={state}
-        leg={leg}
+        route={card.route}
+        state={card.state}
+        leg={card.leg}
         band={cardBand(trainVM ? trainVM.dur : 0, style)}
         isolated={isIsolated}
         onTimetable={() => setMinimized(false)}
@@ -301,138 +107,49 @@ export default function TrainScheduleModal({
   const n = alignedStops ? alignedStops.length : 0;
   const firstStop = alignedStops && n > 0 ? alignedStops[startIdx] : null;
   const lastStop = alignedStops && n > 0 ? alignedStops[n - 1] : null;
-  const pct = Math.round(overallProgress * 100);
-  const nameOf = (s: { stZh: string; stEn: string }) => stationName(s.stZh, s.stEn, "en-zh");
-  // The class badge and the number: "T145" -> T + 145; a plain train has no letter.
-  const badge = cls === "plain" ? "普" : cls;
-  const number = code.startsWith(cls) && cls !== "plain" ? code.slice(cls.length) : code;
-  // Where each stop sits along the journey (0..1), for the progress bar ticks.
-  const total = firstStop && lastStop ? Math.max(1, lastStop.simArrMins - firstStop.simDepMins) : 1;
-  const ticks = alignedStops
-    ? alignedStops.slice(startIdx + 1, -1).map((s) => (Math.max(s.simArrMins, s.simDepMins) - (firstStop?.simDepMins ?? 0)) / total)
-    : [];
-  // The "now" block's state, honestly: before departure, at a station, between stops, arrived.
-  const st = currentStatus;
-  const now = (() => {
-    if (!alignedStops || !firstStop || !lastStop) return null;
-    const dest = `Arrives ${lastStop.stEn || lastStop.stZh} ${lastStop.arr}`;
-    if (!st || st.state === "pre") {
-      const run0 = alignedStops[0];
-      const wait = Math.max(0, Math.round(run0.simDepMins - liveTime));
-      return { label: "Not yet departed", title: nameOf(run0), sub: `Leaves ${run0.dep} · in ${fmtDurationWords(wait)}`, pct: 0 };
-    }
-    if (st.state === "post") return { label: "Arrived", title: nameOf(lastStop), sub: `Arrived ${lastStop.arr}`, pct: 100 };
-    if (st.state === "stopped") {
-      const s = alignedStops[st.stopIdx];
-      return { label: "At station", title: nameOf(s), sub: `${st.text.split(" · ")[1] ?? ""} · ${dest}`, pct };
-    }
-    const a = alignedStops[st.fromIdx], b = alignedStops[st.toIdx];
-    return { label: "En route", title: `${nameOf(a)} → ${nameOf(b)}`, sub: `${dest} · in ${st.finalEtaStr}`, pct };
-  })();
+  const pct = Math.round(m.overallProgress * 100);
+  const now = alignedStops && firstStop && lastStop ? nowBlock(alignedStops, lastStop, st, liveTime, pct) : null;
+  // Jump-to-time: "Play from origin" opens the train card (the map stays unobscured).
+  const playFrom = (vm: TrainVM) => () => {
+    if (onPlayFrom) {
+      onPlayFrom(vm.depMins);
+      setMinimized(true);
+    } else onJumpToTime?.(vm.depMins);
+  };
 
   return (
-    <ModalShell
-      className={"tsm-dialog sg" + (isIsolated ? " is-isolated" : "")}
-      titleId={titleId}
-      onClose={onClose}
-    >
-      <header className="sg-head">
-        <span className={"sg-badge" + (isHighSpeed ? " is-hs" : "")} aria-hidden="true">{badge}</span>
-        <span className="sg-num">{number}</span>
-        <div className="sg-title-block">
-          <h2 className="sg-title" id={titleId}>
-            {trainVM ? `${stationName(trainVM.fsZh, trainVM.fsEn, "en-zh")} → ${stationName(trainVM.tsZh, trainVM.tsEn, "en-zh")}` : `Train ${code}`}
-          </h2>
-          <p className="sg-sub">
-            {trainVM ? (
-              <>
-                Dep <b>{trainVM.dep}</b> · Arr <b>{trainVM.arr}</b> · {fmtDurationWords(trainVM.dur)}
-                {n > 0 ? ` · ${n} calling stops` : ""}
-              </>
-            ) : (
-              "Full station timetable"
-            )}
-          </p>
-          {trainRow?.days ? (
-            <p className="sg-sub">
-              Runs <RunsLabel days={trainRow.days} pattern={trainRow.pattern} calendar={calendar} />
-            </p>
-          ) : null}
-        </div>
-        <div className="sg-win">
-          <button type="button" onClick={() => setMinimized(true)} title="Minimize to floating HUD" aria-label="Minimize timetable">
-            –
-          </button>
-          <button type="button" onClick={onClose} title="Close (Esc)" aria-label="Close timetable">
-            ✕
-          </button>
-        </div>
-      </header>
+    <ModalShell className={"tsm-dialog sg" + (isIsolated ? " is-isolated" : "")} titleId={titleId} onClose={onClose}>
+      <ScheduleHeader
+        code={code}
+        titleId={titleId}
+        trainVM={trainVM}
+        trainRow={trainRow}
+        calendar={calendar}
+        n={n}
+        {...badgeAndNumber(cls, code)}
+        onMinimize={() => setMinimized(true)}
+        onClose={onClose}
+      />
 
       {(onToggleIsolate || (trainVM && (onPlayFrom || onJumpToTime))) && direction !== "in" && (
-        <div className="sg-actions">
-          {onToggleIsolate && (
-            <button type="button" className={"sg-btn" + (isIsolated ? " is-on" : "")} onClick={() => onToggleIsolate(code)}>
-              {isIsolated ? "✕ Show all trains" : "◎ Isolate on map"}
-            </button>
-          )}
-          {trainVM && (onPlayFrom || onJumpToTime) && (
-            <button
-              type="button"
-              className="sg-btn is-primary"
-              onClick={() => {
-                if (onPlayFrom) {
-                  onPlayFrom(trainVM.depMins);
-                  setMinimized(true); // the train card; the map stays unobscured
-                } else onJumpToTime?.(trainVM.depMins);
-              }}
-              title={`Start the clock at ${trainVM.dep} and play`}
-            >
-              ▶ Play from origin · {trainVM.dep}
-            </button>
-          )}
-        </div>
+        <ScheduleActions
+          isIsolated={isIsolated}
+          onIsolate={onToggleIsolate ? () => onToggleIsolate(code) : undefined}
+          playFrom={trainVM && (onPlayFrom || onJumpToTime) ? { dep: trainVM.dep, onPlay: playFrom(trainVM) } : null}
+        />
       )}
 
-      {originStop && (
-        <div className="sg-origin">
-          <span className="sg-kicker">Your origin</span>
-          <span>
-            <b>{stationName(originStop.stZh, originStop.stEn, "en-zh")}</b>
-            {originStop.arr !== "—" ? ` · arr ${originStop.arr}` : ""} · dep {originStop.dep}
-            {originStop.dwellMins > 0 ? ` · ${originStop.dwellMins} min dwell` : ""}
-          </span>
-        </div>
-      )}
+      {originStop && <OriginLine originStop={originStop} />}
 
-      {direction !== "in" && now && firstStop && lastStop && (
-        <section className={"sg-now is-" + (st?.state ?? "pre")} aria-live={isPlaying ? "off" : "polite"}>
-          <div className="sg-now-row">
-            <div className="sg-now-text">
-              <div className="sg-kicker is-red">{now.label}</div>
-              <div className="sg-now-title">{now.title}</div>
-              <div className="sg-now-sub">{now.sub}</div>
-            </div>
-            <div className="sg-pct">
-              <b>{now.pct}</b>
-              <span>%</span>
-              <small>of journey</small>
-            </div>
-          </div>
-          <div className="sg-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={now.pct}>
-            <div className="sg-bar-fill" style={{ width: `${now.pct}%` }} />
-            <i className="sg-tick is-end" style={{ left: "0%" }} />
-            {ticks.map((t, i) => (
-              <i key={i} className="sg-tick" style={{ left: `${Math.max(0, Math.min(1, t)) * 100}%` }} />
-            ))}
-            <i className="sg-tick is-end" style={{ left: "100%" }} />
-            <i className="sg-bar-mark" style={{ left: `${now.pct}%` }} />
-          </div>
-          <div className="sg-bar-labels">
-            <span>{firstStop.dep} {firstStop.stEn || firstStop.stZh}</span>
-            <span>{lastStop.stEn || lastStop.stZh} {lastStop.arr}</span>
-          </div>
-        </section>
+      {direction !== "in" && now && firstStop && lastStop && alignedStops && (
+        <NowSection
+          now={now}
+          st={st}
+          isPlaying={isPlaying}
+          ticks={journeyTicks(alignedStops, startIdx)}
+          firstStop={firstStop}
+          lastStop={lastStop}
+        />
       )}
 
       <div className="sg-scroll" ref={scrollRef} onScroll={updateWindow}>
@@ -441,108 +158,15 @@ export default function TrainScheduleModal({
             {schedulesData ? "Schedule not available for this service." : "Loading the timetable…"}
           </div>
         ) : (
-          <table className="sg-table">
-            <thead>
-              <tr>
-                <th className="sg-c-idx">#</th>
-                <th className="sg-c-st">Station</th>
-                <th className="sg-c-n">Leg</th>
-                <th className="sg-c-n">Arr</th>
-                <th className="sg-c-n">Dep</th>
-                <th className="sg-c-n">Stop</th>
-              </tr>
-            </thead>
-            <tbody>
-              {alignedStops.flatMap((s, idx) => {
-                const isOriginCity = !!originStop && s.stIdx === originStop.stIdx;
-                const isCurrent = st?.state === "stopped" && st.stopIdx === idx;
-                const isPast = s.simDepMins >= 0 ? liveTime > s.simDepMins : liveTime >= s.simArrMins;
-                const isNext = st?.state === "transit" && st.toIdx === idx;
-                const jumpTime = s.simArrMins >= 0 ? s.simArrMins : s.simDepMins;
-                const rows = [
-                  <tr
-                    key={`stop-${idx}`}
-                    data-stop={idx}
-                    className={
-                      "sg-row" +
-                      (onJumpToTime ? " is-jumpable" : "") +
-                      (isOriginCity ? " is-origin" : "") +
-                      (isCurrent ? " is-current" : "") +
-                      (isNext ? " is-next" : "") +
-                      (isPast && !isCurrent ? " is-past" : "")
-                    }
-                    onClick={() => {
-                      if (onJumpToTime) onJumpToTime(Math.max(0, jumpTime));
-                    }}
-                    title={onJumpToTime ? `Jump the simulation to ${stationName(s.stZh, s.stEn, "zh-paren")} (${s.arr !== "—" ? s.arr : s.dep})` : undefined}
-                  >
-                    <td className="sg-c-idx">
-                      {isNext ? <span className="sg-next-mark">▶</span> : isPast || isCurrent ? <span className="sg-check">✓</span> : idx + 1}
-                    </td>
-                    <td className="sg-c-st">
-                      {(() => {
-                        // The station name doubles as the keyboard path to "jump the
-                        // simulation to this stop" (a real button; the row click stays).
-                        const name = (
-                          <>
-                            <span className="sg-zh">
-                              {s.stZh}
-                              {isOriginCity && <span className="sg-chip is-solid">Your origin</span>}
-                              {isCurrent && <span className="sg-chip">At station</span>}
-                              {isNext && <span className="sg-chip">Next stop · {st?.state === "transit" ? st.eta : 0} min</span>}
-                            </span>
-                            {s.stEn && s.stEn !== s.stZh && <span className="sg-en">{s.stEn}</span>}
-                          </>
-                        );
-                        return onJumpToTime ? (
-                          <button
-                            type="button"
-                            className="sg-jump-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onJumpToTime(Math.max(0, jumpTime));
-                            }}
-                          >
-                            {name}
-                          </button>
-                        ) : (
-                          name
-                        );
-                      })()}
-                    </td>
-                    <td className="sg-c-n">{idx > 0 && (s.legKm ?? 0) > 0 ? legDist(s.legKm!) : "—"}</td>
-                    <td className="sg-c-n">{s.arr}</td>
-                    <td className="sg-c-n is-dep">{s.dep}</td>
-                    <td className="sg-c-n sg-dwell">{s.dwellMins > 0 ? `${s.dwellMins} min` : "—"}</td>
-                  </tr>,
-                ];
-                // Between the last stop passed and the next: where the train is on this leg.
-                if (st?.state === "transit" && st.fromIdx === idx && idx < n - 1) {
-                  const next = alignedStops[idx + 1];
-                  const lp = Math.round(legProgress * 100);
-                  rows.push(
-                    <tr key={`now-${idx}`} className="sg-legrow">
-                      <td colSpan={6}>
-                        <div className="sg-leg-head">
-                          <span className="sg-kicker is-red">
-                            Now{(next.legKm ?? 0) > 0 ? ` · ${legDist(next.legKm!)} leg` : ""}
-                          </span>
-                          <span>
-                            <b>{lp}%</b> · {fmtDurationWords(st.eta)} to {next.stEn || next.stZh}
-                          </span>
-                        </div>
-                        <div className="sg-bar is-leg">
-                          <div className="sg-bar-fill" style={{ width: `${lp}%` }} />
-                          <i className="sg-bar-mark" style={{ left: `${lp}%` }} />
-                        </div>
-                      </td>
-                    </tr>,
-                  );
-                }
-                return rows;
-              })}
-            </tbody>
-          </table>
+          <StopTable
+            stops={alignedStops}
+            originStop={originStop}
+            st={st}
+            liveTime={liveTime}
+            legProgress={m.legProgress}
+            unit={unit}
+            onJumpToTime={onJumpToTime}
+          />
         )}
       </div>
 
@@ -551,38 +175,5 @@ export default function TrainScheduleModal({
         <span>{n > 0 ? `Stops ${win[0]} to ${Math.min(win[1], n)} of ${n}` : ""}</span>
       </footer>
     </ModalShell>
-  );
-}
-
-/* The modal frame: backdrop (click closes), a labelled aria-modal dialog,
-   focus moved in on open, Tab kept inside and focus restored on close. */
-function ModalShell({
-  className,
-  titleId,
-  onClose,
-  children,
-}: {
-  className: string;
-  titleId: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const { onKeyDown } = useDialogFocus(ref);
-  return (
-    <div className="tsm-backdrop" onClick={onClose}>
-      <div
-        ref={ref}
-        className={className}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
-    </div>
   );
 }

@@ -1,17 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { RefObject } from "react";
-import type {
-  CityPointVM,
-  DestVM,
-  Direction,
-  DistBinFilter,
-  DistUnit,
-  DurBinFilter,
-  OriginVM,
-  SrcVM,
-} from "../types";
-import { FLOW_CLASSES, filterOrigin } from "../lib";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import type { Dispatch, RefObject } from "react";
+import type { CityPointVM, Direction, DistUnit, OriginVM } from "../types";
+import { FLOW_CLASSES, asDest, asSrc, filterOrigin } from "../lib";
 import type { MapApi } from "../components/MapHost";
+import { emptyFilters, filtersReducer } from "./filters";
+import type { FilterAction } from "./filters";
 
 /* Selection state: the selected / isolated train, the class + histogram
    filters, and the pinned city panel. */
@@ -39,117 +32,21 @@ export function useTrainSelection() {
   };
 }
 
-/* Class and histogram filters. The single-value (`selectedHour`, ...) and
-   multi-value (`selectedHours`, ...) forms coexist because the histograms
-   and the table drive them separately; `hours` / `distBins` / `durBins`
-   are the effective lists the map and filter bar read. */
+/* Class and histogram filters: one `FilterState` behind a reducer
+   (./filters). `hours` / `distBins` / `durBins` are the lists the map and
+   filter bar read; `viewCur` is the current origin with the filters applied. */
 export function useFilters(cur: OriginVM | null, distUnit: DistUnit) {
-  const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
-  const [selectedHour, setSelectedHour] = useState<number | null>(null);
-  const [selectedHours, setSelectedHours] = useState<number[]>([]);
-  const [selectedDistBin, setSelectedDistBin] =
-    useState<DistBinFilter | null>(null);
-  const [selectedDistBins, setSelectedDistBins] = useState<DistBinFilter[]>([]);
-  const [selectedDurBin, setSelectedDurBin] = useState<DurBinFilter | null>(
-    null,
-  );
-  const [selectedDurBins, setSelectedDurBins] = useState<DurBinFilter[]>([]);
-  const [selectedTrainCodes, setSelectedTrainCodes] = useState<string[]>([]);
-
-  const hours = useMemo(
-    () =>
-      selectedHours.length > 0
-        ? selectedHours
-        : selectedHour !== null
-          ? [selectedHour]
-          : [],
-    [selectedHours, selectedHour],
-  );
-  const distBins = useMemo(
-    () =>
-      selectedDistBins.length > 0
-        ? selectedDistBins
-        : selectedDistBin
-          ? [selectedDistBin]
-          : [],
-    [selectedDistBins, selectedDistBin],
-  );
-  const durBins = useMemo(
-    () =>
-      selectedDurBins.length > 0
-        ? selectedDurBins
-        : selectedDurBin
-          ? [selectedDurBin]
-          : [],
-    [selectedDurBins, selectedDurBin],
-  );
+  const [filters, dispatch] = useReducer(filtersReducer, undefined, emptyFilters);
+  const { classes, hours, distBins, durBins, trainCodes } = filters;
 
   const viewCur: OriginVM | null = useMemo(
-    () =>
-      cur
-        ? filterOrigin(cur, {
-            classes: selectedClasses,
-            hours,
-            distBins,
-            durBins,
-            trainCodes: selectedTrainCodes,
-            unit: distUnit,
-          })
-        : null,
-    [cur, selectedClasses, hours, distBins, durBins, selectedTrainCodes, distUnit],
+    () => (cur ? filterOrigin(cur, { classes, hours, distBins, durBins, trainCodes, unit: distUnit }) : null),
+    [cur, classes, hours, distBins, durBins, trainCodes, distUnit],
   );
 
-  const clearFilters = () => {
-    setSelectedClasses([]);
-    setSelectedHour(null);
-    setSelectedHours([]);
-    setSelectedDistBin(null);
-    setSelectedDistBins([]);
-    setSelectedDurBin(null);
-    setSelectedDurBins([]);
-    setSelectedTrainCodes([]);
-  };
+  const hasHistFilter = hours.length > 0 || distBins.length > 0 || durBins.length > 0 || trainCodes.length > 0;
 
-  const toggleClass = (cls: string) => {
-    setSelectedClasses((prev) =>
-      prev.includes(cls) ? prev.filter((c) => c !== cls) : [...prev, cls],
-    );
-  };
-
-  const hasHistFilter =
-    selectedHour !== null ||
-    selectedHours.length > 0 ||
-    selectedDistBin !== null ||
-    selectedDistBins.length > 0 ||
-    selectedDurBin !== null ||
-    selectedDurBins.length > 0 ||
-    selectedTrainCodes.length > 0;
-
-  return {
-    selectedClasses,
-    setSelectedClasses,
-    selectedHour,
-    setSelectedHour,
-    selectedHours,
-    setSelectedHours,
-    selectedDistBin,
-    setSelectedDistBin,
-    selectedDistBins,
-    setSelectedDistBins,
-    selectedDurBin,
-    setSelectedDurBin,
-    selectedDurBins,
-    setSelectedDurBins,
-    selectedTrainCodes,
-    setSelectedTrainCodes,
-    hours,
-    distBins,
-    durBins,
-    viewCur,
-    clearFilters,
-    toggleClass,
-    hasHistFilter,
-  };
+  return { filters, dispatch, hours, distBins, durBins, viewCur, hasHistFilter };
 }
 
 /* The pinned city panel (destinations outbound, sources inbound). Pinning
@@ -162,7 +59,7 @@ export function useCityPanel({
   direction,
   outTablesReady,
   inTablesReady,
-  setSelectedClasses,
+  dispatchFilters,
   mapRef,
   national = false,
 }: {
@@ -171,7 +68,7 @@ export function useCityPanel({
   direction: Direction;
   outTablesReady: boolean;
   inTablesReady: boolean;
-  setSelectedClasses: (f: (prev: string[]) => string[]) => void;
+  dispatchFilters: Dispatch<FilterAction>;
   mapRef: RefObject<MapApi | null>;
   national?: boolean | undefined;
 }) {
@@ -200,18 +97,17 @@ export function useCityPanel({
     }
 
     if (panelCity) {
-      const baseList: CityPointVM[] =
-        direction === "out" ? cur.dests : cur.srcs;
+      const baseList: CityPointVM[] = direction === "out" ? cur.dests : cur.srcs;
       const baseCity = baseList.find((c) => c.idx === panelCity.idx);
       if (direction === "out" && outTablesReady && baseCity) {
         const set = new Set<string>();
-        for (const c of (baseCity as DestVM).calls) {
+        for (const c of asDest(baseCity).calls) {
           if (c.dep) set.add(FLOW_CLASSES[c.dep.ci]);
         }
         return set;
       } else if (direction === "in" && inTablesReady && baseCity) {
         const set = new Set<string>();
-        for (const c of (baseCity as SrcVM).inCalls) {
+        for (const c of asSrc(baseCity).inCalls) {
           if (c.arr) set.add(FLOW_CLASSES[c.arr.ci]);
         }
         return set;
@@ -224,11 +120,8 @@ export function useCityPanel({
 
   // A class that the new origin / city does not have drops out of the filter.
   useEffect(() => {
-    setSelectedClasses((prev) => {
-      const next = prev.filter((c) => availableClasses.has(c));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [availableClasses, setSelectedClasses]);
+    dispatchFilters({ type: "retainClasses", available: availableClasses });
+  }, [availableClasses, dispatchFilters]);
 
   /* ---------- pinned city follows view-model rebuilds ---------- */
   // Pinning a city keeps that city's view-model object; when a staged
@@ -236,20 +129,18 @@ export function useCityPanel({
   // at the fresh object for the same city.
   useEffect(() => {
     if (!viewCur || !panelCity) return;
-    const list: CityPointVM[] =
-      direction === "out" ? viewCur.dests : viewCur.srcs;
+    const list: CityPointVM[] = direction === "out" ? viewCur.dests : viewCur.srcs;
     const fresh = list.find((c) => c.idx === panelCity.idx);
     if (fresh) {
       if (fresh !== panelCity) setPanelCity(fresh);
     } else if (cur && panelCity.trains !== 0) {
-      const baseList: CityPointVM[] =
-        direction === "out" ? cur.dests : cur.srcs;
+      const baseList: CityPointVM[] = direction === "out" ? cur.dests : cur.srcs;
       const base = baseList.find((c) => c.idx === panelCity.idx);
       if (base) {
         setPanelCity(
           direction === "out"
             ? ({
-                ...(base as DestVM),
+                ...base,
                 trains: 0,
                 fast: 0,
                 endpoint: 0,
@@ -257,7 +148,7 @@ export function useCityPanel({
                 calls: [],
               } as CityPointVM)
             : ({
-                ...(base as SrcVM),
+                ...base,
                 trains: 0,
                 fast: 0,
                 endpoint: 0,

@@ -1,10 +1,4 @@
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { OriginVM } from "../types";
 import { createMapCtx } from "./map/context";
 import type { MapApi, Props } from "./map/context";
@@ -167,12 +161,7 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = canvas.getBoundingClientRect();
-      zoomAt(
-        M,
-        e.clientX - r.left,
-        e.clientY - r.top,
-        Math.exp(-e.deltaY * 0.0016),
-      );
+      zoomAt(M, e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0016));
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -241,9 +230,7 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
     resize(M);
     notifyAnimListeners(M);
     setSwitching(true);
-    const raf = requestAnimationFrame(() =>
-      requestAnimationFrame(() => setSwitching(false)),
-    );
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => setSwitching(false)));
     return () => cancelAnimationFrame(raf);
   }, [M, props.cur]);
 
@@ -320,41 +307,41 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
       />
       {(!cur || inLoading || loadError || reloading || deckState !== "ready") && (
         <div id="loading" className={cur && !onRetry ? "is-passive" : undefined}>
-          {reloading
-            ? RELOAD_NOTICE
-            : loadError
-            ? (
-                <span>
-                  {loadError.startsWith("The national")
-                    ? loadError
-                    : "The timetable data could not be loaded (" + loadError + ")."}
-                  {onRetry && (
-                    <button
-                      type="button"
-                      onClick={onRetry}
-                      className="mc-btn"
-                      style={{
-                        marginLeft: 8,
-                        padding: "2px 8px",
-                        fontSize: "12px",
-                        cursor: "pointer",
-                        borderRadius: "4px",
-                        display: "inline-block",
-                        verticalAlign: "middle",
-                      }}
-                    >
-                      Retry
-                    </button>
-                  )}
-                </span>
-              )
-            : deckState === "nowebgl"
-            ? "This map needs WebGL2, which is not available in this browser. The tables and panels still work."
-            : deckState === "error"
-            ? "The map renderer could not be loaded. Please reload the page."
-            : deckState === "loading" && cur
-            ? "Loading the map renderer…"
-            : "Unfolding the timetable…"}
+          {reloading ? (
+            RELOAD_NOTICE
+          ) : loadError ? (
+            <span>
+              {loadError.startsWith("The national")
+                ? loadError
+                : "The timetable data could not be loaded (" + loadError + ")."}
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mc-btn"
+                  style={{
+                    marginLeft: 8,
+                    padding: "2px 8px",
+                    fontSize: "12px",
+                    cursor: "pointer",
+                    borderRadius: "4px",
+                    display: "inline-block",
+                    verticalAlign: "middle",
+                  }}
+                >
+                  Retry
+                </button>
+              )}
+            </span>
+          ) : deckState === "nowebgl" ? (
+            "This map needs WebGL2, which is not available in this browser. The tables and panels still work."
+          ) : deckState === "error" ? (
+            "The map renderer could not be loaded. Please reload the page."
+          ) : deckState === "loading" && cur ? (
+            "Loading the map renderer…"
+          ) : (
+            "Unfolding the timetable…"
+          )}
         </div>
       )}
       {/* Ruler-tick strips on the map's left and right edges: decoration,
@@ -362,12 +349,7 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
       <div className="map-ruler is-left" aria-hidden="true" />
       <div className="map-ruler is-right" aria-hidden="true" />
       <div id="tooltip" role="status" ref={tooltipRef}></div>
-      <div
-        id="scalebar"
-        ref={scaleWrapRef}
-        aria-hidden="true"
-        style={{ display: "none" }}
-      >
+      <div id="scalebar" ref={scaleWrapRef} aria-hidden="true" style={{ display: "none" }}>
         <div className="sb-label" ref={scaleLabelRef}></div>
         <div className="sb-bar" ref={scaleBarRef}></div>
       </div>

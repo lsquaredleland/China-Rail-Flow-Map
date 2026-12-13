@@ -11,9 +11,10 @@
 //
 // Usage: paths [--osm <path>] [--pairs <path>] [--stations <path>] [--out <path>]
 #[path = "../graph.rs"]
-// Shared routing module (src/graph.rs): each bin uses a different subset,
-// so per-bin dead-code warnings for the unused parts are expected.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "shared routing module (src/graph.rs): each bin uses a different subset"
+)]
 mod graph;
 use graph::{astar_path, build_graph, dijkstra_parents, hav, reconstruct, Graph};
 use serde_json::Value;
@@ -55,7 +56,7 @@ fn snap_fn<'a>(
                     if let Some(nodes) = grid.get(&(cx + dx, cy + dy)) {
                         for &n in nodes {
                             let d = hav(pt, g.coords[n as usize]);
-                            if best.map(|(bd, _)| d < bd).unwrap_or(true) {
+                            if best.is_none_or(|(bd, _)| d < bd) {
                                 best = Some((d, n));
                             }
                         }
@@ -63,7 +64,7 @@ fn snap_fn<'a>(
                 }
             }
             if let Some((bd, _)) = best {
-                if bd < (ring as f64) * 1.5 {
+                if bd < f64::from(ring) * 1.5 {
                     break;
                 }
             }
@@ -115,7 +116,10 @@ fn main() {
     // per-train chosen clusters instead ----
     let st: Value =
         serde_json::from_str(&std::fs::read_to_string(&stations_path).unwrap()).unwrap();
-    #[allow(clippy::needless_range_loop)]
+    #[expect(
+        clippy::needless_range_loop,
+        reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+    )]
     fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
         let n = pts.len();
         let mut parent: Vec<usize> = (0..n).collect();
@@ -208,12 +212,9 @@ fn main() {
         let from = p["from"].as_str().unwrap().to_string();
         let to = p["to"].as_str().unwrap().to_string();
         let chord = p["chord_km"].as_f64().unwrap_or(0.0);
-        let (ca, cb) = match (clusters.get(&from), clusters.get(&to)) {
-            (Some(a), Some(b)) => (a, b),
-            _ => {
-                no_pts += 1;
-                continue;
-            }
+        let (Some(ca), Some(cb)) = (clusters.get(&from), clusters.get(&to)) else {
+            no_pts += 1;
+            continue;
         };
         // choose the cluster combo whose crow-flies distance matches
         // chord; if any combo's endpoints both snap to the graph, restrict
@@ -225,12 +226,12 @@ fn main() {
         for &a in ca {
             for &b in cb {
                 let err = (hav(a, b) - chord).abs();
-                if best.map(|(e, _, _)| err < e).unwrap_or(true) {
+                if best.is_none_or(|(e, _, _)| err < e) {
                     best = Some((err, a, b));
                 }
                 if snap(a).is_some()
                     && snap(b).is_some()
-                    && best_snapping.map(|(e, _, _)| err < e).unwrap_or(true)
+                    && best_snapping.is_none_or(|(e, _, _)| err < e)
                 {
                     best_snapping = Some((err, a, b));
                 }
@@ -242,7 +243,7 @@ fn main() {
                 .as_array()
                 .map(|a| {
                     a.iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                        .filter_map(|v| v.as_str().map(std::string::ToString::to_string))
                         .collect()
                 })
                 .unwrap_or_default(),
@@ -316,9 +317,8 @@ fn main() {
         let mut run = 0u32;
         let mut out = Vec::new();
         for &i in idxs {
-            let (a, b) = match snaps[i] {
-                (Some(a), Some(b)) => (a, b),
-                _ => continue,
+            let (Some(a), Some(b)) = snaps[i] else {
+                continue;
             };
             let radius = (pairs[i].chord * 1.2 + 15.0).min(130.0);
             run += 1;
@@ -357,7 +357,7 @@ fn main() {
                                 let gap = hav(cu, g.coords[v as usize]);
                                 if gap <= 10.0 {
                                     let total = du + gap + dv;
-                                    if best.map(|(bt, _, _, _)| total < bt).unwrap_or(true) {
+                                    if best.is_none_or(|(bt, _, _, _)| total < bt) {
                                         best = Some((total, gap, u, v));
                                     }
                                 }
@@ -399,7 +399,10 @@ fn main() {
             .or_default()
             .push(i);
     }
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+    )]
     fn stitch(
         pairs: &[Pair],
         results: &[Option<Segs>],

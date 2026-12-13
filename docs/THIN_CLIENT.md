@@ -48,7 +48,7 @@ on 2026-10-25).
 
 - **Rule 1 holds for facts about the data, and the code already mostly obeys it.** Routing,
   section geometry, flow counts, per-train paths, stop positions, chord legs and the national
-  table are all Rust (`pipeline/analyze/src/bin/atlas.rs`, `flows.rs train_edges` as the one
+  table are all Rust (`pipeline/analyze/src/atlas/`, `flows.rs train_edges` as the one
   counting rule). The client never routes or counts from scratch in the common path.
 - **Rule 2 holds without qualification.** `lib/mapModel.ts`, `labels.ts`, `pick.ts`,
   `camera.ts`, `tooltip.ts` are functions of selection, camera and clock. None of it could be

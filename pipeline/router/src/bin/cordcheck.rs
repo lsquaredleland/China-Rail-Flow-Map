@@ -23,7 +23,7 @@ fn decode(s: &str) -> Vec<[f64; 2]> {
     let next = |i: &mut usize| -> i64 {
         let (mut r, mut sh) = (0i64, 0);
         loop {
-            let c = b[*i] as i64 - 63;
+            let c = i64::from(b[*i]) - 63;
             *i += 1;
             r |= (c & 0x1f) << sh;
             sh += 5;
@@ -103,15 +103,18 @@ fn main() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(0.5);
     let project = PathBuf::from(argval("--project").unwrap_or_else(|| ".".into()));
-    let data = argval("--data").map(PathBuf::from).unwrap_or_else(|| {
-        if let Ok(d) = std::env::var("CRFM_DATA_DIR") {
-            PathBuf::from(d)
-        } else if PathBuf::from("data").exists() {
-            PathBuf::from("data")
-        } else {
-            PathBuf::from("../data")
-        }
-    });
+    let data = argval("--data").map_or_else(
+        || {
+            if let Ok(d) = std::env::var("CRFM_DATA_DIR") {
+                PathBuf::from(d)
+            } else if PathBuf::from("data").exists() {
+                PathBuf::from("data")
+            } else {
+                PathBuf::from("../data")
+            }
+        },
+        PathBuf::from,
+    );
 
     let st = atlas["station_table"].as_array().unwrap();
     let sname = |i: &Value| -> String {
@@ -161,13 +164,16 @@ fn main() {
     }
 
     // ---- which OSM track: nearest graph nodes + line names ----
-    let osm_path = argval("--osm").map(PathBuf::from).unwrap_or_else(|| {
-        if data.join("osm/china-rail.osm").exists() {
-            data.join("osm/china-rail.osm")
-        } else {
-            project.join("china-rail.osm")
-        }
-    });
+    let osm_path = argval("--osm").map_or_else(
+        || {
+            if data.join("osm/china-rail.osm").exists() {
+                data.join("osm/china-rail.osm")
+            } else {
+                project.join("china-rail.osm")
+            }
+        },
+        PathBuf::from,
+    );
     let g: Graph = graph::build(&osm_path, &config::get().network);
     let fine = FineIndex::new(&g);
     let mut node_sets: Vec<HashSet<u32>> = Vec::new();
@@ -256,7 +262,7 @@ fn main() {
                     s.as_array()
                         .unwrap()
                         .iter()
-                        .filter_map(|x| x.as_u64())
+                        .filter_map(serde_json::Value::as_u64)
                         .collect()
                 })
                 .collect();
@@ -297,8 +303,7 @@ fn main() {
                 .any(|e| e.flags & graph::F_HSR != 0)
         })
         .min_by(|a, b| hav(g.coords[*a as usize], at).total_cmp(&hav(g.coords[*b as usize], at)))
-        .map(|v| g.coords[v as usize])
-        .unwrap_or(at);
+        .map_or(at, |v| g.coords[v as usize]);
     println!(
         "probe snapped {:.0} m to track at {snap_at:?}",
         hav(snap_at, at) * 1000.0

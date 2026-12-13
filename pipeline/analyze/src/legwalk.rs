@@ -247,7 +247,10 @@ pub struct RowPath {
 /// reversal at a station, a turn-back onto a branch) is drawn as a piece
 /// on that section instead of the whole section again, so the path stays
 /// continuous. The row's set of flow sections does not change.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn row_path<'g>(
     leg_keys: &[(String, String, String)],
     leg_fwd: &[bool],
@@ -278,7 +281,7 @@ pub fn row_path<'g>(
             let mut run: Vec<i64> = Vec::new();
             let mut run_on: Option<usize> = None;
             let mut flush = |run: &mut Vec<i64>, on: Option<usize>, secs: &mut Vec<i64>| {
-                throats.flush(run, secs, coords, base, on, &mut p.on_sec)
+                throats.flush(run, secs, coords, base, on, &mut p.on_sec);
             };
             walk_edges(seqs, walk, leg_fwd[li], |u, v| {
                 let sec = sec_of(u, v);
@@ -296,10 +299,10 @@ pub fn row_path<'g>(
                                 }
                                 p.secs.truncate(k + 1);
                                 let len = p.secs.len();
-                                for c in p.full_cnt[..=li].iter_mut() {
+                                for c in &mut p.full_cnt[..=li] {
                                     *c = (*c).min(len);
                                 }
-                                for l in p.chord_legs.iter_mut() {
+                                for l in &mut p.chord_legs {
                                     l[1] = l[1].min(len);
                                     l[2] = l[2].min(len);
                                 }
@@ -408,7 +411,7 @@ pub fn chain_cuts<'r, 'g>(
     let key = |u: i64, v: i64| if u < v { (u, v) } else { (v, u) };
     // node -> (neighbour, signature) over the signed edges
     let mut nadj: HashMap<i64, Vec<(i64, u32)>> = HashMap::new();
-    for (&(u, v), &s) in edge_sig.iter() {
+    for (&(u, v), &s) in edge_sig {
         nadj.entry(u).or_default().push((v, s));
         nadj.entry(v).or_default().push((u, s));
     }
@@ -473,7 +476,7 @@ pub fn walk_edges(seqs: &[Vec<i64>], walk: &LegWalk, fwd: bool, mut f: impl FnMu
         }
     };
     if fwd {
-        for &(i, flip) in walk.steps.iter() {
+        for &(i, flip) in &walk.steps {
             visit(i, flip);
         }
     } else {

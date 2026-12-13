@@ -9,14 +9,14 @@
    Canvas's widest-first overdraw. The pass data is rebuilt when the items
    identity changes and cached in a WeakMap; `info.index` maps back to the
    section through `idxToSec`. No module state is shared with the entry bundle
-   (C23): the caches below are private to this chunk. */
+   (C23): the WeakMap caches below are private to this chunk, and the
+   single-slot memos live in the deck host's LayerCaches (FlowLayerCache). */
 import type { Layer } from "@deck.gl/core";
 import { PathStyleExtension } from "@deck.gl/extensions";
 import { PathLayer } from "@deck.gl/layers";
 import type { ActiveTrainVM, ChordVM, DayTimelineVM, DecodedSet, Hit } from "../../../../types";
+import { isFerrySection, splitFerry } from "../../../../lib/ferry";
 import {
-  flowCommonWidth,
-  flowWidth,
   activeTimeline,
   animStep,
   chordPlan,
@@ -24,13 +24,14 @@ import {
   flowPasses,
   highlightSegN,
   infraPasses,
-  isFerrySection,
   isolatedCorridor,
-  rgba,
-  splitFerry,
-} from "../../../../lib";
-import type { FlowItem, FlowPass, InfraPass, MapStyle, ModelCaches, ModelState, RGBA } from "../../../../lib";
+} from "../../../../lib/mapModel";
+import { flowCommonWidth, flowWidth, rgba } from "../../../../lib/palette";
+import type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "../../../../lib/mapModel";
+import type { RGBA } from "../../../../lib/palette";
+import type { MapStyle } from "../../../../lib/skin";
 import { chainedDraw, newDrawId, pathColor } from "./flowChains";
+import { PICK_CHORDS, pickFlowsId } from "./pickIds";
 import type { BinaryData, DrawData } from "./flowChains";
 
 /** Infrastructure hairline width, CSS px (the former Canvas renderer's INFRA_WIDTH). */
@@ -84,7 +85,6 @@ function ferryOf(set: DecodedSet): FerrySplit {
   ferryCache.set(set, f);
   return f;
 }
-
 
 /** Geometry of `secs` (section indices) in the given order. `ferry`: 'land'
     replaces a ferry section by its overland pieces (the water leg is dashed
@@ -159,7 +159,15 @@ function flowRGBA(style: MapStyle, set: DecodedSet, s: number, n: number, maxN: 
 
 /** The colour of path p (section `s`, count `v`): memoised per count for a
     `by: "count"` encoding (s never reaches it), per section otherwise. */
-function pathRGBA(style: MapStyle, set: DecodedSet, memo: Map<number, RGBA>, s: number, v: number, maxN: number, alpha: number): RGBA {
+function pathRGBA(
+  style: MapStyle,
+  set: DecodedSet,
+  memo: Map<number, RGBA>,
+  s: number,
+  v: number,
+  maxN: number,
+  alpha: number,
+): RGBA {
   const bySection = style.enc.lineColor.by === "section";
   const k = bySection ? s : v;
   let c = memo.get(k);
@@ -219,7 +227,13 @@ export function buildPassData(
     and colour attributes (no re-tessellation); n and colours from
     `counts[section]`, a section at 0 fully transparent; the colour ramp
     stays normalised to `maxN`; ferry dashes of the sections with n > 0. */
-export function recountPassData(pd: PassData, counts: ArrayLike<number>, style: MapStyle, maxN: number, alpha = 1): PassData {
+export function recountPassData(
+  pd: PassData,
+  counts: ArrayLike<number>,
+  style: MapStyle,
+  maxN: number,
+  alpha = 1,
+): PassData {
   const len = pd.data.length;
   const n = new Float32Array(len);
   const col = new Uint8Array(len * 4);
@@ -242,9 +256,14 @@ export function recountPassData(pd: PassData, counts: ArrayLike<number>, style: 
 
 /* flowPasses allocates new item arrays on every call while animating; the
    rebuild is wanted once per animation step, not once per frame, so the model
-   output is memoised on everything it reads that changes less often. */
-let passMemo: { key: unknown[]; passes: FlowPass[] } | null = null;
-let infraMemo: { key: unknown[]; passes: InfraPass[] } | null = null;
+   output is memoised on everything it reads that changes less often. The
+   slots live in LayerCaches (one per deck host); `chords` keeps the visible
+   chord list's identity while it is unchanged. */
+export interface FlowLayerCache {
+  passes: { key: unknown[]; passes: FlowPass[] } | null;
+  infra: { key: unknown[]; passes: InfraPass[] } | null;
+  chords: ChordItem[];
+}
 const sameKey = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 function animKey(ms: ModelState): unknown[] {
@@ -257,19 +276,19 @@ function animKey(ms: ModelState): unknown[] {
   return [tl, t, done, ms.animEnabled];
 }
 
-function memoFlowPasses(ms: ModelState, caches: ModelCaches): FlowPass[] {
+function memoFlowPasses(memo: FlowLayerCache, ms: ModelState, caches: ModelCaches): FlowPass[] {
   const key = [ms.cur, ms.baseCur, ms.dir, ms.panelDest, ms.iso, ms.style, ...animKey(ms)];
-  if (passMemo && sameKey(passMemo.key, key)) return passMemo.passes;
+  if (memo.passes && sameKey(memo.passes.key, key)) return memo.passes.passes;
   const passes = flowPasses(ms, caches);
-  passMemo = { key, passes };
+  memo.passes = { key, passes };
   return passes;
 }
 
-function memoInfraPasses(ms: ModelState, caches: ModelCaches): InfraPass[] {
+function memoInfraPasses(memo: FlowLayerCache, ms: ModelState, caches: ModelCaches): InfraPass[] {
   const key = [ms.cur, ms.baseCur, ms.dir, ms.panelDest, ms.iso, ms.style];
-  if (infraMemo && sameKey(infraMemo.key, key)) return infraMemo.passes;
+  if (memo.infra && sameKey(memo.infra.key, key)) return memo.infra.passes;
   const passes = infraPasses(ms, caches);
-  infraMemo = { key, passes };
+  memo.infra = { key, passes };
   return passes;
 }
 
@@ -279,6 +298,8 @@ interface FlowLayersInput {
   set: DecodedSet;
   ms: ModelState;
   caches: ModelCaches;
+  /** This deck host's single-slot memos (LayerCaches.flows). */
+  memo: FlowLayerCache;
   style: MapStyle;
   /** View scale (px per degree) and the fit scale of the national view. */
   scale: number;
@@ -320,12 +341,11 @@ function flowPassLayer(role: string, pass: PassData, fitScale: number, style: Ma
    of each pickable pass's geometry. Draw order is widest first and the depth test
    is strict (`less`), so where sections coincide the busiest keeps the pixel,
    which is what the Canvas picker's "busier wins" rule would choose. */
-export const PICK_PREFIX = "pick-";
 const PICK_WIDTH = 1.5;
 
 function flowPickLayer(role: string, pd: PassData) {
   return new PathLayer({
-    id: PICK_PREFIX + "flows-" + role,
+    id: pickFlowsId(role),
     data: pd.data,
     _pathType: "open",
     widthUnits: "pixels",
@@ -369,7 +389,7 @@ function ferryDashLayer(id: string, pd: PassData, scale: number, fitScale: numbe
     lines or changes picking. Null when the style has no glow or the pass is
     faded (its colours are pre-blended over the paper and must stay flat).
     Costs one more path draw per glowing pass. */
-export function flowGlowLayer(role: string, pass: PassData, alpha: number, fitScale: number, style: MapStyle): Layer | null {
+function flowGlowLayer(role: string, pass: PassData, alpha: number, fitScale: number, style: MapStyle): Layer | null {
   const glow = style.glow;
   if (!glow || alpha < 1) return null;
   const pd = drawData(pass, fitScale, style);
@@ -506,22 +526,21 @@ export function infraLayers(set: DecodedSet, passes: InfraPass[], style: MapStyl
 
 /* ---------- chords ---------- */
 
-interface ChordItem {
+export interface ChordItem {
   ch: ChordVM;
   path: number[];
 }
 const chordItemCache = new WeakMap<ChordVM, ChordItem>();
 function chordItem(ch: ChordVM): ChordItem {
   let it = chordItemCache.get(ch);
-  if (!it) chordItemCache.set(ch, (it = { ch, path: Array.prototype.slice.call(ch.flat, 0, ch.count * 2) as number[] }));
+  if (!it) chordItemCache.set(ch, (it = { ch, path: ch.flat.slice(0, ch.count * 2) }));
   return it;
 }
-let chordMemo: ChordItem[] = [];
 
 const chordDash = (w: number): [number, number] => [Math.max(3, w * 1.1), Math.max(2.5, w * 0.8)];
 
 function chordLayers(inp: FlowLayersInput): Layer[] {
-  const { ms, caches, scale, fitScale, hover, chords, style } = inp;
+  const { ms, caches, memo, scale, fitScale, hover, chords, style } = inp;
   if (ms.dir !== "out") return [];
   const plan = chordPlan(ms, caches);
   if (!plan) return [];
@@ -538,7 +557,8 @@ function chordLayers(inp: FlowLayersInput): Layer[] {
   }
   if (pickable && highlight) pickable = [...vis, chordItem(highlight)];
   // Keep the data identity while the visible set is unchanged (gated by first departure).
-  if (vis.length !== chordMemo.length || vis.some((v, i) => v !== chordMemo[i])) chordMemo = vis;
+  if (vis.length !== memo.chords.length || vis.some((v, i) => v !== memo.chords[i])) memo.chords = vis;
+  const chordMemo = memo.chords;
   const colour = rgba(style.ink.chord.css, plan.alpha);
   const L: Layer[] = [
     new PathLayer<ChordItem>({
@@ -565,7 +585,7 @@ function chordLayers(inp: FlowLayersInput): Layer[] {
   ];
   L.push(
     new PathLayer<ChordItem>({
-      id: PICK_PREFIX + "chords",
+      id: PICK_CHORDS,
       data: pickable ?? chordMemo,
       getPath: (d: ChordItem) => d.path,
       positionFormat: "XY",
@@ -714,12 +734,12 @@ function highlightLayers(inp: FlowLayersInput): Layer[] {
 /** `under`: chords, flow passes, corridor, infra (Canvas order; trains follow in P1b.3).
     `over`: the hover highlight (stations follow in P1b.3). */
 export function flowLayers(inp: FlowLayersInput): { under: Layer[]; over: Layer[] } {
-  const { set, ms, caches, scale, fitScale, style } = inp;
+  const { set, ms, caches, memo, scale, fitScale, style } = inp;
   const under: Layer[] = [
     ...chordLayers(inp),
-    ...flowPassLayers(set, memoFlowPasses(ms, caches), style, scale, fitScale),
+    ...flowPassLayers(set, memoFlowPasses(memo, ms, caches), style, scale, fitScale),
     ...corridorLayers(inp),
-    ...(ms.showInfra ? infraLayers(set, memoInfraPasses(ms, caches), style) : []),
+    ...(ms.showInfra ? infraLayers(set, memoInfraPasses(memo, ms, caches), style) : []),
   ];
   return { under, over: highlightLayers(inp) };
 }

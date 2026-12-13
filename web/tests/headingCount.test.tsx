@@ -10,10 +10,8 @@ import type { DepCtx, ModeView } from "../src/components/departures/types";
 import { origin, pack } from "./fixture";
 
 const sum = (s: { n: number }[] | null) => s!.reduce((a, x) => a + x.n, 0);
-const text = (v: ModeView) =>
-  renderToStaticMarkup(<h2>{v.heading}</h2>).replace(/<[^>]+>/g, "");
-const lead = (v: ModeView) =>
-  /dep-num-lead">(\d+)</.exec(renderToStaticMarkup(<h2>{v.heading}</h2>))![1];
+const text = (v: ModeView) => renderToStaticMarkup(<h2>{v.heading}</h2>).replace(/<[^>]+>/g, "");
+const lead = (v: ModeView) => /dep-num-lead">(\d+)</.exec(renderToStaticMarkup(<h2>{v.heading}</h2>))![1];
 
 const sortState = { key: "dep", dir: 1 } as any;
 const ctxFor = (selectedClasses: string[], extra: Partial<DepCtx> = {}): DepCtx =>
@@ -85,8 +83,7 @@ describe("heading count follows the class filter", () => {
 
   test("outbound trains call at a destination", () => {
     const { atlas } = pack();
-    const dest = o.dests.find((x) => x.calls.some((c) => c.dep.cls === "D") &&
-      x.calls.some((c) => c.dep.cls !== "D"))!;
+    const dest = o.dests.find((x) => x.calls.some((c) => c.dep.cls === "D") && x.calls.some((c) => c.dep.cls !== "D"))!;
     for (const cls of [[], ["D"], ["G", "D"]]) {
       const v = outCallsMode(ctxFor(cls, { atlas }), o, dest);
       const rows = cls.length ? dest.calls.filter((c) => cls.includes(c.dep.cls)) : dest.calls;
@@ -100,9 +97,7 @@ describe("heading count follows the class filter", () => {
       const term = rows.filter((c) => c.term).length;
       expect(t).toContain(term > 0 ? term + " terminate here" : "none terminate here");
     }
-    expect(text(outCallsMode(ctxFor(["D"], { atlas }), o, dest))).toContain(
-      " D trains call at " + dest.en,
-    );
+    expect(text(outCallsMode(ctxFor(["D"], { atlas }), o, dest))).toContain(" D trains call at " + dest.en);
   });
 
   test("inbound arrivals", () => {
@@ -115,9 +110,7 @@ describe("heading count follows the class filter", () => {
       expect(v.total).toBe(arrs.length);
     }
     expect(text(inArrivalsMode(ctxFor([]), fakeCur))).toBe(`Arrivals into Town · 镇 — 6 arrivals`);
-    expect(text(inArrivalsMode(ctxFor(["D"]), fakeCur))).toBe(
-      `D arrivals into Town · 镇 — 3 arrivals of 6`,
-    );
+    expect(text(inArrivalsMode(ctxFor(["D"]), fakeCur))).toBe(`D arrivals into Town · 镇 — 3 arrivals of 6`);
   });
 
   test("inbound trains arrive from a source", () => {

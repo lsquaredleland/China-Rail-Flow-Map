@@ -1,0 +1,39 @@
+# cargo-deny configuration (https://embarkstudios.github.io/cargo-deny/).
+# Run `cargo deny check` in pipeline/; CI runs it weekly (.github/workflows/audit.yml).
+
+[graph]
+all-features = false
+
+[advisories]
+# RustSec advisories: vulnerabilities and unsound crates fail; yanked crates too.
+yanked = "deny"
+# Known findings in the versions Cargo.lock pins today (2026-12-13). The pipeline
+# reads only local, curated inputs (no untrusted XML or JSON), and a dependency
+# bump can change the pack bytes, so the bump is its own PR behind the byte gate.
+# Remove each entry when that PR lands.
+ignore = [
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml quadratic duplicate-attribute check: trusted local OSM XML only" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml NsReader allocation: NsReader is not used" },
+]
+
+[licenses]
+# The licences our dependency tree uses today (MIT-compatible, permissive).
+# Add one here only after checking it is compatible with the project's MIT licence.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Two versions of one crate in the tree: report, do not fail.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

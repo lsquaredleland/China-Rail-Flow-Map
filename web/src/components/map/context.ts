@@ -17,10 +17,9 @@ import type {
   FlowVM,
   Hit,
   OriginVM,
-  PrepTrain,
 } from "../../types";
 import { flowWidth, isFilteredView as isFilteredViewOf } from "../../lib";
-import type { DestWindow, MapStyle, NatFilter, SplitAnim } from "../../lib";
+import type { MapStyle, ModelCaches, NatFilter, SelCache } from "../../lib";
 import type { LegendHandle } from "../Legend";
 import type { DeckHandle } from "./deck/DeckHost";
 import type { NationalCityDots } from "./deck/layers/national";
@@ -106,12 +105,7 @@ export interface Props {
   onSelectNatCity?: (c: { idx: number; dep: number; arr: number } | null) => void;
   legendRef: RefObject<LegendHandle | null>;
   initialCamera?: { lon: number; lat: number; zoom?: number; scale?: number } | null;
-  onViewChange?: (view: {
-    lon: number;
-    lat: number;
-    zoom: number;
-    scale: number;
-  }) => void;
+  onViewChange?: (view: { lon: number; lat: number; zoom: number; scale: number }) => void;
   children?: ReactNode | undefined;
 }
 
@@ -126,10 +120,86 @@ export interface Pt {
   y: number;
 }
 
-/* Engine state (the vanilla module-level variables, kept in one object). */
-function createMapState() {
+/* Engine state: one mutable object per MapHost, read and written in place so a
+   render() is synchronous. Its type is split into the slices below; a function
+   that touches only one slice takes (or declares) that slice. */
+
+/** The camera and the canvas size. */
+export interface CameraState {
+  view: View;
+  /** View scale of the national fit (zoom bounds, flow widths and station sizes are relative to it). */
+  fitScale: number;
+  /** The view of the last reported frame ("scale|tx|ty"), so only a moved view re-arms the report. */
+  viewKey: string;
+  W: number;
+  H: number;
+  DPR: number;
+  interacted: boolean;
+  initialViewApplied: boolean;
+}
+
+/** Pointer input, hover and the tooltip. */
+export interface PointerState {
+  hover: Hit | null;
+  pinned: boolean;
+  pointers: Map<number, Pt>;
+  dragStart: Pt | null;
+  moved: number;
+  pinchDist: number;
+  lastTip: { hit: Hit; x: number; y: number } | null;
+}
+
+/** The animation clock and its listeners. */
+export interface ClockState {
+  animTime: number;
+  animPlaying: boolean;
+  animSpeed: number;
+  animEnabled: boolean;
+  animListeners: Set<AnimListener>;
+  lastRafTimestamp: number | null;
+  animRafId: number | null;
+}
+
+/** What the last national frame drew (set by the deck host), for the clock, hover and picking. */
+export interface NatFrameState {
+  /** Trains in the timeline and distinct trains among the last frame's dots. */
+  natN: number;
+  natRunning: number;
+  /** The last national frame's dots for picking (CPU scan, P2.3). */
+  natPick: { tl: NationalTimeline; count: number; buf: Float32Array; qOf: Int32Array; m: number } | null;
+  /** The isolated national train's run (boarding minute, minutes to its last stop), for the clock loop. */
+  natLoop: { start: number; dur: number } | null;
+  /** The last national frame's flow counts per section, for hover. */
+  natCounts: ArrayLike<number> | null;
+  /** The last national frame's city circles, for hover. */
+  natCities: NationalCityDots | null;
+}
+
+/** Frame scheduling and what the last origin frame left for labels and picking. */
+export interface FrameState {
+  rafPending: boolean;
+  labelWidthCache: Map<string, number>;
+  /** Origin-view cities not yet lit by the animation (null when not animating). */
+  unlitCities: Set<number> | null;
+  /** City close-ups (origin view): the split animation, its progress in the
+      last frame (0 merged .. 1 split) and the frame it has requested. */
+  closeup: { from: number; to: number; at: number };
+  closeupK: number;
+  closeupRaf: number;
+}
+
+/** The model memo slots (lib/mapModel reads and fills them) plus the selection
+    and per-minute active-train memos. */
+export interface MapCaches extends ModelCaches {
+  selCache: SelCache | null;
+  activeTrainsMemo: { tl: DayTimelineVM; t: number; list: ActiveTrainVM[] } | null;
+}
+
+type MapState = CameraState & PointerState & ClockState & NatFrameState & FrameState & MapCaches;
+
+function createMapState(): MapState {
   return {
-    view: { scale: 10, tx: 0, ty: 0 } as View,
+    view: { scale: 10, tx: 0, ty: 0 },
     fitScale: 10,
     viewKey: "",
     W: 0,
@@ -137,69 +207,39 @@ function createMapState() {
     DPR: 1,
     interacted: false,
     initialViewApplied: false,
-    hover: null as Hit | null,
+    hover: null,
     pinned: false,
     pointers: new Map<number, Pt>(),
-    dragStart: null as Pt | null,
+    dragStart: null,
     moved: 0,
     pinchDist: 0,
     rafPending: false,
-    lastTip: null as { hit: Hit; x: number; y: number } | null,
+    lastTip: null,
     labelWidthCache: new Map<string, number>(),
-    destSecCountsCache: null as {
-      cur: OriginVM | null;
-      dest: CityPointVM;
-      dir: Direction;
-      counts: Map<number, number> | null;
-    } | null,
-    activeDestCache: null as {
-      cur: OriginVM;
-      dest: CityPointVM;
-      items: { pt: PrepTrain; entries: { sec: number; pos: number }[] }[];
-    } | null,
-    selCache: null as {
-      cur: OriginVM;
-      panelDest: CityPointVM | null;
-      iso: string | null;
-      dir: Direction;
-      allowedCodes: Set<string> | null;
-      win: DestWindow | null;
-      cityTimes: Map<number, number[]>;
-    } | null,
-    activeTrainsMemo: null as {
-      tl: DayTimelineVM;
-      t: number;
-      list: ActiveTrainVM[];
-    } | null,
-    chordDepCache: null as { cur: OriginVM; firstDep: Map<number, number> } | null,
+    destSecCountsCache: null,
+    activeDestCache: null,
+    selCache: null,
+    activeTrainsMemo: null,
+    chordDepCache: null,
     animTime: 360,
-    /* National mode: trains in the timeline and dots in the last frame (set by the deck host). */
     natN: 0,
     natRunning: 0,
-    /* The last national frame's dots for picking (CPU scan, P2.3). */
-    natPick: null as { tl: NationalTimeline; count: number; buf: Float32Array; qOf: Int32Array; m: number } | null,
-    /* The isolated national train's run (boarding minute, minutes to its last stop), for the clock loop. */
-    natLoop: null as { start: number; dur: number } | null,
-    /* The last national frame's flow counts per section, for hover. */
-    natCounts: null as ArrayLike<number> | null,
-    /* The last national frame's city circles, for hover. */
-    natCities: null as NationalCityDots | null,
-    /** Origin-view cities not yet lit by the animation (null when not animating). */
-    unlitCities: null as Set<number> | null,
-    /** City close-ups (origin view): the split animation, its progress in the
-        last frame (0 merged .. 1 split) and the frame it has requested. */
-    closeup: { from: 0, to: 0, at: 0 } as SplitAnim,
+    natPick: null,
+    natLoop: null,
+    natCounts: null,
+    natCities: null,
+    unlitCities: null,
+    closeup: { from: 0, to: 0, at: 0 },
     closeupK: 0,
     closeupRaf: 0,
     animPlaying: false,
     animSpeed: 30,
     animEnabled: false,
     animListeners: new Set<AnimListener>(),
-    lastRafTimestamp: null as number | null,
-    animRafId: null as number | null,
+    lastRafTimestamp: null,
+    animRafId: null,
   };
 }
-type MapState = ReturnType<typeof createMapState>;
 
 /* Everything the layer modules share: the latest props (`P`), the engine
    state (`S`), the DOM refs and the camera / view-model helpers. One stable
@@ -243,13 +283,7 @@ export interface MapCtx {
 
 type MapRefs = Pick<
   MapCtx,
-  | "wrapRef"
-  | "canvasRef"
-  | "tooltipRef"
-  | "scaleWrapRef"
-  | "scaleLabelRef"
-  | "scaleBarRef"
-  | "viewReportTimerRef"
+  "wrapRef" | "canvasRef" | "tooltipRef" | "scaleWrapRef" | "scaleLabelRef" | "scaleBarRef" | "viewReportTimerRef"
 >;
 
 export function createMapCtx(P: MapCtx["P"], refs: MapRefs): MapCtx {

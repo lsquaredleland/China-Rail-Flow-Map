@@ -108,7 +108,7 @@ pub fn scan_ways(data: &[u8]) -> WayClasses {
             if a.key.as_ref() == key {
                 return a
                     .unescape_value()
-                    .map(|c| c.into_owned())
+                    .map(std::borrow::Cow::into_owned)
                     .unwrap_or_default();
             }
         }

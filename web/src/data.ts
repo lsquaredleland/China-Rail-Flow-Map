@@ -1,5 +1,5 @@
 import type { InMapData, OutMapData, SharedData } from "./types";
-import { decodeFlows, isSafetensors, readSafetensors, requireFmt } from "./lib";
+import { decodeFlows, isSafetensors, readSafetensors, requireInMap, requireOutMap } from "./lib";
 import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
@@ -27,7 +27,7 @@ const OUT_MAP_URL = "assets/atlas-v2-out-map.json";
 // The tables files ship as safetensors integer columns (docs/PACK_FORMAT.md):
 // the same content as the JSON tables, without the parse or the heap.
 export const OUT_TABLES_URL = "assets/atlas-v2-out-tables.safetensors";
-export const IN_MAP_URL = "assets/atlas-v2-in-map.json";
+const IN_MAP_URL = "assets/atlas-v2-in-map.json";
 export const IN_TABLES_URL = "assets/atlas-v2-in-tables.safetensors";
 export const OUTLINE_URL = "assets/china-outline.json";
 // Every data file carries the pack format (fmt 6: renumbered sections,
@@ -35,14 +35,14 @@ export const OUTLINE_URL = "assets/china-outline.json";
 // so each file is checked on load and refused otherwise.
 // Fetch the out/in map files with their flows decoded and format checked.
 export async function fetchOutMap(): Promise<OutMapData> {
-  const d = await fetchData<OutMapData>(OUT_MAP_URL);
-  requireFmt(d.fmt, OUT_MAP_URL);
+  const d = await fetchData(OUT_MAP_URL);
+  requireOutMap(d, OUT_MAP_URL);
   for (const o of d.origins) decodeFlows(o.flows);
   return d;
 }
 export async function fetchInMap(): Promise<InMapData> {
-  const d = await fetchData<InMapData>(IN_MAP_URL);
-  requireFmt(d.fmt, IN_MAP_URL);
+  const d = await fetchData(IN_MAP_URL);
+  requireInMap(d, IN_MAP_URL);
   for (const o of d.origins) decodeFlows(o.in_flows);
   return d;
 }
@@ -66,7 +66,10 @@ let geomLoad: Promise<GeomAdapter> | null = null;
 export function loadGeom(): Promise<GeomAdapter> {
   if (pageSession().geom !== "octi") return Promise.resolve(REAL_GEOM);
   if (!geomLoad) {
-    geomLoad = fetchData<OctiPack>(OCTI_URL).then(octiGeom);
+    // requireOcti checks the pack against the shared file once both are in.
+    // Pack boundary: requireOcti checks the file against the pack once both are in.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    geomLoad = fetchData(OCTI_URL).then((d) => octiGeom(d as OctiPack));
     geomLoad.catch(() => {
       geomLoad = null;
     });
@@ -86,8 +89,18 @@ const ABOUT_PROSE =
   "in the inbound view, trains are traced from their starting stations through all intermediate calls into the selected city. ";
 
 const MONTHS_LONG = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 function longDate(iso: string, year: boolean): string | undefined {
@@ -152,18 +165,20 @@ function brUrl(jsonUrl: string): string {
     typeof __ASSET_MANIFEST__ === "undefined" ? undefined : JSON.parse(__ASSET_MANIFEST__);
   return (m && m[jsonUrl]) || jsonUrl + ".br";
 }
-export async function fetchData<T>(jsonUrl: string): Promise<T> {
+/** The parsed file, unchecked: each caller narrows it through its guard
+    (lib/pack/guards.ts, requireNational*). */
+export async function fetchData(jsonUrl: string): Promise<unknown> {
   try {
     const url = brUrl(jsonUrl);
     const res = await fetch(url);
     if (!res.ok && maybeReloadForStale(res.status, url)) {
-      return new Promise<T>(() => {}); // the page is about to reload
+      return new Promise<never>(() => {}); // the page is about to reload
     }
     if (res.ok) {
       const buf = await res.arrayBuffer();
       const u8 = new Uint8Array(buf);
       if (u8[0] === 0x7b) {
-        return JSON.parse(new TextDecoder().decode(u8)) as T;
+        return JSON.parse(new TextDecoder().decode(u8));
       }
     }
   } catch {
@@ -171,5 +186,5 @@ export async function fetchData<T>(jsonUrl: string): Promise<T> {
   }
   const r = await fetch(jsonUrl);
   if (!r.ok) throw new Error("HTTP " + r.status);
-  return (await r.json()) as T;
+  return await r.json();
 }

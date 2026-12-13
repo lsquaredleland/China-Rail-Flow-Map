@@ -13,25 +13,40 @@ import type { MapCtx } from "./context";
 /** Keyboard map control: arrows or W/A/S/D pan (the same speed on both axes), +/- zoom.
     Null when the key is not a map key (or carries a modifier: Shift+arrows scrub
     the 24h timeline). */
-export function mapKeyAction(e: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">):
-  | { pan: [number, number] }
-  | { zoom: number }
-  | null {
+export function mapKeyAction(
+  e: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">,
+): { pan: [number, number] } | { zoom: number } | null {
   if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) {
     // "+" is Shift+"=" on most layouts
     return e.key === "+" && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey ? { zoom: 1.45 } : null;
   }
   switch (e.key) {
-    case "ArrowLeft": case "a": case "A": return { pan: [-1, 0] };
-    case "ArrowRight": case "d": case "D": return { pan: [1, 0] };
-    case "ArrowUp": case "w": case "W": return { pan: [0, -1] };
-    case "ArrowDown": case "s": case "S": return { pan: [0, 1] };
-    case "+": case "=": return { zoom: 1.45 };
-    case "-": case "_": return { zoom: 1 / 1.45 };
-    default: return null;
+    case "ArrowLeft":
+    case "a":
+    case "A":
+      return { pan: [-1, 0] };
+    case "ArrowRight":
+    case "d":
+    case "D":
+      return { pan: [1, 0] };
+    case "ArrowUp":
+    case "w":
+    case "W":
+      return { pan: [0, -1] };
+    case "ArrowDown":
+    case "s":
+    case "S":
+      return { pan: [0, 1] };
+    case "+":
+    case "=":
+      return { zoom: 1.45 };
+    case "-":
+    case "_":
+      return { zoom: 1 / 1.45 };
+    default:
+      return null;
   }
 }
-
 
 export const RAMP = 150;
 export const GLIDE = 120;
@@ -101,8 +116,15 @@ export function attachKeyboard(M: MapCtx): () => void {
     if (e.defaultPrevented) return;
     const a = mapKeyAction(e);
     if (!a) return;
-    const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+    const el = document.activeElement;
+    if (
+      el &&
+      (el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        (el instanceof HTMLElement && el.isContentEditable))
+    )
+      return;
     if (document.querySelector('[aria-modal="true"]')) return;
     const st = M.S.current;
     if (st.W <= 0 || st.H <= 0) return;

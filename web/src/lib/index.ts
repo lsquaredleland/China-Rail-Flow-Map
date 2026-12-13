@@ -3,8 +3,6 @@
    concern modules so callers import from "./lib". */
 export {
   enName,
-  esc,
-  fmtCalendarSpan,
   fmtClock,
   fmtDist,
   fmtDurationWords,
@@ -34,8 +32,6 @@ export {
 export type { RGBA } from "./palette";
 export {
   DEFAULT_SKIN,
-  HOST_SKINS,
-  hostSkin,
   LINE_COLOR,
   NODE_COLOR,
   NODE_SIZE,
@@ -83,27 +79,22 @@ export {
   expandOutTables,
   isSafetensors,
   readSafetensors,
-  flatBB,
   prepAtlas,
   prepOutline,
   requireFmt,
 } from "./decode";
 export type { Columns } from "./decode";
 export {
-  haversineKm,
-  stationLabel,
-} from "./geo";
-export {
-  FLOW_CLASSES,
-  buildOrigin,
-  flowClassIndex,
-} from "./origin";
-export {
-  buildDayTimeline,
-  prepTrainPath,
-  trainDistAt,
-  trainSpeedFrac,
-} from "./timeline";
+  requireInMap,
+  requireInTables,
+  requireOutMap,
+  requireOutTables,
+  requirePackHeader,
+  requireShared,
+} from "./pack/guards";
+export { haversineKm } from "./geo";
+export { FLOW_CLASSES, buildOrigin } from "./origin";
+export { trainDistAt, trainSpeedFrac } from "./timeline";
 export { buildNational, natMotion, natPositions, natState, natXY, requireNationalTrains } from "./national";
 export type { NatMotion } from "./national";
 export { natTrainVM } from "./natTrain";
@@ -112,8 +103,6 @@ export type { HistRow, NatRow, NatSortKey } from "./natTable";
 export { runRank, runDays } from "./runDays";
 
 export {
-  NAT_DIST_SIZE,
-  natFilterKey,
   natFlowCounts,
   natCityCounts,
   natCityEvents,
@@ -121,7 +110,6 @@ export {
   natHistogram,
   natIndexActive,
   natSelect,
-  natTrainEnds,
   requireNationalIndex,
 } from "./nationalIndex";
 export type { NatFilter, NatCityEvents } from "./nationalIndex";
@@ -138,16 +126,9 @@ export {
   requireNationalEntries,
   requireNationalFlows,
 } from "./nationalFlows";
-export {
-  destWindow,
-  stopArrivalTimes,
-  trainShownAt,
-} from "./stopEffects";
+export { destWindow, stopArrivalTimes, trainShownAt } from "./stopEffects";
 export type { DestWindow } from "./stopEffects";
-export {
-  filterOrigin,
-  filterOriginByClasses,
-} from "./filter";
+export { filterOrigin, filterOriginByClasses } from "./filter";
 export {
   fitCountryView,
   fitExtentView,
@@ -164,14 +145,10 @@ export { isFerrySection, splitFerry } from "./ferry";
 export { sectionInfo, tooltipHtml } from "./tooltip";
 
 export {
-  activeTimeline,
-  animStep,
   chordPlan,
   chordVisible,
   flowPasses,
-  getActiveDestSectionCounts,
   getDestSectionCounts,
-  highlightSegN,
   infraPasses,
   isFilteredView,
   isoFlowAlpha,
@@ -180,21 +157,10 @@ export {
   pickableChords,
   pickableFlows,
 } from "./mapModel";
-export type {
-  FlowItem,
-  FlowPass,
-  InfraPass,
-  ModelCaches,
-  ModelState,
-} from "./mapModel";
-export {
-  getSelCache,
-  isTrainShown,
-  isolatedCityIdxs,
-  originIsolatedCities,
-  stationStates,
-} from "./mapModel";
+export type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "./mapModel";
+export { getSelCache, isTrainShown, stationStates } from "./mapModel";
 export type { SelCache, SelInput, StationInput, StationState } from "./mapModel";
+export { asDest, asSrc } from "./cityPoint";
 export { CLOSEUP_Z, cityStations, dotPlaces, retarget, scaleOfZoom, splitK, splitRadius } from "./closeups";
 export type { CloseupStation, DotPlace, SplitAnim } from "./closeups";
 export { placeLabels } from "./labels";

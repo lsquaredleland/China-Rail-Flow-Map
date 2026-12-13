@@ -2,15 +2,7 @@
 import type { MapApi, MapCtx } from "./context";
 import { fitCountryCalc, fitHomeCalc, zoomAt } from "./camera";
 import { hideTooltip, showTooltip } from "./interaction";
-import {
-  getAnimState,
-  setAnimEnabled,
-  setPlaying,
-  setSpeed,
-  setTime,
-  subscribeAnim,
-  togglePlaying,
-} from "./anim";
+import { getAnimState, setAnimEnabled, setPlaying, setSpeed, setTime, subscribeAnim, togglePlaying } from "./anim";
 
 export function createMapApi(M: MapCtx): MapApi {
   const { S, P, tooltipRef, points } = M;

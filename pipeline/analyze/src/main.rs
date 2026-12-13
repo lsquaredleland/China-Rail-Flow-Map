@@ -33,9 +33,10 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-// Shared routing module (src/graph.rs): each bin uses a different subset,
-// so per-bin dead-code warnings for the unused parts are expected.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "shared routing module (src/graph.rs): each bin uses a different subset"
+)]
 mod graph;
 use graph::{astar_ferry, attr, build_graph, hav};
 
@@ -84,7 +85,7 @@ fn name_variants(name: &str) -> Vec<String> {
     let mut v = vec![n.clone(), format!("{}站", n)];
     if let Some(rest) = n.strip_prefix("香港") {
         v.push(rest.to_string());
-        v.push(format!("{}站", rest));
+        v.push(format!("{rest}站"));
     }
     v
 }
@@ -115,7 +116,10 @@ type Retained = (
     Vec<Option<i64>>,
 );
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let n = pts.len();
     let mut parent: Vec<usize> = (0..n).collect();
@@ -215,7 +219,7 @@ fn resolve_train(
     let mut j = dp
         .iter()
         .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+        .min_by(|a, b| a.1.total_cmp(b.1))
         .map(|(i, _)| i)
         .unwrap();
     let mut picks = vec![0usize; seq.len()];
@@ -248,31 +252,36 @@ fn main() {
         let a: Vec<String> = env::args().collect();
         a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
     };
-    let data_dir = argval("--data").map(PathBuf::from).unwrap_or_else(|| {
-        if let Ok(d) = env::var("CRFM_DATA_DIR") {
-            PathBuf::from(d)
-        } else if PathBuf::from("data").exists() {
-            PathBuf::from("data")
-        } else {
-            PathBuf::from("../data")
-        }
-    });
-    let output_dir = argval("--output").map(PathBuf::from).unwrap_or_else(|| {
-        if let Ok(d) = env::var("CRFM_OUTPUT_DIR") {
-            PathBuf::from(d)
-        } else if PathBuf::from("output").exists() {
-            PathBuf::from("output")
-        } else {
-            PathBuf::from("../output")
-        }
-    });
+    let data_dir = argval("--data").map_or_else(
+        || {
+            if let Ok(d) = env::var("CRFM_DATA_DIR") {
+                PathBuf::from(d)
+            } else if PathBuf::from("data").exists() {
+                PathBuf::from("data")
+            } else {
+                PathBuf::from("../data")
+            }
+        },
+        PathBuf::from,
+    );
+    let output_dir = argval("--output").map_or_else(
+        || {
+            if let Ok(d) = env::var("CRFM_OUTPUT_DIR") {
+                PathBuf::from(d)
+            } else if PathBuf::from("output").exists() {
+                PathBuf::from("output")
+            } else {
+                PathBuf::from("../output")
+            }
+        },
+        PathBuf::from,
+    );
     let raw = data_dir.join("raw");
     let derived = data_dir.join("derived");
     // --osm <path>: alternate extract (e.g. a fresh Geofabrik pull).
     // --out-dir <dir>: write ALL outputs there instead of production paths.
-    let osm_path = argval("--osm")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("osm/china-rail.osm"));
+    let osm_path =
+        argval("--osm").map_or_else(|| data_dir.join("osm/china-rail.osm"), PathBuf::from);
     let out_dir: Option<PathBuf> = argval("--out-dir").map(PathBuf::from);
     if let Some(d) = &out_dir {
         fs::create_dir_all(d).unwrap();
@@ -285,9 +294,7 @@ fn main() {
     };
 
     let trains: Vec<TrainRec> = fs::read_to_string(
-        argval("--trains-in")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| raw.join("trains.jsonl")),
+        argval("--trains-in").map_or_else(|| raw.join("trains.jsonl"), PathBuf::from),
     )
     .unwrap()
     .lines()
@@ -295,9 +302,7 @@ fn main() {
     .map(|l| serde_json::from_str(l).unwrap())
     .collect();
     let stops: Vec<StopRec> = fs::read_to_string(
-        argval("--stops-in")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| raw.join("stops.jsonl")),
+        argval("--stops-in").map_or_else(|| raw.join("stops.jsonl"), PathBuf::from),
     )
     .unwrap()
     .lines()
@@ -335,7 +340,7 @@ fn main() {
     for t in &trains {
         *class_count.entry(cls(&t.code)).or_default() += 1;
     }
-    println!("discovered by class: {:?}", class_count);
+    println!("discovered by class: {class_count:?}");
     println!(
         "total stop rows: {}",
         stops.iter().map(|s| s.stops.len()).sum::<usize>()
@@ -391,7 +396,7 @@ fn main() {
         [zh, nm, hans]
             .into_iter()
             .filter(|k| !k.is_empty() && want.contains(*k))
-            .map(|k| k.to_string())
+            .map(std::string::ToString::to_string)
             .collect()
     };
     loop {
@@ -463,7 +468,7 @@ fn main() {
                 }
             }
             Ok(Event::Eof) => break,
-            Err(e) => panic!("XML error: {:?}", e),
+            Err(e) => panic!("XML error: {e:?}"),
             _ => {}
         }
         buf.clear();
@@ -494,7 +499,7 @@ fn main() {
                     }
                 }
                 Ok(Event::Eof) => break,
-                Err(e) => panic!("XML error (pass 2): {:?}", e),
+                Err(e) => panic!("XML error (pass 2): {e:?}"),
                 _ => {}
             }
             buf2.clear();
@@ -530,10 +535,7 @@ fn main() {
             }
             ways_added += 1;
         }
-        println!(
-            "station ways resolved to centroid candidates: {}",
-            ways_added
-        );
+        println!("station ways resolved to centroid candidates: {ways_added}");
     }
     println!(
         "OSM scan: {:.2?} — candidate names: {} points: {}",
@@ -570,7 +572,7 @@ fn main() {
     }
     let multi: Vec<&String> = sorted_names
         .iter()
-        .filter(|n| cand_map.get(*n).map(|c| c.len() > 1).unwrap_or(false))
+        .filter(|n| cand_map.get(*n).is_some_and(|c| c.len() > 1))
         .collect();
     println!(
         "unique stations: {}  matched: {} ({:.1}%)  unmatched: {} {:?}",
@@ -610,7 +612,7 @@ fn main() {
                     if let Some(nodes) = snap_grid.get(&(cx + dx, cy + dy)) {
                         for &n in nodes {
                             let d = hav(pt, graph.coords[n as usize]);
-                            if best.map(|(bd, _)| d < bd).unwrap_or(true) {
+                            if best.is_none_or(|(bd, _)| d < bd) {
                                 best = Some((d, n));
                             }
                         }
@@ -619,7 +621,7 @@ fn main() {
             }
             // best within ~ring*2km; accept once a full ring beyond best is done
             if let Some((bd, _)) = best {
-                if bd < (ring as f64) * 1.5 {
+                if bd < f64::from(ring) * 1.5 {
                     break;
                 }
             }
@@ -643,7 +645,7 @@ fn main() {
     println!(
         "graph + snap index built: {:.1?} ({} candidate clusters snap-tested)",
         t_graph0.elapsed(),
-        cand_snap.values().map(|v| v.len()).sum::<usize>()
+        cand_snap.values().map(std::vec::Vec::len).sum::<usize>()
     );
 
     // ---- --fill-track: load audited pair distances ----
@@ -659,9 +661,8 @@ fn main() {
     let mut track_pairs_total = 0usize;
     let mut track_pairs_audited = 0usize;
     if fill_track {
-        let path = argval("--pairs")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| derived.join("pair_distances.json"));
+        let path =
+            argval("--pairs").map_or_else(|| derived.join("pair_distances.json"), PathBuf::from);
         let doc: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         for p in doc["pairs"].as_array().unwrap() {
@@ -730,7 +731,7 @@ fn main() {
                     train_has_unmatched = true;
                 }
             }
-            if cand_map.get(nm).map(|c| c.len() > 1).unwrap_or(false) {
+            if cand_map.get(nm).is_some_and(|c| c.len() > 1) {
                 stop_ambiguous += 1;
             }
         }
@@ -784,12 +785,9 @@ fn main() {
                     // chord check below still guards the match geographically.
                     let key = (strip_ws(&stop_names[i - 1]), strip_ws(&stop_names[i]));
                     if let Some(entries) = track_map.get(&key) {
-                        let best = entries.iter().min_by(|x, y| {
-                            (x.chord - ch)
-                                .abs()
-                                .partial_cmp(&(y.chord - ch).abs())
-                                .unwrap()
-                        });
+                        let best = entries
+                            .iter()
+                            .min_by(|x, y| (x.chord - ch).abs().total_cmp(&(y.chord - ch).abs()));
                         if let Some(e) = best {
                             if (e.chord - ch).abs() <= 0.6 && e.audited {
                                 if let Some(t) = e.track {
@@ -823,7 +821,7 @@ fn main() {
                 od_band += 1;
             }
         }
-        if od.map(|o| o >= 250.0).unwrap_or(false) {
+        if od.is_some_and(|o| o >= 250.0) {
             ld_count += 1;
         }
         // leg speed sanity check (timetable times, midnight rollover)
@@ -834,7 +832,7 @@ fn main() {
             let arr = to_min(&x.arrive_time);
             let dep = to_min(&x.start_time);
             if let Some(a) = arr {
-                while prev_dep.map(|p| a + elapsed < p).unwrap_or(false) {
+                while prev_dep.is_some_and(|p| a + elapsed < p) {
                     elapsed += 1440;
                 }
             }
@@ -926,7 +924,7 @@ fn main() {
         out_trains.push(rec);
     }
 
-    ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    ratios.sort_by(f64::total_cmp);
     if !ratios.is_empty() {
         println!(
             "route/od ratio after fix: median {:.2}  p90 {:.2}  max {:.2}",
@@ -935,13 +933,10 @@ fn main() {
             ratios[ratios.len() - 1]
         );
     }
-    println!(
-        "leg speed check: {} of {} legs imply >400 km/h",
-        leg_flags, leg_total
-    );
-    worst_legs.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    println!("leg speed check: {leg_flags} of {leg_total} legs imply >400 km/h");
+    worst_legs.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (sp, code, a, b) in worst_legs.iter().take(10) {
-        println!("  worst leg: {} {} → {} at {:.0} km/h", code, a, b, sp);
+        println!("  worst leg: {code} {a} → {b} at {sp:.0} km/h");
     }
     for (code, (o, r)) in &examples {
         println!(
@@ -961,7 +956,7 @@ fn main() {
     // ---- extended diagnostics ----
     let total_stop_instances: usize = stops.iter().map(|s| s.stops.len()).sum();
     let total_pairs: usize = stops.iter().map(|s| s.stops.len().saturating_sub(1)).sum();
-    speeds.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    speeds.sort_by(f64::total_cmp);
     let pct = |p: f64| -> f64 {
         if speeds.is_empty() {
             0.0
@@ -979,8 +974,7 @@ fn main() {
         stop_unmatched
     );
     println!(
-        "trains with >=1 unmatched stop: {} (od missing for {})",
-        trains_with_unmatched, od_missing
+        "trains with >=1 unmatched stop: {trains_with_unmatched} (od missing for {od_missing})"
     );
     println!(
         "legs evaluated: {} of {} consecutive pairs ({} skipped: missing point/time or non-positive time)",
@@ -998,20 +992,16 @@ fn main() {
         speeds.iter().filter(|v| **v > 300.0).count(),
         speeds.iter().filter(|v| **v > 350.0).count()
     );
-    ratio_outliers.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    ratio_outliers.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!(
         "trains with od>=100km and route/od>2: {}",
         ratio_outliers.len()
     );
     for (ratio, code, o, r) in ratio_outliers.iter().take(8) {
-        println!(
-            "  outlier: {} ratio {:.2} od {:.0} route {:.0}",
-            code, ratio, o, r
-        );
+        println!("  outlier: {code} ratio {ratio:.2} od {o:.0} route {r:.0}");
     }
     println!(
-        "trains with od in [230,270) km (long-distance threshold sensitivity band): {}",
-        od_band
+        "trains with od in [230,270) km (long-distance threshold sensitivity band): {od_band}"
     );
 
     out_trains.sort_by(|a, b| {
@@ -1031,15 +1021,14 @@ fn main() {
         "trains": out_trains,
     });
     if fill_track {
-        track_ratios.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        track_ratios.sort_by(f64::total_cmp);
         let med = if track_ratios.is_empty() {
             0.0
         } else {
             track_ratios[track_ratios.len() / 2]
         };
         println!(
-            "--fill-track: {} trains fully on audited pairs, {} partial; median track/chord {:.3}",
-            track_full_trains, track_partial_trains, med
+            "--fill-track: {track_full_trains} trains fully on audited pairs, {track_partial_trains} partial; median track/chord {med:.3}"
         );
         deliverable["route_km_track"] = serde_json::json!({
             "about": "Per-train track-accurate route distance: sum of audited track_km from data/derived/pair_distances.json (A* over the OSM railway=rail graph, post gap-bridging and chainfill; statuses ok / bridged / via_chain / ferry) over consecutive stop pairs. Null when any leg lacks an audited pair distance; route_km_track_legs_audited / route_km_track_legs_total give per-train leg coverage.",
@@ -1128,7 +1117,7 @@ fn main() {
                     e.classes.insert(class.clone());
                     e.uses += 1;
                     if let Some(m) = leg_mins[i - 1] {
-                        e.min_leg_min = Some(e.min_leg_min.map(|x: i64| x.min(m)).unwrap_or(m));
+                        e.min_leg_min = Some(e.min_leg_min.map_or(m, |x: i64| x.min(m)));
                     }
                 }
             }
@@ -1351,7 +1340,7 @@ fn main() {
                             (&vis_b, &vis_a, &dist2, &dist1)
                         };
                     let mut grid_big: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
-                    for &v in big.iter() {
+                    for &v in big {
                         let c = graph_b.coords[v as usize];
                         grid_big
                             .entry(((c[0] * 20.0) as i32, (c[1] * 20.0) as i32))
@@ -1359,7 +1348,7 @@ fn main() {
                             .push(v);
                     }
                     let mut best: Option<(f64, f64)> = None;
-                    'outer: for &u in small.iter() {
+                    'outer: for &u in small {
                         let du = d_small[u as usize];
                         if let Some((bt, _)) = best {
                             if du >= bt {
@@ -1381,7 +1370,7 @@ fn main() {
                                         let gap = hav(cu, graph_b.coords[v as usize]);
                                         if gap <= 10.0 {
                                             let total = du + gap + dv;
-                                            if best.map(|(bt, _)| total < bt).unwrap_or(true) {
+                                            if best.is_none_or(|(bt, _)| total < bt) {
                                                 best = Some((total, gap));
                                                 if gap <= 0.3 {
                                                     break 'outer;
@@ -1427,7 +1416,7 @@ fn main() {
                     bridged_count += 1;
                 }
             }
-            println!("gap bridging repaired {} pairs", bridged_count);
+            println!("gap bridging repaired {bridged_count} pairs");
         }
         // ---- counts, buckets, output ----
         #[derive(Default)]
@@ -1503,10 +1492,9 @@ fn main() {
                 "fastest_leg_min": p.min_leg_min,
             }));
         }
-        worst.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        worst.sort_by(|a, b| b.0.total_cmp(&a.0));
         println!(
-            "pairs: {} ok, {} bridged, {} ferry, {} flagged, {} unroutable/snap-fail",
-            n_ok, n_bridged, n_ferry, n_flag, n_unrout
+            "pairs: {n_ok} ok, {n_bridged} bridged, {n_ferry} ferry, {n_flag} flagged, {n_unrout} unroutable/snap-fail"
         );
         for (name, b) in &buckets {
             println!(
@@ -1515,7 +1503,7 @@ fn main() {
             );
         }
         for (r, name, fl) in worst.iter().take(12) {
-            println!("  worst ratio {:.2}  {}  {:?}", r, name, fl);
+            println!("  worst ratio {r:.2}  {name}  {fl:?}");
         }
         // per-train aggregate: chord route vs track route (ok or bridged pairs,
         // flagged/unroutable fall back to chord). Keyed geographically.
@@ -1558,7 +1546,7 @@ fn main() {
                 }
             }
         }
-        changes.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        changes.sort_by(f64::total_cmp);
         if !changes.is_empty() {
             println!(
                 "per-train track/chord route sum: median {:.3}  p10 {:.3}  p90 {:.3}  ({} trains, {} fully on ok/bridged pairs)",

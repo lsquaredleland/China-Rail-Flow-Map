@@ -21,8 +21,7 @@ export default function LoadingSection({
     heading = (
       <>
         <span id="depCityName">
-          {destFilter.trains} trains call at {destFilter.en} &middot;{" "}
-          {destFilter.zh}
+          {destFilter.trains} trains call at {destFilter.en} &middot; {destFilter.zh}
         </span>{" "}
         &mdash;{" "}
         <span id="depCount">
@@ -34,33 +33,27 @@ export default function LoadingSection({
     );
     note = (
       <>
-        Every train from {cur.en} that stops at {destFilter.en} &mdash;
-        whether it ends its journey there or only calls on the way
-        through.
+        Every train from {cur.en} that stops at {destFilter.en} &mdash; whether it ends its journey there or only calls
+        on the way through.
       </>
     );
   } else if (srcFilter) {
     heading = (
       <>
         <span id="depCityName">
-          {srcFilter.trains} trains arrive from {srcFilter.en} &middot;{" "}
-          {srcFilter.zh}
+          {srcFilter.trains} trains arrive from {srcFilter.en} &middot; {srcFilter.zh}
         </span>{" "}
         &mdash;{" "}
         <span id="depCount">
-          {srcFilter.originating > 0
-            ? srcFilter.originating + " start there"
-            : "none start there"}
+          {srcFilter.originating > 0 ? srcFilter.originating + " start there" : "none start there"}
         </span>
       </>
     );
     note = (
       <>
-        Every train from {srcFilter.en} that arrives in {cur.en} &mdash;
-        whether it starts in {srcFilter.en} or only calls there on the
-        way in. &ldquo;Departs {srcFilter.en}&rdquo; is the boarding time
-        at {srcFilter.en}&rsquo;s station; &ldquo;Origin&rdquo; is where
-        the train truly starts.
+        Every train from {srcFilter.en} that arrives in {cur.en} &mdash; whether it starts in {srcFilter.en} or only
+        calls there on the way in. &ldquo;Departs {srcFilter.en}&rdquo; is the boarding time at {srcFilter.en}&rsquo;s
+        station; &ldquo;Origin&rdquo; is where the train truly starts.
       </>
     );
   } else if (direction === "in") {
@@ -75,8 +68,8 @@ export default function LoadingSection({
     );
     note = (
       <>
-        Every train arriving in the selected city &mdash; from wherever
-        it starts &mdash; for every train in the timetable window.
+        Every train arriving in the selected city &mdash; from wherever it starts &mdash; for every train in the
+        timetable window.
       </>
     );
   } else {
@@ -91,8 +84,8 @@ export default function LoadingSection({
     );
     note = (
       <>
-        Every train departing the selected city &mdash; from any of its
-        stations &mdash; for every train in the timetable window.
+        Every train departing the selected city &mdash; from any of its stations &mdash; for every train in the
+        timetable window.
       </>
     );
   }

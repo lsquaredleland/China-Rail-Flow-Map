@@ -7,8 +7,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import TrainScheduleModal from "../src/components/TrainScheduleModal";
 import { formatScheduleStops, mapStyle } from "../src/lib";
 import type { NationalTrainsData, SchedulesData } from "../src/types";
-import { nationalCorridor, nationalFrame, nationalIsolated, nationalTimeline } from "../src/components/map/deck/layers/national";
+import {
+  nationalCorridor,
+  nationalFrame,
+  nationalIsolated,
+  nationalTimeline,
+} from "../src/components/map/deck/layers/national";
 import { loadJson, nationalTrains, pack } from "./fixture";
+import { newLayerCaches } from "../src/components/map/deck/layers/caches";
+
+const lc = newLayerCaches();
 
 const PAPER = mapStyle("paper", "light");
 
@@ -54,7 +62,8 @@ const modal = (t: number, over: Record<string, unknown> = {}) =>
 describe("national train modal", () => {
   const t = overnight();
   const stops = formatScheduleStops(sched, stationTable, t)!;
-  const first = stops[0], last = stops[stops.length - 1];
+  const first = stops[0],
+    last = stops[stops.length - 1];
 
   test("full content without an origin: route line, times, isolate and jump buttons", () => {
     const h = modal(t, { currentTime: 0 });
@@ -85,25 +94,25 @@ describe("national train modal", () => {
 
 describe("isolating a national train", () => {
   const data: NationalTrainsData = { trains: nationalTrains().data, schedules: atlas.schedules! };
-  const { tl } = nationalTimeline(atlas, data)!;
+  const { tl } = nationalTimeline(lc.natTimeline, atlas, data)!;
   const code = atlas.data.train_table[tl.tIdx[7]].code;
 
   test("the isolated row and a keep mask holding only it", () => {
-    const iso = nationalIsolated(atlas, tl, code)!;
+    const iso = nationalIsolated(lc.natTimeline, atlas, tl, code)!;
     expect(atlas.data.train_table[tl.tIdx[iso.q]].code).toBe(code);
     expect(Array.from(iso.keep).reduce((a, b) => a + b, 0)).toBe(1);
     expect(iso.keep[iso.q]).toBe(1);
-    expect(nationalIsolated(atlas, tl, "NO-SUCH-TRAIN")).toBeNull();
+    expect(nationalIsolated(lc.natTimeline, atlas, tl, "NO-SUCH-TRAIN")).toBeNull();
   });
   test("frames hold only that train's dots", () => {
-    const iso = nationalIsolated(atlas, tl, code)!;
+    const iso = nationalIsolated(lc.natTimeline, atlas, tl, code)!;
     for (const m of [0, 400, 900, 1300]) {
-      const f = nationalFrame(tl, atlas, m, 100, iso.keep, PAPER);
+      const f = nationalFrame(lc.natFrame, tl, atlas, m, 100, iso.keep, PAPER);
       for (let i = 0; i < f.count; i++) expect(f.qOf[i]).toBe(iso.q);
     }
   });
   test("its run is one corridor line from its first to its last position", () => {
-    const iso = nationalIsolated(atlas, tl, code)!;
+    const iso = nationalIsolated(lc.natTimeline, atlas, tl, code)!;
     const [layer] = nationalCorridor(tl, atlas, iso.q, mapStyle("paper", "light"));
     expect(layer.id).toBe("nat-corridor");
     const path = (layer.props.data as number[][])[0];

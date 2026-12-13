@@ -27,6 +27,8 @@ import {
   stationR,
 } from "../src/lib";
 import type { Mode, SkinId } from "../src/lib";
+import { SKIN_MANIFEST } from "../src/lib/skin/manifest";
+import { fillSkinTables } from "../src/lib/skin/prepaint";
 import { HOST_SKINS, SKINS, hostSkin } from "../src/lib/skin/registry";
 
 const MODES: Mode[] = ["light", "dark"];
@@ -155,7 +157,9 @@ describe("legendTitle", () => {
   const paper = mapStyle("paper", "light");
   const term = mapStyle("terminal", "dark");
   test("paper keeps the view's captions", () => {
-    expect(legendTitle(paper, { national: false, direction: "out", cityEn: "Beijing" })).toBe("Fastest time from origin");
+    expect(legendTitle(paper, { national: false, direction: "out", cityEn: "Beijing" })).toBe(
+      "Fastest time from origin",
+    );
     expect(legendTitle(paper, { national: false, direction: "in", cityEn: "Beijing" })).toBe("Fastest time to Beijing");
     expect(legendTitle(paper, { national: false, direction: "in", cityEn: null })).toBe("Fastest time to destination");
     expect(legendTitle(paper, { national: true, direction: "out", cityEn: null })).toBe("All trains of China Rail");
@@ -217,10 +221,12 @@ describe("session", () => {
     expect(requestedMode("?theme=bogus", "bogus", false)).toBe("light");
   });
 
-  /* The pre-paint script in index.template.html, run on a fake window: it must
+  /* The pre-paint script in index.template.html, with its skin tables filled
+     in from the manifest as bundle.mjs does, run on a fake window: it must
      pick the same skin, mode and effect as resolveSession + requestedMode +
      resolveMode. */
-  const html = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  const cssHref = (id: SkinId) => `assets/${id}.css`;
+  const html = fillSkinTables(readFileSync(new URL("../index.template.html", import.meta.url), "utf8"), cssHref);
   const body = /<script>\s*([\s\S]*?)<\/script>/.exec(html)![1];
   const prePaint = (search: string, store: Record<string, string>, prefersDark: boolean, hostname = "") => {
     const attrs: Record<string, string> = {};
@@ -240,8 +246,8 @@ describe("session", () => {
       "data-skin": skin,
       "data-theme": mode,
       ...(fx ? { "data-fx": fx } : {}),
-      // the skin's own stylesheet (bundle.mjs writes its hashed name)
-      ...(skin === "terminal" ? { written: '<link rel="stylesheet" href="__TERMINAL_CSS__" />' } : {}),
+      // the skin's own stylesheet (bundle.mjs passes its hashed name)
+      ...(SKIN_MANIFEST[skin].css ? { written: `<link rel="stylesheet" href="${cssHref(skin)}" />` } : {}),
     };
   };
   const searches = [
@@ -251,9 +257,18 @@ describe("session", () => {
     "?theme=light",
     "?theme=night&skin=paper",
     "?fx=off",
-    ...Object.keys(SKINS).flatMap((k) => ["?theme=light&skin=" + k, "?skin=" + k + "&fx=off", "?skin=" + k + "&fx=none"]),
+    ...Object.keys(SKINS).flatMap((k) => [
+      "?theme=light&skin=" + k,
+      "?skin=" + k + "&fx=off",
+      "?skin=" + k + "&fx=none",
+    ]),
   ];
-  const stores: Record<string, string>[] = [{}, { "crfa-theme": "dark" }, ...Object.keys(SKINS).map((k) => ({ "crfa-skin": k, "crfa-theme": "light" })), { "crfa-skin": "bogus" }];
+  const stores: Record<string, string>[] = [
+    {},
+    { "crfa-theme": "dark" },
+    ...Object.keys(SKINS).map((k) => ({ "crfa-skin": k, "crfa-theme": "light" })),
+    { "crfa-skin": "bogus" },
+  ];
   for (const host of ["", "minard.lsquared.cc", ...Object.keys(HOST_SKINS)])
     for (const search of searches)
       for (const store of stores)
@@ -298,8 +313,16 @@ describe("encodings", () => {
   const st = mapStyle("paper", "light");
   test("volume = flowColor; timeBand = rampColor or pal.dot; flat = pal.dot", () => {
     expect(LINE_COLOR.volume.by).toBe("count");
-    for (const [n, maxN] of [[1, 100], [37, 100], [100, 100], [5, 0]])
-      for (const [s, speed] of [[-1, 0], [3, 350]])
+    for (const [n, maxN] of [
+      [1, 100],
+      [37, 100],
+      [100, 100],
+      [5, 0],
+    ])
+      for (const [s, speed] of [
+        [-1, 0],
+        [3, 350],
+      ])
         expect(LINE_COLOR.volume.color({ n, maxN, s, speed }, st)).toBe(flowColor(n, maxN, pal));
     for (const m of [0, 200, 240, 600, 720, 1500]) expect(NODE_COLOR.timeBand.color(m, pal)).toBe(rampColor(m, pal));
     expect(NODE_COLOR.timeBand.color(undefined, pal)).toBe(pal.dot);
@@ -316,7 +339,18 @@ describe("encodings", () => {
 
   test("speedBand: boundaries at 120 / 200 / 300; 0 is untagged", () => {
     const cases: [number, number][] = [
-      [0, -1], [1, 3], [119, 3], [120, 2], [199, 2], [200, 1], [249, 1], [250, 1], [299, 1], [300, 0], [350, 0], [450, 0],
+      [0, -1],
+      [1, 3],
+      [119, 3],
+      [120, 2],
+      [199, 2],
+      [200, 1],
+      [249, 1],
+      [250, 1],
+      [299, 1],
+      [300, 0],
+      [350, 0],
+      [450, 0],
     ];
     for (const [v, b] of cases) expect(speedBand(v)).toBe(b);
     expect(SPEED_BANDS.map((b) => b.label)).toEqual(["300+", "200–299", "120–199", "<120"]);
@@ -328,7 +362,16 @@ describe("encodings", () => {
     const c = (speed: number) => LINE_COLOR.speedLimit.color({ n: 10, maxN: 100, s: 0, speed }, style);
     expect(LINE_COLOR.speedLimit.by).toBe("section");
     expect([300, 299, 250, 249, 200, 199, 120, 119, 1, 0].map(c)).toEqual([
-      "#000001", "#000002", "#000002", "#000002", "#000002", "#000003", "#000003", "#000004", "#000004", "#00000F",
+      "#000001",
+      "#000002",
+      "#000002",
+      "#000002",
+      "#000002",
+      "#000003",
+      "#000003",
+      "#000004",
+      "#000004",
+      "#00000F",
     ]);
     // the count never matters
     expect(LINE_COLOR.speedLimit.color({ n: 99, maxN: 1, s: 7, speed: 310 }, style)).toBe("#000001");

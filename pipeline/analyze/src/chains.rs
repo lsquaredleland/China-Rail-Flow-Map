@@ -77,7 +77,7 @@ pub fn build_section_chains(
     let mut seeds: Vec<((i64, i64), u32)> = edge_sig.iter().map(|(e, s)| (*e, *s)).collect();
     seeds.sort_unstable();
     let mut nadj: HashMap<i64, Vec<(i64, u32)>> = HashMap::new();
-    for (e, sid) in seeds.iter() {
+    for (e, sid) in &seeds {
         nadj.entry(e.0).or_default().push((e.1, *sid));
         nadj.entry(e.1).or_default().push((e.0, *sid));
     }
@@ -94,7 +94,10 @@ pub fn build_section_chains(
         if cuts.contains(&cur) {
             return None;
         }
-        let all = nadj.get(&cur).map(|v| v.as_slice()).unwrap_or_default();
+        let all = nadj
+            .get(&cur)
+            .map(std::vec::Vec::as_slice)
+            .unwrap_or_default();
         let cands: Vec<i64> = all
             .iter()
             .filter(|(n, s)| *n != from && *s == sid)
@@ -111,7 +114,7 @@ pub fn build_section_chains(
     };
     let mut used: HashSet<(i64, i64)> = HashSet::new();
     let mut chains: Vec<(u32, Vec<i64>)> = Vec::new();
-    for (e, sid) in seeds.iter() {
+    for (e, sid) in &seeds {
         if used.contains(e) {
             continue;
         }

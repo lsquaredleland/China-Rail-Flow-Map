@@ -7,7 +7,7 @@
 import type { Palette } from "../../../types";
 import { LINE_COLOR, NODE_COLOR, NODE_SIZE } from "../encodings";
 import { ink, palInks } from "../inks";
-import type { SkinDef } from "../types";
+import type { SkinLook } from "../types";
 import { PAPER } from "./paper";
 
 const GROUND = "#04060C";
@@ -21,11 +21,7 @@ const ACTIVE = "#FFC21A";
    (skin/fx registerFxFont); otherwise the stack starts at Share Tech Mono. */
 const MONO = "'CRT Face', 'Share Tech Mono', 'Noto Sans SC', ui-monospace, monospace";
 
-export const TERMINAL: SkinDef = {
-  id: "terminal",
-  modes: ["dark"],
-  defaultMode: "dark",
-  fx: "crt",
+export const TERMINAL: SkinLook = {
   offersGeom: true,
   build() {
     const base = PAPER.build("dark");

@@ -17,6 +17,7 @@ import type {
   RawFlow,
   RawInCall,
 } from "../types";
+import { ARR, DEP, FLOW } from "./pack/columns";
 
 /* ---------- polyline decoding ---------- */
 
@@ -187,8 +188,8 @@ export function decodeFlows(rows: RawFlow[] | undefined): void {
   if (!rows) return;
   let id = 0;
   for (let i = 0; i < rows.length; i++) {
-    id += rows[i][0];
-    rows[i][0] = id;
+    id += rows[i][FLOW.sec];
+    rows[i][FLOW.sec] = id;
   }
 }
 
@@ -220,23 +221,23 @@ function slice(a: ArrayLike<number>, from: number, to = a.length): number[] {
 }
 
 function once<T>(f: () => T): () => T {
-  let v: T | undefined;
-  let done = false;
+  let box: { v: T } | null = null;
   return () => {
-    if (!done) {
-      v = f();
-      done = true;
-    }
-    return v as T;
+    if (!box) box = { v: f() };
+    return box.v;
   };
 }
 
 /** An object whose fields are each computed on first read, then kept as
     plain data properties (assignment works too). */
 function lazyFields<T extends object>(make: { [K in keyof T]: () => T[K] }): T {
+  // Filled below with one accessor per key of `make`, which is keyed by T.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const obj = {} as T;
   const keep = (target: object, k: PropertyKey, value: unknown) =>
     Object.defineProperty(target, k, { value, writable: true, enumerable: true, configurable: true });
+  // Object.keys is typed string[]; `make` is keyed by T.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   for (const k of Object.keys(make) as (keyof T)[]) {
     Object.defineProperty(obj, k, {
       enumerable: true,
@@ -271,21 +272,21 @@ function outOrigins<Row extends RawDep, Call>(s: TableSource<Row, Call>) {
       const dep_chord_legs: ChordLeg[][] = [];
       const dep_stop_pos: number[][] = [];
       for (let i = 0; i < deps.length; i++) {
-        const t = deps[i][0];
+        const t = deps[i][DEP.train];
         const d = off[i];
         dep_secs.push(slice(s.path(t), d));
         dep_chord_legs.push(
-          (chords().get(t) || [])
-            .filter((l) => l[1] >= d)
-            .map((l): ChordLeg => [l[0], l[1] - d, l[2] - d]),
+          (chords().get(t) || []).filter((l) => l[1] >= d).map((l): ChordLeg => [l[0], l[1] - d, l[2] - d]),
         );
         const sp = s.stopPos(t);
-        dep_stop_pos.push(slice(sp, sp.length - deps[i][7]).map((p) => p - d));
+        dep_stop_pos.push(slice(sp, sp.length - deps[i][DEP.stops]).map((p) => p - d));
       }
       return { dep_secs, dep_chord_legs, dep_stop_pos };
     });
     return lazyFields<OutTablesData["origins"][number]>({
       deps: rows,
+      // Pack boundary: the calls column holds RawCall rows.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       calls: () => lists() as RawCall[][],
       dep_secs: () => expand().dep_secs,
       dep_chord_legs: () => expand().dep_chord_legs,
@@ -305,7 +306,7 @@ function inOrigins<Row extends RawArr, Call>(s: TableSource<Row, Call>) {
       const arr_secs: number[][] = [];
       const arr_chord_legs: ChordLeg[][] = [];
       for (let i = 0; i < arrs.length; i++) {
-        const t = arrs[i][0];
+        const t = arrs[i][ARR.train];
         arr_secs.push(slice(s.path(t), 0, len[i]));
         arr_chord_legs.push((chords().get(t) || []).filter((l) => l[2] <= len[i]));
       }
@@ -313,6 +314,8 @@ function inOrigins<Row extends RawArr, Call>(s: TableSource<Row, Call>) {
     });
     return lazyFields<InTablesData["origins"][number]>({
       arrs: rows,
+      // Pack boundary: the in-calls column holds RawInCall rows.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       in_calls: () => lists() as RawInCall[][],
       arr_secs: () => expand().arr_secs,
       arr_chord_legs: () => expand().arr_chord_legs,
@@ -386,7 +389,11 @@ export function readSafetensors(u8: Uint8Array): Columns {
   if (md.format !== COLUMNS_FORMAT) throw new Error(`not a ${COLUMNS_FORMAT} file`);
   const body = u8.byteOffset + 8 + hl;
   const cols: Columns["cols"] = {};
-  for (const [name, t] of Object.entries(h) as [string, { dtype: keyof typeof DTYPES; shape: number[]; data_offsets: [number, number] }][]) {
+  for (const [name, t] of Object.entries<{
+    dtype: keyof typeof DTYPES;
+    shape: number[];
+    data_offsets: [number, number];
+  }>(h)) {
     if (name === "__metadata__") continue;
     const Arr = DTYPES[t.dtype];
     if (!Arr) throw new Error(`${name}: unsupported dtype ${t.dtype}`);
@@ -397,14 +404,21 @@ export function readSafetensors(u8: Uint8Array): Columns {
     // writer, or a pooled Node buffer).
     const v =
       at % Arr.BYTES_PER_ELEMENT === 0
-        ? new Arr(u8.buffer as ArrayBuffer, at, n)
+        ? // fetch / readFile bytes are an ArrayBuffer, never a SharedArrayBuffer.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          new Arr(u8.buffer as ArrayBuffer, at, n)
         : new Arr(u8.slice(8 + hl + b0, 8 + hl + b1).buffer);
     cols[name] = { width: t.shape[1] ?? 1, v };
   }
   return { fmt: Number(md.fmt), pack: md.pack, cols };
 }
 
-function columnsSource<Row, Call>(t: Columns, rowsKey: string, markKey: string, listsKey: string): TableSource<Row, Call> {
+function columnsSource<Row, Call>(
+  t: Columns,
+  rowsKey: string,
+  markKey: string,
+  listsKey: string,
+): TableSource<Row, Call> {
   const col = (name: string) => {
     const c = t.cols[name];
     if (!c) throw new Error(`${t.pack}: no column ${name}`);
@@ -429,6 +443,8 @@ function columnsSource<Row, Call>(t: Columns, rowsKey: string, markKey: string, 
   const chordLegs = col("chord_legs").v;
   const chords: [number, ChordLeg[]][] = Array.from(chordTrain, (tr, i) => [
     tr,
+    // Pack boundary: chord_legs rows are width 3, one ChordLeg each.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     rowsOf(chordLegs, 3, chordOff[i], chordOff[i + 1]) as ChordLeg[],
   ]);
   return {
@@ -441,8 +457,8 @@ function columnsSource<Row, Call>(t: Columns, rowsKey: string, markKey: string, 
       return out;
     },
     mark: (o) => mark.subarray(rowOff[o], rowOff[o + 1]),
-    path: (t) => paths.subarray(pathOff[t], pathOff[t + 1]),
-    stopPos: (t) => (stop ? stop.v.subarray(stop.off[t], stop.off[t + 1]) : []),
+    path: (train) => paths.subarray(pathOff[train], pathOff[train + 1]),
+    stopPos: (train) => (stop ? stop.v.subarray(stop.off[train], stop.off[train + 1]) : []),
     chords,
   };
 }

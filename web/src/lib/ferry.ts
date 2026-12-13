@@ -4,25 +4,17 @@
 /** True when section `s` (bounding boxes `bb`, 4 floats per section:
     lon0 lat0 lon1 lat1) spans the strait. */
 export function isFerrySection(bb: ArrayLike<number>, s: number): boolean {
-  return (
-    bb[s * 4 + 1] < 20.15 &&
-    bb[s * 4 + 3] > 20.20 &&
-    bb[s * 4] > 110.0 &&
-    bb[s * 4 + 2] < 110.3
-  );
+  return bb[s * 4 + 1] < 20.15 && bb[s * 4 + 3] > 20.2 && bb[s * 4] > 110.0 && bb[s * 4 + 2] < 110.3;
 }
 
 /** A step between two consecutive points is the open-water crossing. */
-function isWaterCross(
-  prevLon: number,
-  prevLat: number,
-  lon: number,
-  lat: number,
-): boolean {
+function isWaterCross(prevLon: number, prevLat: number, lon: number, lat: number): boolean {
   return (
-    ((prevLat < 20.10 && lat > 20.18) || (prevLat > 20.18 && lat < 20.10)) &&
-    prevLon > 109.9 && prevLon < 110.4 &&
-    lon > 109.9 && lon < 110.4
+    ((prevLat < 20.1 && lat > 20.18) || (prevLat > 20.18 && lat < 20.1)) &&
+    prevLon > 109.9 &&
+    prevLon < 110.4 &&
+    lon > 109.9 &&
+    lon < 110.4
   );
 }
 

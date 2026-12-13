@@ -152,7 +152,7 @@ pub fn validate(inp: &Inputs, decide_cfg: &DecideConfig, ev: &EvidenceConfig) ->
         .collect();
     let wrong_switches: Vec<String> = tests
         .iter()
-        .filter_map(|t| t.detail.as_ref().map(|d| d.to_string()))
+        .filter_map(|t| t.detail.as_ref().map(std::string::ToString::to_string))
         .collect();
     let n = tests.len() as f64;
     let frac = |f: &dyn Fn(&T) -> bool| {

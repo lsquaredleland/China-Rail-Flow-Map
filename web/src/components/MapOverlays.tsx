@@ -18,17 +18,17 @@ export function IsolationChip({
 }) {
   return (
     <TrainCard
-        code={code}
-        route={route || code}
-        state="isolated"
-        leg="Only this train is shown"
-        band={band}
-        isolated
-        onTimetable={onTimetable}
-        onClose={onExit}
-        closeLabel="Exit single train isolation"
-        ariaLabel={`Train ${code} isolated`}
-      />
+      code={code}
+      route={route || code}
+      state="isolated"
+      leg="Only this train is shown"
+      band={band}
+      isolated
+      onTimetable={onTimetable}
+      onClose={onExit}
+      closeLabel="Exit single train isolation"
+      ariaLabel={`Train ${code} isolated`}
+    />
   );
 }
 

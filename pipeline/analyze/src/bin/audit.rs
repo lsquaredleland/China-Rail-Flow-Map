@@ -1,9 +1,40 @@
+//! The atlas audit: checks a built pack and recounts the atlas's flows.
+//!
+//! Two passes:
+//! - With `AUDIT_PACK_DIR`, `audit_pack` checks the packed v2 files on their
+//!   own terms (path continuity, call cutoffs, schedules, national tables,
+//!   entry minutes) and collects the counters `goldens.json` gates on. It
+//!   reads only the pack, never the builder's code.
+//! - The full run reloads the recipe's inputs and recounts the outbound
+//!   sections from scratch.
+//!
+//! What the full run shares with `atlas` (the library modules
+//! `analyze_rs::atlas::{ctx, corridor}`, plus `legs` and `chains`): the
+//! read-only context (`Ctx`), the origin cities (`select_cities`), the
+//! corridor graph (`Corridor`) and the leg resolution caches (`LegCaches`).
+//! These are the inputs both sides must agree on, not the counting under
+//! test: a recount over a different city list or corridor graph would
+//! disagree for reasons that are not bugs. They used to be copied here,
+//! which only meant a bug in them would exist twice.
+//!
+//! What the full run re-derives on its own, to check the build:
+//! - `outbound_works`: each city's outbound trains and their leg keys, read
+//!   from the timetable again (not atlas's `outbound_works`).
+//! - `global_atomic_sections`: the per-train distinct edge sets and the
+//!   section chains over them, without the atlas's chain cuts.
+//! - `audit_dropped_chains`, `audit_dedup_recount`, `audit_worst_chain`,
+//!   `audit_junction_balance`: the flow lost to chains without geometry, the
+//!   per-train dedup recount against the signature flows, the worst chain's
+//!   breakdown, and flow balance at junctions.
+
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use analyze_rs::atlas::corridor::{Corridor, LegCaches};
+use analyze_rs::atlas::ctx::{select_cities, Ctx};
 use analyze_rs::chains;
 use analyze_rs::cn::{self, *};
 use analyze_rs::columns;
@@ -11,28 +42,9 @@ use analyze_rs::entries;
 use analyze_rs::geo::*;
 use analyze_rs::inputs;
 use analyze_rs::legs::*;
-use analyze_rs::names::*;
-use analyze_rs::pack;
+use analyze_rs::pack::{self, DATA_FMT};
 use analyze_rs::polyline::*;
 use analyze_rs::provenance;
-use analyze_rs::timetable::*;
-
-#[derive(Default, Clone)]
-struct DestStats {
-    total: u64,
-    fast: u64,
-    terminating: u64,
-    times: Vec<i64>,
-    rail: Vec<f64>,
-    first: usize,
-}
-
-#[derive(serde::Serialize)]
-struct AtlasSection {
-    a: i64,
-    b: i64,
-    g: String,
-}
 
 fn arr(v: &Value) -> Vec<Value> {
     v.as_array().cloned().unwrap_or_default()
@@ -214,7 +226,7 @@ fn check_columns(dir: &Path, out_t: &Value, in_t: &Value) -> bool {
     ok
 }
 
-/// Every table and map file carries `fmt: 6`.
+/// Every table and map file carries `fmt: DATA_FMT`.
 fn check_formats(
     shared: &Value,
     out_map: &Value,
@@ -227,7 +239,7 @@ fn check_formats(
     for (name, t) in [("out-tables", &out_t), ("in-tables", &in_t)] {
         let fmt = t.get("fmt").and_then(Value::as_i64);
         println!("AUDIT pack {name} fmt: {fmt:?}");
-        ok &= fmt == Some(6);
+        ok &= fmt == Some(DATA_FMT);
     }
     for (name, m) in [
         ("shared", &shared),
@@ -236,7 +248,7 @@ fn check_formats(
     ] {
         let fmt = m.get("fmt").and_then(Value::as_i64);
         println!("AUDIT pack {name} fmt: {fmt:?}");
-        ok &= fmt == Some(6);
+        ok &= fmt == Some(DATA_FMT);
     }
     ok
 }
@@ -268,7 +280,10 @@ fn check_train_classes(shared: &Value) -> bool {
     for r in &rows {
         let cls = r.get("class").and_then(|c| c.as_str()).unwrap_or("");
         let expected_ci = cn::classes::class_idx(cls);
-        let actual_ci = r.get("ci").and_then(|ci| ci.as_u64()).map(|ci| ci as usize);
+        let actual_ci = r
+            .get("ci")
+            .and_then(serde_json::Value::as_u64)
+            .map(|ci| ci as usize);
         if actual_ci != Some(expected_ci) {
             mismatched += 1;
         }
@@ -289,8 +304,8 @@ fn check_flow_classes(f: &PackFiles) -> bool {
 
     let (mut class_rows, mut class_bad) = (0u64, 0u64);
     for (m, key) in [(&out_map, "flows"), (&in_map, "in_flows")] {
-        for o in arr(&m["origins"]).iter() {
-            for r in arr(&o[key]).iter() {
+        for o in &arr(&m["origins"]) {
+            for r in &arr(&o[key]) {
                 let r: Vec<i64> = arr(r).iter().map(int).collect();
                 class_rows += 1;
                 if r.len() < 2 || r.len() > 10 || r[2..].iter().sum::<i64>() != r[1] {
@@ -411,7 +426,7 @@ fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
                 if !cl.is_empty() {
                     chord_rows += 1;
                 }
-                for c in cl.iter() {
+                for c in &cl {
                     chord_legs += 1;
                     for k in int(&c[1])..=int(&c[2]) {
                         exempt.insert(k as usize);
@@ -458,9 +473,9 @@ fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
                     }
                 }
                 if label == "out" {
-                    jump_out += j_out as i64;
-                    jump20_out += j20_out as i64;
-                    jump_in += (j_in && !j_out) as i64;
+                    jump_out += i64::from(j_out);
+                    jump20_out += i64::from(j20_out);
+                    jump_in += i64::from(j_in && !j_out);
                 }
             }
             sec_cnt_over += check_cutoffs(o, label, secs_key, n_secs, &zh[oi], &mut worst);
@@ -484,7 +499,7 @@ fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
         gaps - throat_gaps
     );
     let mut gap_list: Vec<&(f64, String)> = worst.iter().filter(|w| w.0 >= 0.0).collect();
-    gap_list.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    gap_list.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (g, what) in gap_list.iter().take(20) {
         println!("   {g:>8.1} km  {what}");
     }
@@ -522,8 +537,8 @@ fn check_cutoffs(
     let mut sec_cnt_over = 0u64;
     let calls_key = if label == "out" { "calls" } else { "in_calls" };
     let mut per: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
-    for cell in arr(&o[calls_key]).iter() {
-        for r in arr(cell).iter() {
+    for cell in &arr(&o[calls_key]) {
+        for r in &arr(cell) {
             let (idx, t1, t2, off) = (int(&r[0]), int(&r[1]), int(&r[2]), int(&r[3]));
             let cnt = int(&r[if label == "out" { 5 } else { 6 }]);
             let len = flow_len(&arr(&o[secs_key][idx as usize]), n_secs);
@@ -555,16 +570,16 @@ fn check_schedules(f: &PackFiles) -> bool {
     let extra = arr(&sch["extra_stations"]).len();
     let n_st = arr(&shared["station_table"]).len() as i64;
     let mut bad_idx = 0u64;
-    for s in scheds.iter() {
-        for r in arr(s).iter() {
+    for s in &scheds {
+        for r in &arr(s) {
             if !(0..n_st).contains(&int(&r[0])) {
                 bad_idx += 1;
             }
         }
     }
     let (mut rows_n, mut missing, mut mismatch) = (0u64, 0u64, 0u64);
-    for o in arr(&out_t["origins"]).iter() {
-        for d in arr(&o["deps"]).iter() {
+    for o in &arr(&out_t["origins"]) {
+        for d in &arr(&o["deps"]) {
             rows_n += 1;
             let s = scheds.get(int(&d[0]) as usize).map(arr).unwrap_or_default();
             if s.is_empty() {
@@ -583,8 +598,8 @@ fn check_schedules(f: &PackFiles) -> bool {
             }
         }
     }
-    for o in arr(&in_t["origins"]).iter() {
-        for a in arr(&o["arrs"]).iter() {
+    for o in &arr(&in_t["origins"]) {
+        for a in &arr(&o["arrs"]) {
             rows_n += 1;
             let s = scheds.get(int(&a[0]) as usize).map(arr).unwrap_or_default();
             if s.is_empty() {
@@ -629,7 +644,7 @@ fn check_dep_stop_pos(f: &PackFiles) -> StopStats {
 
     let (mut st_total, mut st_bad, mut st_time_back, mut st_rows_extra) = (0i64, 0i64, 0i64, 0i64);
     let mut call_miss = 0i64;
-    for o in arr(&out_t["origins"]).iter() {
+    for o in &arr(&out_t["origins"]) {
         let pos_all = arr(&o["dep_stop_pos"]);
         // per dep row: (arrival minute in the calls' frame, path position)
         let mut stops_of: Vec<Vec<(i64, i64)>> = Vec::new();
@@ -680,8 +695,8 @@ fn check_dep_stop_pos(f: &PackFiles) -> StopStats {
             stops_of.push(row);
         }
         let mut n_calls: HashMap<usize, usize> = HashMap::new();
-        for cell in arr(&o["calls"]).iter() {
-            for r in arr(cell).iter() {
+        for cell in &arr(&o["calls"]) {
+            for r in &arr(cell) {
                 let di = int(&r[0]) as usize;
                 *n_calls.entry(di).or_default() += 1;
                 let arr_t = int(&r[3]) * 1440 + int(&r[1]);
@@ -788,7 +803,7 @@ fn audit_national(
         .map(|a| a.iter().map(ints).collect())
         .unwrap_or_default();
     let fmt = nat["fmt"].as_i64();
-    if fmt != Some(6)
+    if fmt != Some(DATA_FMT)
         || total.len() != n
         || by_class.len() != 8
         || by_class.iter().any(|c| c.len() != n)
@@ -889,7 +904,7 @@ fn out_path_recount(
             .collect();
         secs.sort_unstable();
         secs.dedup();
-        path_trains += !secs.is_empty() as i64;
+        path_trains += i64::from(!secs.is_empty());
         for s in secs {
             cnt[s] += 1;
             cls_cnt[classes[t]][s] += 1;
@@ -973,9 +988,9 @@ fn check_city_rows(
         return None;
     }
     for i in 0..k {
-        bad += (dbc.iter().map(|r| r[i]).sum::<i64>() != dep[i]) as u64;
-        bad += (abc.iter().map(|r| r[i]).sum::<i64>() != arr[i]) as u64;
-        bad += (dep[i] + arr[i] == 0) as u64;
+        bad += u64::from(dbc.iter().map(|r| r[i]).sum::<i64>() != dep[i]);
+        bad += u64::from(abc.iter().map(|r| r[i]).sum::<i64>() != arr[i]);
+        bad += u64::from(dep[i] + arr[i] == 0);
     }
     // origin parity
     let by_zh: HashMap<&str, i64> = shared["city_table"]
@@ -991,11 +1006,13 @@ fn check_city_rows(
         let hit = by_zh
             .get(o["zh"].as_str().unwrap())
             .and_then(|i| idx.binary_search(i).ok());
-        parity_bad += (hit.map(|j| (dep[j], arr[j]))
-            != Some((
-                o["outbound"].as_i64().unwrap(),
-                o["inbound"].as_i64().unwrap(),
-            ))) as u64;
+        parity_bad += u64::from(
+            hit.map(|j| (dep[j], arr[j]))
+                != Some((
+                    o["outbound"].as_i64().unwrap(),
+                    o["inbound"].as_i64().unwrap(),
+                )),
+        );
     }
     println!(
         "AUDIT national cities: {k} cities; {bad} rows whose classes do not sum or are empty; {parity_bad} of {origins} origins whose outbound/inbound differ from dep/arr"
@@ -1064,7 +1081,7 @@ fn check_national_index(
         ints(&ix["dur"]),
     );
     let n = tt.len();
-    let shaped = ix["fmt"].as_i64() == Some(6)
+    let shaped = ix["fmt"].as_i64() == Some(DATA_FMT)
         && ix["n_train"].as_u64() == Some(n as u64)
         && ix["n_sec"].as_u64() == Some(n_sec as u64)
         && [
@@ -1103,7 +1120,7 @@ fn check_national_index(
             cls[ci][s as usize] += 1;
         }
         for (ids, cls_rows) in [(&idep[t], &mut d_cls), (&iarr[t], &mut a_cls)] {
-            for &i in ids.iter() {
+            for &i in ids {
                 match idx.binary_search(&i) {
                     Ok(j) => cls_rows[ci][j] += 1,
                     Err(_) => city_bad += 1,
@@ -1174,7 +1191,7 @@ fn audit_national_event_minutes(
         return false;
     }
     for t in 0..n {
-        shape_bad += (dm[t].len() != idep[t].len() || am[t].len() != iarr[t].len()) as u64;
+        shape_bad += u64::from(dm[t].len() != idep[t].len() || am[t].len() != iarr[t].len());
         if shape_bad > 0 {
             continue;
         }
@@ -1192,8 +1209,8 @@ fn audit_national_event_minutes(
         {
             for (&id, &m) in ids.iter().zip(ms.iter()) {
                 events += 1;
-                range_bad += !(0..1440).contains(&m) as u64;
-                minute_bad += !set.contains(&m) as u64;
+                range_bad += u64::from(!(0..1440).contains(&m));
+                minute_bad += u64::from(!set.contains(&m));
                 if let Ok(j) = idx.binary_search(&id) {
                     per_city[k][j] += 1;
                 }
@@ -1330,7 +1347,7 @@ fn read_national_trains<'a>(
     let train_table = shared["train_table"].as_array().unwrap();
     let scheds = sch["schedules"].as_array().unwrap();
     let fmt = nt["fmt"].as_i64();
-    let shape_ok = fmt == Some(6)
+    let shape_ok = fmt == Some(DATA_FMT)
         && nt["n_sec"].as_u64() == Some(n_sec as u64)
         && nt["n_thr"].as_u64() == Some(n_thr as u64)
         && paths.len() == train_table.len()
@@ -1495,7 +1512,7 @@ fn check_tails_and_joins(d: &NatTrains, out_t: &Value, out_p: &[Vec<i64>]) -> Ta
                 let head_last = w[..off as usize].iter().rev().find(|&&v| is_flow(v));
                 let tail_first = o.iter().find(|&&v| is_flow(v));
                 if let (Some(&a), Some(&b)) = (head_last, tail_first) {
-                    seam_rev += (a == !b) as i64;
+                    seam_rev += i64::from(a == !b);
                 }
                 sp.len() >= osp.len()
                     && tail_sp == *osp
@@ -1536,7 +1553,7 @@ fn check_tails_and_joins(d: &NatTrains, out_t: &Value, out_p: &[Vec<i64>]) -> Ta
             }
             checked += 1;
             let gap = hav_km_ll(oriented(w[k - 1]).1, oriented(w[k]).0);
-            gaps_100m += (gap > 0.1) as i64;
+            gaps_100m += i64::from(gap > 0.1);
             if gap > 3.0 {
                 gaps += 1;
                 let code = train_table[t]["code"].as_str().unwrap_or("?");
@@ -1544,7 +1561,7 @@ fn check_tails_and_joins(d: &NatTrains, out_t: &Value, out_p: &[Vec<i64>]) -> Ta
             }
         }
     }
-    worst.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
     TailStats {
         tail_eq,
         tail_bad,
@@ -1650,7 +1667,7 @@ fn read_entry_rows(shared: &Value, ne: &Value) -> Option<(usize, i64, ClassRows)
                 .collect()
         })
         .collect();
-    let shape_ok = ne["fmt"].as_i64() == Some(6)
+    let shape_ok = ne["fmt"].as_i64() == Some(DATA_FMT)
         && ne["n_sec"].as_u64() == Some(n_sec as u64)
         && tpm > 0
         && rows.len() == 8
@@ -1722,7 +1739,7 @@ fn entries_recompute_and_brackets(
                         && mine[c][s]
                             .iter()
                             .zip(&rows[c][s])
-                            .all(|(a, b)| *a as i64 == *b)
+                            .all(|(a, b)| i64::from(*a) == *b)
                 })
             })
             .count() as i64;
@@ -1767,7 +1784,7 @@ fn entries_recompute_and_brackets(
                 // the terminus sits at the path end, so some stop follows
                 let hi = m.stops[next].arr;
                 let outside = !(lo - 1e-9..=hi + 1e-9).contains(&a);
-                bracket_bad += outside as i64;
+                bracket_bad += i64::from(outside);
                 // spot checks: the middle entry of the first train of each
                 // class bucket, the first entry that wraps past midnight,
                 // the first misses
@@ -1795,7 +1812,7 @@ fn entries_recompute_and_brackets(
                     ));
                 }
             }
-            wrapped_trains += any_wrap as i64;
+            wrapped_trains += i64::from(any_wrap);
         }
         for s in &spots {
             println!("AUDIT national entries spot check: {s}");
@@ -1878,8 +1895,7 @@ fn run_goldens_gate(counters: &BTreeMap<String, i64>, partial: bool) -> bool {
     let goldens = args
         .windows(2)
         .find(|w| w[0] == "--goldens")
-        .map(|w| PathBuf::from(&w[1]))
-        .unwrap_or_else(|| PathBuf::from("goldens.json"));
+        .map_or_else(|| PathBuf::from("goldens.json"), |w| PathBuf::from(&w[1]));
     gate_goldens(
         &goldens,
         counters,
@@ -1888,242 +1904,17 @@ fn run_goldens_gate(counters: &BTreeMap<String, i64>, partial: bool) -> bool {
     )
 }
 
-/// Read-only state every phase shares: the loaded inputs plus what is derived
-/// from them once (per-train cleaned names and cities).
-struct Ctx<'a> {
-    inp: &'a inputs::Inputs,
-    train_names: Vec<Vec<String>>,
-    train_cities: Vec<Vec<String>>,
-}
-
-impl<'a> Ctx<'a> {
-    fn new(inp: &'a inputs::Inputs) -> Ctx<'a> {
-        // ---- precompute per-train names/cities ----
-        let train_names: Vec<Vec<String>> = inp
-            .trains
-            .iter()
-            .map(|t| t.stops.iter().map(|s| clean(&s.name)).collect())
-            .collect();
-        let train_cities: Vec<Vec<String>> = train_names
-            .iter()
-            .map(|ns| ns.iter().map(|n| city_of(n)).collect())
-            .collect();
-
-        Ctx {
-            inp,
-            train_names,
-            train_cities,
-        }
-    }
-
-    fn station_pt(&self, name: &str) -> Option<[f64; 2]> {
-        self.inp.stations.point(name)
-    }
-
-    fn seg_coords(&self, ids: &[i64]) -> Vec<[f64; 2]> {
-        ids.iter()
-            .filter_map(|id| self.inp.coords.get(id).copied())
-            .collect()
-    }
-}
-
-// ---- rank cities by outbound trains ----
-fn rank_cities(cx: &Ctx) -> Vec<String> {
-    let train_cities = &cx.train_cities;
-    let en = |c: &str| -> String { cx.inp.en(c) };
-
-    let mut outbound_count: HashMap<String, u64> = HashMap::new();
-    for cities in train_cities.iter() {
-        let mut seen: HashSet<&str> = HashSet::new();
-        for (i, c) in cities.iter().enumerate() {
-            if i + 1 < cities.len() && seen.insert(c.as_str()) {
-                *outbound_count.entry(c.clone()).or_insert(0) += 1;
-            }
-        }
-    }
-    let mut ranked: Vec<(String, u64)> = outbound_count.into_iter().collect();
-    ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    let top_n = 100usize;
-    let mut selected: Vec<String> = ranked.iter().take(top_n).map(|(c, _)| c.clone()).collect();
-    for (zh, en) in FEATURED_ORIGINS {
-        if !selected.iter().any(|c| c == zh) {
-            if let Some((_, n)) = ranked.iter().find(|(c, _)| c == zh) {
-                println!(
-                    "Adding {en} ({zh}) as a special featured origin city ({n} outbound trains)"
-                );
-                selected.push(zh.to_string());
-            }
-        }
-    }
-    println!("TOP {} CITIES BY OUTBOUND TRAINS:", top_n);
-    for (i, (c, n)) in ranked.iter().take(top_n).enumerate() {
-        println!("  {:>2}. {} {} - {}", i + 1, c, en(c), n);
-    }
-    selected
-}
-
-// ---- global station stop counts per city -> principal points ----
-fn principal_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
-    let trains = &cx.inp.trains;
-    let train_names = &cx.train_names;
-    let train_cities = &cx.train_cities;
-    let station_pt = |name: &str| -> Option<[f64; 2]> { cx.station_pt(name) };
-
-    let mut city_stations: HashMap<String, HashMap<String, (u64, usize)>> = HashMap::new();
-    let mut cs_counter = 0usize;
-    for (ti, _) in trains.iter().enumerate() {
-        for (i, nm) in train_names[ti].iter().enumerate() {
-            let e = city_stations
-                .entry(train_cities[ti][i].clone())
-                .or_default()
-                .entry(nm.clone())
-                .or_insert_with(|| {
-                    let v = cs_counter;
-                    cs_counter += 1;
-                    (0, v)
-                });
-            e.0 += 1;
-        }
-    }
-    let mut city_pt: HashMap<String, [f64; 2]> = HashMap::new(); // [lat, lon]
-    for (cty, sts) in city_stations.iter() {
-        let mut ordered: Vec<(&String, &(u64, usize))> = sts.iter().collect();
-        ordered.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.1 .1.cmp(&b.1 .1)));
-        for (nm, _) in ordered {
-            if let Some(p) = station_pt(nm) {
-                city_pt.insert(cty.clone(), p);
-                break;
-            }
-        }
-        if let Some(p) = city_point_override(cty) {
-            city_pt.insert(cty.clone(), p);
-        }
-    }
-    city_pt
-}
-
-// ---- corridor graph (shared by all cities) ----
-struct Corridor {
-    pair_len: HashMap<(String, String), f64>,
-    adj_pure: CorridorAdj,
-    adj: CorridorAdj,
-}
-
-impl Corridor {
-    fn build(cx: &Ctx) -> Corridor {
-        let path_map = &cx.inp.path_map;
-        let station_pt = |name: &str| -> Option<[f64; 2]> { cx.station_pt(name) };
-        let seg_coords = |ids: &[i64]| -> Vec<[f64; 2]> { cx.seg_coords(ids) };
-
-        let pair_len: HashMap<(String, String), f64> = path_map
-            .iter()
-            .filter(|(_, (_, segs))| segs.iter().any(|s| s.len() >= 2))
-            .map(|(k, (_, segs))| {
-                let l: f64 = segs
-                    .iter()
-                    .map(|s| {
-                        let c = seg_coords(s);
-                        c.windows(2).map(|w| hav_km_ll(w[0], w[1])).sum::<f64>()
-                    })
-                    .sum();
-                (k.clone(), l)
-            })
-            .collect();
-        let mut adj_pure: CorridorAdj = HashMap::new();
-        let mut adj: CorridorAdj = HashMap::new();
-        let mut pair_lens: Vec<(&(String, String), &f64)> = pair_len.iter().collect();
-        pair_lens.sort_by(|a, b| a.0.cmp(b.0));
-        for (k, l) in pair_lens {
-            adj_pure
-                .entry(k.0.clone())
-                .or_default()
-                .push((k.1.clone(), Some(k.clone()), *l));
-            adj_pure
-                .entry(k.1.clone())
-                .or_default()
-                .push((k.0.clone(), Some(k.clone()), *l));
-            adj.entry(k.0.clone())
-                .or_default()
-                .push((k.1.clone(), Some(k.clone()), *l));
-            adj.entry(k.1.clone())
-                .or_default()
-                .push((k.0.clone(), Some(k.clone()), *l));
-        }
-        {
-            let mut all_stations: HashSet<String> = HashSet::new();
-            for (a, b) in path_map.keys() {
-                all_stations.insert(a.clone());
-                all_stations.insert(b.clone());
-            }
-            let mut by_city: HashMap<String, Vec<String>> = HashMap::new();
-            for s in all_stations.iter() {
-                by_city.entry(city_of(s)).or_default().push(s.clone());
-            }
-            let mut by_city: Vec<(String, Vec<String>)> = by_city.into_iter().collect();
-            by_city.sort();
-            for (_, sts) in by_city.iter_mut() {
-                sts.sort();
-                if sts.len() < 2 || sts.len() > 12 {
-                    continue;
-                }
-                for i in 0..sts.len() {
-                    for j in (i + 1)..sts.len() {
-                        if let (Some(p), Some(q)) = (station_pt(&sts[i]), station_pt(&sts[j])) {
-                            let w = hav_km_ll([p[1], p[0]], [q[1], q[0]]) * 2.0 + 2.0;
-                            if w > 60.0 {
-                                continue;
-                            }
-                            adj.entry(sts[i].clone())
-                                .or_default()
-                                .push((sts[j].clone(), None, w));
-                            adj.entry(sts[j].clone())
-                                .or_default()
-                                .push((sts[i].clone(), None, w));
-                        }
-                    }
-                }
-            }
-        }
-        Corridor {
-            pair_len,
-            adj_pure,
-            adj,
-        }
-    }
-}
-
-#[derive(Default)]
-struct LegCaches {
-    leg_cache: HashMap<(String, String), Option<Vec<Vec<i64>>>>,
-    variant_cache: VariantCache,
-    variant_stats: (u64, u64),
-}
-
 // ---- per-city work ----
-// Mirrors atlas.rs's data model; the audit reads only the flow fields.
-#[allow(dead_code)]
-struct DepRaw {
-    code: String,
-    class: String,
-    from_station: String,
-    depart: String,
-    to_station: String,
-    to_city: String,
-    arrive: String,
-    dur: Option<i64>,
-    stops_after: u64,
-    set: u8,
-}
-#[allow(dead_code)]
+/// One selected city's outbound trains, as the recount needs them.
 struct CityWork {
     zh: String,
+    /// Trains leaving the city.
     outbound: u64,
-    fully_tracked: u64,
-    legs: Vec<((String, String, String), u64)>,
-    dests: Vec<(String, DestStats)>,
-    deps: Vec<DepRaw>,
-    home_pt: [f64; 2],
+    /// Per destination city: the trains that terminate there.
+    terminating: HashMap<String, u64>,
+    /// Per outbound train: its leg keys from the city on.
     train_leg_keys: Vec<Vec<(String, String, String)>>,
+    /// Per outbound train: its class bucket.
     train_cls: Vec<usize>,
 }
 struct OutboundWorks {
@@ -2131,16 +1922,17 @@ struct OutboundWorks {
     throat_stations: HashSet<String>,
 }
 
+/// Re-derives each selected city's outbound trains and their leg keys from
+/// the timetable (independent of atlas.rs's `outbound_works`), resolving
+/// every leg into the shared leg caches.
 fn outbound_works(
     cx: &Ctx,
     selected: &[String],
-    city_pt: &HashMap<String, [f64; 2]>,
     corr: &Corridor,
     lc: &mut LegCaches,
 ) -> OutboundWorks {
     let override_map = &cx.inp.override_map;
     let trains = &cx.inp.trains;
-    let d1_len = cx.inp.d1_len;
     let path_map = &cx.inp.path_map;
     let train_names = &cx.train_names;
     let train_cities = &cx.train_cities;
@@ -2154,83 +1946,31 @@ fn outbound_works(
 
     let mut works: Vec<CityWork> = Vec::new();
     let mut throat_stations: HashSet<String> = HashSet::new();
-    for home_city in selected.iter() {
-        let mut out_stats: HashMap<String, DestStats> = HashMap::new();
-        let mut counter = 0usize;
+    for home_city in selected {
+        let mut terminating: HashMap<String, u64> = HashMap::new();
         let mut leg_count: HashMap<(String, String, String), u64> = HashMap::new();
-        let mut deps: Vec<DepRaw> = Vec::new();
         let mut outbound = 0u64;
         let mut train_legs: Vec<Vec<(String, String, String)>> = Vec::new();
         let mut train_cls: Vec<usize> = Vec::new();
         for (ti, t) in trains.iter().enumerate() {
             let names = &train_names[ti];
             let cities = &train_cities[ti];
-            let cd_idx = match cities.iter().position(|c| c == home_city) {
-                Some(i) => i,
-                None => continue,
+            let Some(cd_idx) = cities.iter().position(|c| c == home_city) else {
+                continue;
             };
             if cd_idx + 1 >= cities.len() {
                 continue;
             }
             outbound += 1;
-            let is_fast = ["G", "D", "C", "S"].contains(&t.train_class.as_str());
-            let final_city = cities.last().unwrap().clone();
-            deps.push(DepRaw {
-                code: t.code.clone(),
-                class: t.train_class.clone(),
-                from_station: names[cd_idx].clone(),
-                depart: t.stops[cd_idx].depart.clone(),
-                to_station: names.last().unwrap().clone(),
-                to_city: final_city.clone(),
-                arrive: t.stops.last().unwrap().arrive.clone(),
-                dur: travel_time(&t.stops, cd_idx, t.stops.len() - 1),
-                stops_after: (t.stops.len() - 1 - cd_idx) as u64,
-                set: if ti < d1_len { 0 } else { 1 },
-            });
-            let mut seen_dest: HashSet<String> = HashSet::new();
-            let mut cum_km = 0f64;
-            let mut cum_ok = true;
-            let mut last_k = cd_idx;
-            // j walks cities/names/stops in lockstep; the index is the join.
-            #[allow(clippy::needless_range_loop)]
-            for j in (cd_idx + 1)..cities.len() {
-                // extend cumulative track distance from stop last_k to stop j
-                while last_k < j {
-                    let (a, b) = (names[last_k].clone(), names[last_k + 1].clone());
-                    if a != b {
-                        match leg_km(override_map, pair_len, t, &a, &b) {
-                            Some(l) => cum_km += l,
-                            None => cum_ok = false,
-                        }
-                    }
-                    last_k += 1;
-                }
-                if &cities[j] == home_city || !seen_dest.insert(cities[j].clone()) {
+            let final_city = cities.last().unwrap();
+            let mut seen_dest: HashSet<&str> = HashSet::new();
+            for c in &cities[cd_idx + 1..] {
+                if c == home_city || !seen_dest.insert(c) {
                     continue;
                 }
-                let dest = cities[j].clone();
-                let e = out_stats.entry(dest.clone()).or_insert_with(|| {
-                    let v = counter;
-                    counter += 1;
-                    DestStats {
-                        first: v,
-                        ..Default::default()
-                    }
-                });
-                e.total += 1;
-                if is_fast {
-                    e.fast += 1;
-                }
-                if final_city == dest {
-                    e.terminating += 1;
-                }
-                if let Some(tt) = travel_time(&t.stops, cd_idx, j) {
-                    if tt > 0 && tt < 6000 {
-                        e.times.push(tt);
-                    }
-                }
-                if cum_ok && cum_km > 0.0 {
-                    e.rail.push(cum_km);
+                let e = terminating.entry(c.clone()).or_insert(0);
+                if c == final_city {
+                    *e += 1;
                 }
             }
             let mut legs: Vec<(String, String, String)> = Vec::new();
@@ -2246,9 +1986,8 @@ fn outbound_works(
             train_legs.push(legs);
             train_cls.push(class_idx(&t.train_class));
         }
-        let mut legs_vec: Vec<((String, String, String), u64)> = Vec::new();
         let mut resolved_flags: HashMap<(String, String, String), bool> = HashMap::new();
-        for (k, n) in leg_count.iter() {
+        for k in leg_count.keys() {
             let r = resolve_leg3(
                 k,
                 path_map,
@@ -2261,12 +2000,11 @@ fn outbound_works(
                 variant_stats,
             );
             resolved_flags.insert(k.clone(), r.is_some());
-            legs_vec.push((k.clone(), *n));
             throat_stations.insert(k.0.clone());
             throat_stations.insert(k.1.clone());
         }
         let mut fully = 0u64;
-        for legs in train_legs.iter() {
+        for legs in &train_legs {
             if legs
                 .iter()
                 .all(|k| resolved_flags.get(k).copied().unwrap_or(false))
@@ -2274,26 +2012,18 @@ fn outbound_works(
                 fully += 1;
             }
         }
-        deps.sort_by(|x, y| x.depart.cmp(&y.depart).then(x.code.cmp(&y.code)));
-        let mut dests: Vec<(String, DestStats)> = out_stats.into_iter().collect();
-        dests.sort_by(|a, b| b.1.total.cmp(&a.1.total).then(a.1.first.cmp(&b.1.first)));
-        let hp = city_pt.get(home_city).copied().unwrap_or([30.63, 104.13]);
         println!(
             "{}: outbound {} dests {} legs {} fully {}",
             home_city,
             outbound,
-            dests.len(),
-            legs_vec.len(),
+            terminating.len(),
+            leg_count.len(),
             fully
         );
         works.push(CityWork {
             zh: home_city.clone(),
             outbound,
-            fully_tracked: fully,
-            legs: legs_vec,
-            dests,
-            deps,
-            home_pt: [hp[1], hp[0]],
+            terminating,
             train_leg_keys: train_legs,
             train_cls,
         });
@@ -2322,7 +2052,7 @@ fn global_atomic_sections(cx: &Ctx, out: &OutboundWorks, lc: &LegCaches) -> Glob
     let variant_cache = &lc.variant_cache;
 
     let mut station_grid: HashMap<(i32, i32), Vec<[f64; 2]>> = HashMap::new();
-    for nm in throat_stations.iter() {
+    for nm in throat_stations {
         if let Some(p) = station_pt(nm) {
             let ll = [p[1], p[0]];
             station_grid
@@ -2354,12 +2084,11 @@ fn global_atomic_sections(cx: &Ctx, out: &OutboundWorks, lc: &LegCaches) -> Glob
     for (ci, w) in works.iter().enumerate() {
         for (k, (legs, cidx)) in w.train_leg_keys.iter().zip(w.train_cls.iter()).enumerate() {
             let mut eset: HashSet<(i64, i64)> = HashSet::new();
-            for key in legs.iter() {
-                let seqs = match leg_seqs(key, leg_cache, variant_cache) {
-                    Some(s) => s,
-                    _ => continue,
+            for key in legs {
+                let Some(seqs) = leg_seqs(key, leg_cache, variant_cache) else {
+                    continue;
                 };
-                for s in seqs.iter() {
+                for s in seqs {
                     for win in s.windows(2) {
                         let (c1, c2) = match (coords.get(&win[0]), coords.get(&win[1])) {
                             (Some(x), Some(y)) => (*x, *y),
@@ -2406,10 +2135,11 @@ fn global_atomic_sections(cx: &Ctx, out: &OutboundWorks, lc: &LegCaches) -> Glob
             }
         }
     }
-    let mut sections: Vec<AtlasSection> = Vec::new();
-    let mut flows_per_city: Vec<Vec<[usize; 2]>> = vec![Vec::new(); works.len()];
+    // Section and point counts of the simplified chains, as the atlas log
+    // reports them (the audit encodes no geometry).
+    let mut n_sections = 0usize;
     let mut total_sec_pts = 0usize;
-    for (sid, chain) in section_chains.iter() {
+    for (_, chain) in &section_chains {
         let raw: Vec<[f64; 2]> = chain
             .iter()
             .filter_map(|id| coords.get(id).copied())
@@ -2423,22 +2153,9 @@ fn global_atomic_sections(cx: &Ctx, out: &OutboundWorks, lc: &LegCaches) -> Glob
             continue;
         }
         total_sec_pts += simp.len();
-        let sec_idx = sections.len();
-        // Endpoint station names are an atlas concern; the audit leaves
-        // them unset and checks counts and geometry instead.
-        sections.push(AtlasSection {
-            a: -1,
-            b: -1,
-            g: polyline_encode(&simp),
-        });
-        for (ci, n, _) in sig_list[*sid as usize].iter() {
-            flows_per_city[*ci].push([sec_idx, *n as usize]);
-        }
+        n_sections += 1;
     }
-    for f in flows_per_city.iter_mut() {
-        f.sort_by(|a, b| b[1].cmp(&a[1]));
-    }
-    println!("sections: {} points: {}", sections.len(), total_sec_pts);
+    println!("sections: {n_sections} points: {total_sec_pts}");
     GlobalSections {
         station_grid,
         station_pts_all,
@@ -2474,7 +2191,7 @@ impl<'a> Model<'a> {
 
     fn nearest_station(&self, pt: [f64; 2]) -> String {
         let mut best: Option<(&String, f64)> = None;
-        for (nm, sp) in self.sec.station_pts_all.iter() {
+        for (nm, sp) in &self.sec.station_pts_all {
             let d = hav_km_ll(pt, *sp);
             if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {
                 best = Some((nm, d));
@@ -2494,19 +2211,16 @@ fn audit_dropped_chains(m: &Model) -> (usize, u64) {
 
     let mut dropped_flow = 0u64;
     let mut dropped_chains = 0usize;
-    for (sid, chain) in section_chains.iter() {
+    for (sid, chain) in section_chains {
         let raw_n = chain.iter().filter(|id| coords.contains_key(id)).count();
         if raw_n < 2 {
             dropped_chains += 1;
-            for (_, n, _) in sig_list[*sid as usize].iter() {
+            for (_, n, _) in &sig_list[*sid as usize] {
                 dropped_flow += n;
             }
         }
     }
-    println!(
-        "AUDIT dropped chains (no geometry): {} (flow lost {})",
-        dropped_chains, dropped_flow
-    );
+    println!("AUDIT dropped chains (no geometry): {dropped_chains} (flow lost {dropped_flow})");
     (dropped_chains, dropped_flow)
 }
 
@@ -2539,7 +2253,7 @@ fn audit_dedup_recount(m: &Model) -> HashMap<(i64, i64), usize> {
         // signature flows per chain
         let mut sig_flow: HashMap<usize, u64> = HashMap::new();
         for (ch, (sid, _)) in section_chains.iter().enumerate() {
-            for (c2, n, _) in sig_list[*sid as usize].iter() {
+            for (c2, n, _) in &sig_list[*sid as usize] {
                 if *c2 == ci {
                     sig_flow.insert(ch, *n);
                 }
@@ -2547,11 +2261,11 @@ fn audit_dedup_recount(m: &Model) -> HashMap<(i64, i64), usize> {
         }
         // dedup recount: per train, set of chains its edges touch
         let mut recount: HashMap<usize, u64> = HashMap::new();
-        for legs in w.train_leg_keys.iter() {
+        for legs in &w.train_leg_keys {
             let mut hit: HashSet<usize> = HashSet::new();
-            for key in legs.iter() {
+            for key in legs {
                 if let Some(seqs) = leg_seqs(key, leg_cache, variant_cache) {
-                    for s in seqs.iter() {
+                    for s in seqs {
                         for win in s.windows(2) {
                             let (c1, c2) = match (coords.get(&win[0]), coords.get(&win[1])) {
                                 (Some(x), Some(y)) => (*x, *y),
@@ -2597,10 +2311,7 @@ fn audit_dedup_recount(m: &Model) -> HashMap<(i64, i64), usize> {
             w.zh, diffs, maxd
         );
     }
-    println!(
-        "AUDIT dedup total differing chains: {}",
-        total_diff_sections
-    );
+    println!("AUDIT dedup total differing chains: {total_diff_sections}");
     let _ = worst;
     edge_to_chain
 }
@@ -2618,7 +2329,7 @@ fn audit_worst_chain(m: &Model, edge_to_chain: &HashMap<(i64, i64), usize>) {
     for (ci, w) in works.iter().enumerate() {
         let mut sig_flow: HashMap<usize, u64> = HashMap::new();
         for (ch, (sid, _)) in section_chains.iter().enumerate() {
-            for (c2, n, _) in sig_list[*sid as usize].iter() {
+            for (c2, n, _) in &sig_list[*sid as usize] {
                 if *c2 == ci {
                     sig_flow.insert(ch, *n);
                 }
@@ -2628,9 +2339,9 @@ fn audit_worst_chain(m: &Model, edge_to_chain: &HashMap<(i64, i64), usize>) {
         let mut touches: HashMap<usize, HashMap<usize, u32>> = HashMap::new(); // chain -> train idx -> legs touching
         for (ti2, legs) in w.train_leg_keys.iter().enumerate() {
             let mut hit: HashMap<usize, u32> = HashMap::new();
-            for key in legs.iter() {
+            for key in legs {
                 if let Some(seqs) = leg_seqs(key, leg_cache, variant_cache) {
-                    for s2 in seqs.iter() {
+                    for s2 in seqs {
                         for win in s2.windows(2) {
                             let (c1, c2b) = match (coords.get(&win[0]), coords.get(&win[1])) {
                                 (Some(x), Some(y)) => (*x, *y),
@@ -2655,7 +2366,7 @@ fn audit_worst_chain(m: &Model, edge_to_chain: &HashMap<(i64, i64), usize>) {
             for ch in hit.keys() {
                 *recount.entry(*ch).or_insert(0) += 1;
             }
-            for (ch, cnt) in hit.iter() {
+            for (ch, cnt) in &hit {
                 touches.entry(*ch).or_default().insert(ti2, *cnt);
             }
         }
@@ -2715,9 +2426,9 @@ fn audit_worst_chain(m: &Model, edge_to_chain: &HashMap<(i64, i64), usize>) {
             })
             .collect();
         let mut legstat: HashMap<(String, String, String), (u64, u64)> = HashMap::new(); // leg -> (trains using leg, trains whose THIS leg touches chain)
-        for legs in w.train_leg_keys.iter() {
+        for legs in &w.train_leg_keys {
             let mut counted: HashSet<(String, String, String)> = HashSet::new();
-            for key in legs.iter() {
+            for key in legs {
                 if counted.contains(key) {
                     continue;
                 }
@@ -2790,14 +2501,9 @@ fn audit_junction_balance(m: &Model) {
 
     let mut flags = 0usize;
     for (ci, w) in works.iter().enumerate() {
-        let term_by_city: HashMap<String, u64> = w
-            .dests
-            .iter()
-            .map(|(zh, s)| (zh.clone(), s.terminating))
-            .collect();
         let mut sig_flow: HashMap<usize, u64> = HashMap::new();
         for (ch, (sid, _)) in section_chains.iter().enumerate() {
-            for (c2, n, _) in sig_list[*sid as usize].iter() {
+            for (c2, n, _) in &sig_list[*sid as usize] {
                 if *c2 == ci {
                     sig_flow.insert(ch, *n);
                 }
@@ -2827,7 +2533,7 @@ fn audit_junction_balance(m: &Model) {
                         if cty == w.zh {
                             w.outbound
                         } else {
-                            term_by_city.get(&cty).copied().unwrap_or(0)
+                            w.terminating.get(&cty).copied().unwrap_or(0)
                         }
                     }
                 }
@@ -2848,8 +2554,8 @@ fn audit_junction_balance(m: &Model) {
         "AUDIT variant legs: {} resolved via override tiling, {} fell back to base pair geometry",
         variant_stats.0, variant_stats.1
     );
-    println!("AUDIT junction flags total: {}", flags);
-    println!("AUDIT chains total: {}", n_chains);
+    println!("AUDIT junction flags total: {flags}");
+    println!("AUDIT chains total: {n_chains}");
 }
 
 fn main() {
@@ -2864,11 +2570,10 @@ fn main() {
     }
     let inp = inputs::load();
     let cx = Ctx::new(&inp);
-    let selected = rank_cities(&cx);
-    let city_pt = principal_points(&cx);
+    let selected = select_cities(&cx, false);
     let corr = Corridor::build(&cx);
     let mut lc = LegCaches::default();
-    let out = outbound_works(&cx, &selected, &city_pt, &corr, &mut lc);
+    let out = outbound_works(&cx, &selected, &corr, &mut lc);
     let sec = global_atomic_sections(&cx, &out, &lc);
     let m = Model {
         cx: &cx,

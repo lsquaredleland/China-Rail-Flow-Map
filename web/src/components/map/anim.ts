@@ -1,7 +1,6 @@
 /* The 24h animation clock: play / pause / seek / speed and listeners. */
-import type { MapCtx, AnimState, AnimListener } from "./context";
+import type { MapCtx, AnimState, AnimListener, ClockState } from "./context";
 import { getSelCache } from "../../lib";
-
 
 /* ---------- 24h timeline animation controls ---------- */
 
@@ -39,7 +38,7 @@ function isoRun(M: MapCtx): { start: number; dur: number; wrap: boolean } | null
 
 /** Where the clock goes `deltaMins` after `t` when an isolated train passes its final stop: back
     to its start. Null when no train is isolated or the train is not mid-run. */
-export function isoLoopTime(M: MapCtx, t: number, deltaMins: number): number | null {
+function isoLoopTime(M: MapCtx, t: number, deltaMins: number): number | null {
   const run = isoRun(M);
   if (!run) return null;
   const e = run.wrap ? (((t - run.start) % 1440) + 1440) % 1440 : t - run.start;
@@ -107,11 +106,10 @@ export function getAnimState(M: MapCtx): AnimState {
   };
 }
 
-
 export function notifyAnimListeners(M: MapCtx) {
-  const { S } = M;
+  const clock: ClockState = M.S.current;
   const state = getAnimState(M);
-  S.current.animListeners.forEach((listener) => {
+  clock.animListeners.forEach((listener) => {
     try {
       listener(state);
     } catch (err) {
@@ -120,10 +118,9 @@ export function notifyAnimListeners(M: MapCtx) {
   });
 }
 
-
 export function animLoop(M: MapCtx, timestamp: number) {
   const { S, activeTimeline } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   if (!st.animPlaying) {
     st.animRafId = null;
     st.lastRafTimestamp = null;
@@ -151,10 +148,9 @@ export function animLoop(M: MapCtx, timestamp: number) {
   st.animRafId = requestAnimationFrame((ts) => animLoop(M, ts));
 }
 
-
 export function setPlaying(M: MapCtx, playing: boolean) {
   const { S, activeTimeline } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   if (st.animPlaying === playing) return;
   st.animPlaying = playing;
   const tl = activeTimeline();
@@ -183,16 +179,14 @@ export function setPlaying(M: MapCtx, playing: boolean) {
   notifyAnimListeners(M);
 }
 
-
 export function togglePlaying(M: MapCtx) {
-  const { S } = M;
-  setPlaying(M, !S.current.animPlaying);
+  const clock: ClockState = M.S.current;
+  setPlaying(M, !clock.animPlaying);
 }
-
 
 export function setTime(M: MapCtx, tMins: number) {
   const { S, activeTimeline } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   const tl = activeTimeline();
   const totalMins = tl ? tl.totalMins : 1440;
   st.animTime = Math.max(0, Math.min(totalMins, tMins));
@@ -200,29 +194,26 @@ export function setTime(M: MapCtx, tMins: number) {
   notifyAnimListeners(M);
 }
 
-
 export function setSpeed(M: MapCtx, secPerDay: number) {
-  const { S } = M;
-  S.current.animSpeed = Math.max(1, secPerDay);
+  const clock: ClockState = M.S.current;
+  clock.animSpeed = Math.max(1, secPerDay);
   notifyAnimListeners(M);
 }
 
-
 export function setAnimEnabled(M: MapCtx, enabled: boolean) {
   const { S } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   if (enabled && !st.animEnabled) st.animTime = animStartMins(M);
   st.animEnabled = enabled;
   M.render();
   notifyAnimListeners(M);
 }
 
-
 export function subscribeAnim(M: MapCtx, listener: AnimListener): () => void {
-  const { S } = M;
-  S.current.animListeners.add(listener);
+  const clock: ClockState = M.S.current;
+  clock.animListeners.add(listener);
   listener(getAnimState(M));
   return () => {
-    S.current.animListeners.delete(listener);
+    clock.animListeners.delete(listener);
   };
 }

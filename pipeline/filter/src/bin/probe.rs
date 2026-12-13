@@ -77,11 +77,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !p {
             missing += 1;
         }
-        println!(
-            "way {} ({} bbox nodes) name={:?} in_extract={}",
-            id, hits, name, p
-        );
+        println!("way {id} ({hits} bbox nodes) name={name:?} in_extract={p}");
     }
-    println!("PBF rail ways missing from extract: {}", missing);
+    println!("PBF rail ways missing from extract: {missing}");
     Ok(())
 }

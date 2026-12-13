@@ -3,8 +3,12 @@
    layers. Memo keys: see ./index.ts. */
 import type { Layer } from "@deck.gl/core";
 import type { DecodedAtlas, NationalFlowsPack, NationalIndexPack } from "../../../../../types";
-import { natCityEvents, natCityEventsAt, natCityR, natCityTier, rgba, stationZoomK } from "../../../../../lib";
-import type { LabelPoint, MapStyle, NatCityEvents } from "../../../../../lib";
+import { natCityTier } from "../../../../../lib/nationalFlows";
+import { natCityEvents, natCityEventsAt } from "../../../../../lib/nationalIndex";
+import { natCityR, rgba, stationZoomK } from "../../../../../lib/palette";
+import type { LabelPoint } from "../../../../../lib/labels";
+import type { NatCityEvents } from "../../../../../lib/nationalIndex";
+import type { MapStyle } from "../../../../../lib/skin";
 import { rippleRing } from "../stations";
 import type { Ripple } from "../stations";
 import type { NatView } from "./timeline";
@@ -37,7 +41,11 @@ interface NatGrowth {
 
 /** The per-city event minutes of a view's selection, built once per view. */
 const eventsMemo = new WeakMap<NatView, NatCityEvents | null>();
-export function natViewEvents(view: NatView, nf: NationalFlowsPack | null, ix: NationalIndexPack | null): NatCityEvents | null {
+export function natViewEvents(
+  view: NatView,
+  nf: NationalFlowsPack | null,
+  ix: NationalIndexPack | null,
+): NatCityEvents | null {
   if (!nf) return null;
   let ev = eventsMemo.get(view);
   if (ev === undefined) {
@@ -81,7 +89,14 @@ export function nationalCityDots(
   // An isolated train draws just its two ends (the shared rule, lib isolatedCityIdxs), whatever the tier.
   const pick = only ? order.filter((i) => only.has(c.idx[i])) : null;
   const k = pick ? pick.length : natCityTier(order.length, zoom);
-  const out: NationalCityDots = { idx: [], pos: [], dep: new Uint32Array(k), arr: new Uint32Array(k), r: [], ripple: [] };
+  const out: NationalCityDots = {
+    idx: [],
+    pos: [],
+    dep: new Uint32Array(k),
+    arr: new Uint32Array(k),
+    r: [],
+    ripple: [],
+  };
   let n = 0;
   for (let j = 0; j < k; j++) {
     const i = pick ? pick[j] : order[j];

@@ -2,7 +2,7 @@
 
 pub fn median(v: &[f64]) -> f64 {
     let mut s = v.to_vec();
-    s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    s.sort_by(f64::total_cmp);
     let n = s.len();
     if n % 2 == 1 {
         s[n / 2]
@@ -22,7 +22,10 @@ pub fn round_pt(p: [f64; 2], dp: i32) -> [f64; 2] {
     [(p[0] * f).round() / f, (p[1] * f).round() / f]
 }
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 pub fn dp_keep(pts: &[[f64; 2]], tol: f64) -> Vec<[f64; 2]> {
     // Douglas-Peucker in raw degrees (tol ~ degrees). Endpoints always kept.
     let n = pts.len();

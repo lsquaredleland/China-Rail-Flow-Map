@@ -14,7 +14,8 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>): {
   onKeyDown: (e: ReactKeyboardEvent) => void;
 } {
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    const a = document.activeElement;
+    const opener = a instanceof HTMLElement || a instanceof SVGElement ? a : null;
     ref.current?.focus({ preventScroll: true });
     return () => {
       if (opener && opener !== document.body && document.contains(opener)) {
@@ -26,9 +27,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>): {
   const onKeyDown = (e: ReactKeyboardEvent) => {
     const root = ref.current;
     if (e.key !== "Tab" || !root) return;
-    const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null,
-    );
+    const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
     if (items.length === 0) {
       e.preventDefault();
       root.focus();

@@ -44,7 +44,7 @@ pub fn service_logprior(compat: &[u32], n: u32) -> Vec<f64> {
     let w = params().service_prior;
     compat
         .iter()
-        .map(|&k| w * ((k as f64 + 1.0) / (n as f64 + 2.0)).ln())
+        .map(|&k| w * ((f64::from(k) + 1.0) / (f64::from(n) + 2.0)).ln())
         .collect()
 }
 
@@ -92,7 +92,7 @@ impl Cand {
         let steps: Vec<(f64, Option<&crate::graph::Edge>)> = nodes
             .windows(2)
             .map(|w| match g.edge(w[0], w[1]) {
-                Some(e) => (e.km as f64, Some(e)),
+                Some(e) => (f64::from(e.km), Some(e)),
                 None => (hav(g.coords[w[0] as usize], g.coords[w[1] as usize]), None),
             })
             .collect();
@@ -117,7 +117,7 @@ impl Cand {
                         ferry = true;
                     }
                     *by_line.entry(e.line).or_default() += d;
-                    e.vmax as f64
+                    f64::from(e.vmax)
                 }
                 None => {
                     gap_km += d;
@@ -130,7 +130,7 @@ impl Cand {
             }
         }
         if ferry {
-            for r in run.iter_mut() {
+            for r in &mut run {
                 *r += params().ferry_handling_min;
             }
         }
@@ -206,7 +206,7 @@ pub fn inner_reversals(
     // gaps before step i, so a window a..b crosses one iff the counts differ
     let mut gaps_before = vec![0usize; n];
     for i in 1..n {
-        gaps_before[i] = gaps_before[i - 1] + gaps_at.contains(&(i - 1)) as usize;
+        gaps_before[i] = gaps_before[i - 1] + usize::from(gaps_at.contains(&(i - 1)));
     }
     // path km of each turn-back (its first node)
     let mut turns: Vec<f64> = Vec::new();
@@ -465,7 +465,7 @@ pub fn shape_priors(cands: &[Cand]) -> Vec<f64> {
         .iter()
         .map(|k| {
             -params().length_prior * (k.km / kmin).ln()
-                - params().inner_reversal_penalty * k.reversals as f64
+                - params().inner_reversal_penalty * f64::from(k.reversals)
         })
         .collect()
 }
@@ -604,10 +604,10 @@ mod tests {
     fn inner_reversals_count_turn_backs_not_curves_or_spikes() {
         // 0.001 deg lat ~ 0.111 km; north 1.1 km on one track, then back
         // south 1.1 km on the parallel one (other nodes)
-        let north: Vec<[f64; 2]> = (0..=10).map(|i| [i as f64 * 0.001, 100.0]).collect();
+        let north: Vec<[f64; 2]> = (0..=10).map(|i| [f64::from(i) * 0.001, 100.0]).collect();
         let south: Vec<[f64; 2]> = (0..10)
             .rev()
-            .map(|i| [i as f64 * 0.001, 100.0001])
+            .map(|i| [f64::from(i) * 0.001, 100.0001])
             .collect();
         let ids = |n: usize| (0..n as u32).collect::<Vec<u32>>();
         let mut back: Vec<[f64; 2]> = north.clone();
@@ -624,11 +624,11 @@ mod tests {
         assert_eq!(inner_reversals(&ids(back.len()), &back, &[], &[10], 0.5), 0);
         // out and back and on again (two quick turn-backs) cancel
         let mut spike = back.clone();
-        spike.extend((1..=10).map(|i| [i as f64 * 0.001, 100.0002]));
+        spike.extend((1..=10).map(|i| [f64::from(i) * 0.001, 100.0002]));
         assert_eq!(inner_reversals(&ids(spike.len()), &spike, &[], &[], 0.5), 0);
         // a right-angle bend is not a turn-back
-        let mut bend = north.clone();
-        bend.extend((1..=10).map(|i| [0.01, 100.0 + i as f64 * 0.001]));
+        let mut bend = north;
+        bend.extend((1..=10).map(|i| [0.01, 100.0 + f64::from(i) * 0.001]));
         assert_eq!(inner_reversals(&ids(bend.len()), &bend, &[], &[], 0.5), 0);
         // a turn-back closer than the window to an end is not tested
         assert_eq!(inner_reversals(&ids(back.len()), &back, &[], &[], 2.0), 0);

@@ -29,14 +29,17 @@ check-pipeline:
 # Web: typecheck, lint, production build (with its budget checks), bun tests.
 check-web:
     cd web && bun install --frozen-lockfile
+    cd web && bun run fmt:check
     cd web && bun run typecheck
     cd web && bun run lint
+    cd web && bun run knip
     cd web && bun run build
     cd web && bun test
 
-# Format the Rust code in place.
+# Format in place: Rust (rustfmt) and web (oxfmt, .oxfmtrc.json).
 fmt:
     cd pipeline && cargo fmt --all
+    cd web && bun run fmt
 
 # Build web/dist.
 build:

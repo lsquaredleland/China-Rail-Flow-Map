@@ -71,7 +71,7 @@ file, and `arrs` / `arr_len` / `in_calls` in the in file.
 | `chord_train` | `[C]` | The trains that have chord legs (legs without track geometry). |
 | `chord_off`, `chord_legs` | `[C+1]`, `[L, 3]` | Their legs, `[stop, s0, s1]` in full-path positions; train `chord_train[i]` owns rows `chord_off[i] .. chord_off[i+1]`. |
 | `row_off` | `[O+1]` | Origin `o`'s rows are `row_off[o] .. row_off[o+1]`. `O` = 102 origins. |
-| `<rows>` | `[R, 9]` | One dep / arr row per row index, the same 9 fields as the JSON (`RawDep` / `RawArr` in `web/src/types.ts`). |
+| `<rows>` | `[R, 9]` | One dep / arr row per row index, the same 9 fields as the JSON (`RawDep` / `RawArr` in `web/src/types.ts`; column names in `web/src/lib/pack/columns.ts`). |
 | `<mark>` | `[R]` | Per row: `dep_off` (out, where the row's path starts inside its train's path) or `arr_len` (in, how long its prefix is). |
 | `list_off` | `[O+1]` | Origin `o`'s call lists are `list_off[o] .. list_off[o+1]`, one per destination (out) / source (in) city. |
 | `call_off`, `<lists>` | `[K+1]`, `[Q, 6 or 7]` | The call rows of each list, the same fields as the JSON (`RawCall` / `RawInCall`). |

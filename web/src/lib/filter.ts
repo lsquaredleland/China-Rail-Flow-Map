@@ -13,9 +13,7 @@ import type {
 import { flowClassIndex } from "./origin";
 
 /** Per-section train counts (total and per FLOW_CLASSES bucket) over `rows`, busiest first. */
-function countSections(
-  rows: readonly { ci: number; secs: number[] }[],
-): FlowVM[] {
+function countSections(rows: readonly { ci: number; secs: number[] }[]): FlowVM[] {
   const secMap = new Map<number, { n: number; byClass: number[] }>();
   for (const r of rows) {
     const ci = r.ci;
@@ -39,10 +37,7 @@ function countSections(
 }
 
 /** Precomputed flows filtered to the selected class buckets, busiest first. */
-function filterFlowsByClass(
-  flows: readonly FlowVM[],
-  clsIndices: readonly number[],
-): FlowVM[] {
+function filterFlowsByClass(flows: readonly FlowVM[], clsIndices: readonly number[]): FlowVM[] {
   return flows
     .map((f) => {
       let n = 0;
@@ -57,10 +52,7 @@ function filterFlowsByClass(
     departure/arrival hour, journey distance bin, or journey duration bin.
     Preserves `o` reference identity so MapHost redraws in place without
     resetting camera zoom/pan. */
-export function filterOrigin(
-  cur: OriginVM,
-  criteria: OriginFilterCriteria,
-): OriginVM {
+export function filterOrigin(cur: OriginVM, criteria: OriginFilterCriteria): OriginVM {
   const {
     classes = [],
     hour = null,
@@ -73,26 +65,10 @@ export function filterOrigin(
     unit = "km",
   } = criteria;
 
-  const activeHours: number[] =
-    hours && hours.length > 0
-      ? hours
-      : hour !== null && hour !== undefined
-        ? [hour]
-        : [];
-  const activeDistBins: DistBinFilter[] =
-    distBins && distBins.length > 0
-      ? distBins
-      : distBin
-        ? [distBin]
-        : [];
-  const activeDurBins: DurBinFilter[] =
-    durBins && durBins.length > 0
-      ? durBins
-      : durBin
-        ? [durBin]
-        : [];
-  const activeTrainCodes: string[] =
-    trainCodes && trainCodes.length > 0 ? trainCodes : [];
+  const activeHours: number[] = hours && hours.length > 0 ? hours : hour !== null && hour !== undefined ? [hour] : [];
+  const activeDistBins: DistBinFilter[] = distBins && distBins.length > 0 ? distBins : distBin ? [distBin] : [];
+  const activeDurBins: DurBinFilter[] = durBins && durBins.length > 0 ? durBins : durBin ? [durBin] : [];
+  const activeTrainCodes: string[] = trainCodes && trainCodes.length > 0 ? trainCodes : [];
 
   const hasClassFilter = classes.length > 0;
   const hasHourFilter = activeHours.length > 0;
@@ -100,18 +76,12 @@ export function filterOrigin(
   const hasDurFilter = activeDurBins.length > 0;
   const hasTrainFilter = activeTrainCodes.length > 0;
 
-  const hasAnyFilter =
-    hasClassFilter ||
-    hasHourFilter ||
-    hasDistFilter ||
-    hasDurFilter ||
-    hasTrainFilter;
+  const hasAnyFilter = hasClassFilter || hasHourFilter || hasDistFilter || hasDurFilter || hasTrainFilter;
   if (!hasAnyFilter) return cur;
 
   const clsIndices = Array.from(new Set(classes.map(flowClassIndex)));
   const clsIndexSet = new Set(clsIndices);
-  const hasClass = (ci: number) =>
-    !hasClassFilter || clsIndexSet.has(ci);
+  const hasClass = (ci: number) => !hasClassFilter || clsIndexSet.has(ci);
 
   const trainCodeSet = hasTrainFilter ? new Set(activeTrainCodes) : null;
   const hourSet = hasHourFilter ? new Set(activeHours) : null;
@@ -126,20 +96,14 @@ export function filterOrigin(
     if (hasDistFilter) {
       const v = unit === "km" ? d.distKm : d.distKm * 0.621371;
       const matched = activeDistBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(v / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(v / bin.size)));
         return b === bin.bin;
       });
       if (!matched) return false;
     }
     if (hasDurFilter) {
       const matched = activeDurBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(d.dur / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(d.dur / bin.size)));
         return b === bin.bin;
       });
       if (!matched) return false;
@@ -157,20 +121,14 @@ export function filterOrigin(
     if (hasDistFilter) {
       const v = unit === "km" ? a.distKm : a.distKm * 0.621371;
       const matched = activeDistBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(v / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(v / bin.size)));
         return b === bin.bin;
       });
       if (!matched) return false;
     }
     if (hasDurFilter) {
       const matched = activeDurBins.some((bin) => {
-        const b = Math.min(
-          bin.nb - 1,
-          Math.max(0, Math.floor(a.dur / bin.size)),
-        );
+        const b = Math.min(bin.nb - 1, Math.max(0, Math.floor(a.dur / bin.size)));
         return b === bin.bin;
       });
       if (!matched) return false;
@@ -182,20 +140,14 @@ export function filterOrigin(
   const arrs = cur.arrs.filter(matchesArr);
 
   let flows: FlowVM[];
-  if (
-    cur.deps.length > 0 &&
-    (hasHourFilter || hasDistFilter || hasDurFilter || hasTrainFilter)
-  ) {
+  if (cur.deps.length > 0 && (hasHourFilter || hasDistFilter || hasDurFilter || hasTrainFilter)) {
     flows = countSections(deps);
   } else {
     flows = filterFlowsByClass(cur.flows, clsIndices);
   }
 
   let inFlows: FlowVM[];
-  if (
-    cur.arrs.length > 0 &&
-    (hasHourFilter || hasDistFilter || hasDurFilter || hasTrainFilter)
-  ) {
+  if (cur.arrs.length > 0 && (hasHourFilter || hasDistFilter || hasDurFilter || hasTrainFilter)) {
     inFlows = countSections(arrs);
   } else {
     inFlows = filterFlowsByClass(cur.inFlows, clsIndices);
@@ -294,9 +246,6 @@ export function filterOrigin(
   return res;
 }
 
-export function filterOriginByClasses(
-  cur: OriginVM,
-  selectedClasses: string[],
-): OriginVM {
+export function filterOriginByClasses(cur: OriginVM, selectedClasses: string[]): OriginVM {
   return filterOrigin(cur, { classes: selectedClasses });
 }

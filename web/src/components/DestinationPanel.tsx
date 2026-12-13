@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { CityPointVM, DestVM, Direction, DistUnit, SrcVM } from "../types";
-import { sourceRows, stationRows } from "../lib";
+import type { CityPointVM, Direction, DistUnit } from "../types";
+import { asDest, asSrc, sourceRows, stationRows } from "../lib";
 import { CityCard, InSlot } from "./MapCards";
 
 interface Props {
@@ -115,9 +115,7 @@ export default function DestinationPanel({
   if (!point) return null;
   const rows =
     givenRows ??
-    (direction === "out"
-      ? stationRows(point as DestVM, cityEn, unit)
-      : sourceRows(point as SrcVM, cityEn, unit));
+    (direction === "out" ? stationRows(asDest(point), cityEn, unit) : sourceRows(asSrc(point), cityEn, unit));
 
   // The headline block and end bar of the skins that show them (styles/skins/terminal;
   // hidden in paper): the origin view's own rows only, from fields the point
@@ -125,8 +123,8 @@ export default function DestinationPanel({
   const head = givenRows
     ? null
     : direction === "out"
-      ? { fast: (point as DestVM).fast ?? 0, end: (point as DestVM).terminating ?? 0, endLabel: "Trains ending here" }
-      : { fast: (point as SrcVM).fast ?? 0, end: (point as SrcVM).originating ?? 0, endLabel: "Trains starting here" };
+      ? { fast: asDest(point).fast ?? 0, end: asDest(point).terminating ?? 0, endLabel: "Trains ending here" }
+      : { fast: asSrc(point).fast ?? 0, end: asSrc(point).originating ?? 0, endLabel: "Trains starting here" };
 
   const scrollToDepartures = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -139,11 +137,7 @@ export default function DestinationPanel({
       <CityCard
         en={point.en}
         zh={point.zh}
-        sub={
-          sub !== undefined
-            ? sub
-            : `${direction === "out" ? "from " : "to "}${cityEn}`
-        }
+        sub={sub !== undefined ? sub : `${direction === "out" ? "from " : "to "}${cityEn}`}
         count={point.trains}
         onExpand={() => setMin(false)}
         onClose={onClose}
@@ -154,83 +148,81 @@ export default function DestinationPanel({
 
   return (
     <InSlot>
-    <div id="destPanel">
-      <div className="dp-actions">
-        <button
-          ref={minBtn}
-          id="destMin"
-          type="button"
-          title="Minimize to a compact pill"
-          aria-label="Minimize city details"
-          onClick={() => setMin(true)}
-        >
-          —
-        </button>
-        <button
-          id="destClose"
-          type="button"
-          title="Close city details (Esc)"
-          aria-label="Close city details"
-          onClick={onClose}
-        >
-          &times;
-        </button>
-      </div>
-      <div id="destBody">
-        <div className="dp-badge">SELECTED</div>
-        <div className="dp-title">
-          {point.en} &middot; {point.zh}
+      <div id="destPanel">
+        <div className="dp-actions">
+          <button
+            ref={minBtn}
+            id="destMin"
+            type="button"
+            title="Minimize to a compact pill"
+            aria-label="Minimize city details"
+            onClick={() => setMin(true)}
+          >
+            —
+          </button>
+          <button
+            id="destClose"
+            type="button"
+            title="Close city details (Esc)"
+            aria-label="Close city details"
+            onClick={onClose}
+          >
+            &times;
+          </button>
         </div>
-        {cityEn && (
-          <div className="dp-sub">
-            {direction === "out" ? "from " : "to "}
-            {cityEn} &middot; {cityZh}
+        <div id="destBody">
+          <div className="dp-badge">SELECTED</div>
+          <div className="dp-title">
+            {point.en} &middot; {point.zh}
           </div>
-        )}
-        {head && <PanelHead trains={point.trains} fast={head.fast} />}
-        <table className={head ? "dp-has-head" : undefined}>
-          <tbody>
-            {rows.map((r, i) => {
-              const isAccent = r[0].startsWith("Fastest") || r[0] === "By rail";
-              // stationRows / sourceRows lead with trains, fast and ending
-              // (starting): the rows the headline and end bar repeat
-              const inHead = head !== null && i < HEAD_ROWS;
-              return (
-                <tr key={r[0]} className={inHead ? "dp-in-head" : undefined}>
-                  <td>{r[0]}</td>
-                  <td className={isAccent ? "accent-val" : undefined}>{r[1]}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {head && <EndBar label={head.endLabel} n={head.end} of={point.trains} />}
-        {link ? (
-          <div className="dp-link-row">
-            <a
-              href="#"
-              className="dp-link"
-              onClick={(e) => {
-                e.preventDefault();
-                link.onClick();
-              }}
-            >
-              {link.label}
-            </a>
-          </div>
-        ) : point.trains > 0 && (
-          <div className="dp-link-row">
-            <a
-              href="#departures"
-              className="dp-link"
-              onClick={scrollToDepartures}
-            >
-              See all {point.trains} trains &darr;
-            </a>
-          </div>
-        )}
+          {cityEn && (
+            <div className="dp-sub">
+              {direction === "out" ? "from " : "to "}
+              {cityEn} &middot; {cityZh}
+            </div>
+          )}
+          {head && <PanelHead trains={point.trains} fast={head.fast} />}
+          <table className={head ? "dp-has-head" : undefined}>
+            <tbody>
+              {rows.map((r, i) => {
+                const isAccent = r[0].startsWith("Fastest") || r[0] === "By rail";
+                // stationRows / sourceRows lead with trains, fast and ending
+                // (starting): the rows the headline and end bar repeat
+                const inHead = head !== null && i < HEAD_ROWS;
+                return (
+                  <tr key={r[0]} className={inHead ? "dp-in-head" : undefined}>
+                    <td>{r[0]}</td>
+                    <td className={isAccent ? "accent-val" : undefined}>{r[1]}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {head && <EndBar label={head.endLabel} n={head.end} of={point.trains} />}
+          {link ? (
+            <div className="dp-link-row">
+              <a
+                href="#"
+                className="dp-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  link.onClick();
+                }}
+              >
+                {link.label}
+              </a>
+            </div>
+          ) : (
+            point.trains > 0 && (
+              <div className="dp-link-row">
+                <a href="#departures" className="dp-link" onClick={scrollToDepartures}>
+                  See all {point.trains} trains &darr;
+                </a>
+              </div>
+            )
+          )}
+        </div>
       </div>
-    </div>
     </InSlot>
   );
 }

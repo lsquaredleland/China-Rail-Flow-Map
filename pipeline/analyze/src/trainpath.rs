@@ -50,10 +50,10 @@ pub fn join(
     {
         head.secs.pop();
         let len = head.secs.len();
-        for p in head.stop_pos.iter_mut() {
+        for p in &mut head.stop_pos {
             *p = (*p).min(len);
         }
-        for l in head.chord_legs.iter_mut() {
+        for l in &mut head.chord_legs {
             l[1] = l[1].min(len);
             l[2] = l[2].min(len);
         }

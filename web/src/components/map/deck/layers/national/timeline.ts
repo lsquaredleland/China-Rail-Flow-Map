@@ -2,9 +2,22 @@
    trains file), the filters resolved into a train selection, the keep masks and
    the one isolated train. `?natSynth=N` (perf runs only) repeats the trains with
    a +37 min shift until there are about N. Memo keys: see ./index.ts. */
-import type { DecodedAtlas, NationalFlowsPack, NationalIndexPack, NationalTimeline, NationalTrainsData } from "../../../../../types";
-import { buildNational, natCityCounts, natFilterKey, natFlowCounts, natIndexActive, natSelect } from "../../../../../lib";
-import type { NatFilter } from "../../../../../lib";
+import type {
+  DecodedAtlas,
+  NationalFlowsPack,
+  NationalIndexPack,
+  NationalTimeline,
+  NationalTrainsData,
+} from "../../../../../types";
+import { buildNational } from "../../../../../lib/national";
+import {
+  natCityCounts,
+  natFilterKey,
+  natFlowCounts,
+  natIndexActive,
+  natSelect,
+} from "../../../../../lib/nationalIndex";
+import type { NatFilter } from "../../../../../lib/nationalIndex";
 
 /** Copies of every train, each shifted by +37 min from the last, until n is
     `target` (perf load only). Each copy repeats its path refs and stops, since
@@ -13,7 +26,8 @@ export function synthNational(tl: NationalTimeline, target: number): NationalTim
   if (tl.n === 0 || target <= tl.n) return tl;
   const n = target;
   const reps = Math.ceil(n / tl.n);
-  const nP = tl.pId.length * reps, nS = tl.sDist.length * reps;
+  const nP = tl.pId.length * reps,
+    nS = tl.sDist.length * reps;
   const out: NationalTimeline = {
     ...tl,
     n,
@@ -30,7 +44,8 @@ export function synthNational(tl: NationalTimeline, target: number): NationalTim
     sArr: new Float32Array(nS),
     sDep: new Float32Array(nS),
   };
-  let pi = 0, si = 0;
+  let pi = 0,
+    si = 0;
   for (let i = 0; i < n; i++) {
     const q = i % tl.n;
     const sh = Math.floor(i / tl.n) * 37;
@@ -39,7 +54,8 @@ export function synthNational(tl: NationalTimeline, target: number): NationalTim
     out.start[i] = tl.start[q] + sh;
     out.end[i] = tl.end[q] + sh;
     out.total[i] = tl.total[q];
-    const a = tl.pOff[q], b = tl.pOff[q + 1];
+    const a = tl.pOff[q],
+      b = tl.pOff[q + 1];
     out.pOff[i] = pi;
     out.pId.set(tl.pId.subarray(a, b), pi);
     out.pStart.set(tl.pStart.subarray(a, b), pi);
@@ -58,18 +74,34 @@ export function synthNational(tl: NationalTimeline, target: number): NationalTim
 
 const SYNTH = typeof location !== "undefined" ? +(new URLSearchParams(location.search).get("natSynth") || 0) : 0;
 
-let built: { atlas: DecodedAtlas; data: NationalTrainsData; tl: NationalTimeline; ms: number } | null = null;
+/** This module's single-slot memos (LayerCaches.natTimeline), keys as in ./index.ts. */
+export interface NatTimelineCache {
+  built: { atlas: DecodedAtlas; data: NationalTrainsData; tl: NationalTimeline; ms: number } | null;
+  view: {
+    atlas: DecodedAtlas;
+    nf: NationalFlowsPack | null;
+    ix: NationalIndexPack | null;
+    key: string;
+    v: NatView;
+  } | null;
+  keep: { tl: NationalTimeline; sel: Uint8Array; keep: Uint8Array } | null;
+  iso: { tl: NationalTimeline; code: string; v: { q: number; keep: Uint8Array } | null } | null;
+}
 
 /** The national timeline for this atlas and trains file, built on first use. */
-export function nationalTimeline(atlas: DecodedAtlas, data: NationalTrainsData | null | undefined): { tl: NationalTimeline; ms: number } | null {
+export function nationalTimeline(
+  c: NatTimelineCache,
+  atlas: DecodedAtlas,
+  data: NationalTrainsData | null | undefined,
+): { tl: NationalTimeline; ms: number } | null {
   if (!data) return null;
-  if (!built || built.atlas !== atlas || built.data !== data) {
+  if (!c.built || c.built.atlas !== atlas || c.built.data !== data) {
     const t0 = performance.now();
     let tl = buildNational(atlas, data.trains, data.schedules);
     if (SYNTH > tl.n) tl = synthNational(tl, SYNTH);
-    built = { atlas, data, tl, ms: performance.now() - t0 };
+    c.built = { atlas, data, tl, ms: performance.now() - t0 };
   }
-  return built;
+  return c.built;
 }
 
 /** Most dots the timeline can show at once: a run of L minutes covers at
@@ -91,10 +123,17 @@ export interface NatView {
   /** An index filter (hour / distance / duration / code) is applied. */
   indexed: boolean;
 }
-let viewMemo: { atlas: DecodedAtlas; nf: NationalFlowsPack | null; ix: NationalIndexPack | null; key: string; v: NatView } | null = null;
-export function natView(atlas: DecodedAtlas, nf: NationalFlowsPack | null, ix: NationalIndexPack | null, f: NatFilter): NatView {
+export function natView(
+  c: NatTimelineCache,
+  atlas: DecodedAtlas,
+  nf: NationalFlowsPack | null,
+  ix: NationalIndexPack | null,
+  f: NatFilter,
+): NatView {
   const key = natFilterKey(f) + (ix ? "|i" : "");
-  if (viewMemo && viewMemo.atlas === atlas && viewMemo.nf === nf && viewMemo.ix === ix && viewMemo.key === key) return viewMemo.v;
+  const viewMemo = c.view;
+  if (viewMemo && viewMemo.atlas === atlas && viewMemo.nf === nf && viewMemo.ix === ix && viewMemo.key === key)
+    return viewMemo.v;
   const sel = natSelect(atlas.data.train_table, ix, f);
   const v: NatView = {
     key,
@@ -103,26 +142,31 @@ export function natView(atlas: DecodedAtlas, nf: NationalFlowsPack | null, ix: N
     cities: nf ? natCityCounts(nf, ix, f, sel) : { idx: [], dep: new Uint32Array(0), arr: new Uint32Array(0) },
     indexed: !!ix && natIndexActive(f),
   };
-  viewMemo = { atlas, nf, ix, key, v };
+  c.view = { atlas, nf, ix, key, v };
   return v;
 }
 
 /** Per-timeline-train 0/1 flag from the selected `train_table` rows (null =
     all). Memoised per (timeline, selection). */
-let keepMemo: { tl: NationalTimeline; sel: Uint8Array; keep: Uint8Array } | null = null;
-export function nationalKeep(tl: NationalTimeline, sel: Uint8Array | null): Uint8Array | null {
+export function nationalKeep(c: NatTimelineCache, tl: NationalTimeline, sel: Uint8Array | null): Uint8Array | null {
   if (!sel) return null;
+  const keepMemo = c.keep;
   if (keepMemo && keepMemo.tl === tl && keepMemo.sel === sel) return keepMemo.keep;
   const keep = new Uint8Array(tl.n);
   for (let q = 0; q < tl.n; q++) keep[q] = sel[tl.tIdx[q]];
-  keepMemo = { tl, sel, keep };
+  c.keep = { tl, sel, keep };
   return keep;
 }
 
 /** The timeline row of the train with this code (null if it has no run) and a
     keep mask holding only it. Memoised per (timeline, code). */
-let isoMemo: { tl: NationalTimeline; code: string; v: { q: number; keep: Uint8Array } | null } | null = null;
-export function nationalIsolated(atlas: DecodedAtlas, tl: NationalTimeline, code: string): { q: number; keep: Uint8Array } | null {
+export function nationalIsolated(
+  c: NatTimelineCache,
+  atlas: DecodedAtlas,
+  tl: NationalTimeline,
+  code: string,
+): { q: number; keep: Uint8Array } | null {
+  const isoMemo = c.iso;
   if (isoMemo && isoMemo.tl === tl && isoMemo.code === code) return isoMemo.v;
   const t = atlas.data.train_table.findIndex((r) => r.code === code);
   let v: { q: number; keep: Uint8Array } | null = null;
@@ -133,6 +177,6 @@ export function nationalIsolated(atlas: DecodedAtlas, tl: NationalTimeline, code
     v = { q, keep };
     break;
   }
-  isoMemo = { tl, code, v };
+  c.iso = { tl, code, v };
   return v;
 }

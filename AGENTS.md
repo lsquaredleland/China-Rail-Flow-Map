@@ -19,7 +19,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 
 | Command | Does |
 |---|---|
-| `just check` | Everything CI's fast jobs run (no em dashes; Rust fmt, clippy, tests; web typecheck, lint, build, tests). **Run it before every push.** |
+| `just check` | Everything CI's fast jobs run (no em dashes; scripts lint; Rust fmt, clippy, tests; web format, typecheck, lint, dead code, build, tests). **Run it before every push.** |
 | `just serve` | Build and serve the site on http://localhost:8766 with the production headers. |
 | `just pack-rebuild <dir>` then `just pack-cmp <dir>` | Rebuild the pack from the local inputs and prove it byte-identical to the committed one. |
 | `just shots` / `just shots-cmp a b` | Screenshot scenarios and pixel-compare them (the visual gate). |
@@ -57,6 +57,7 @@ Each rule has a reason; the decision behind it is in [`docs/DECISIONS.md`](docs/
 | Gate | Proves | Where |
 |---|---|---|
 | `just check` | Formatting, lints, types, unit tests, the build budget | CI `web` and `pipeline` jobs |
+| `e2e_mini` (in `cargo test`) | The router, atlas, atlaspack and audit run on a synthetic fixture, deterministically, with pinned output hashes and the two owner rules ([`pipeline/fixtures/mini`](pipeline/fixtures/mini/README.md)) | CI `pipeline` |
 | `just pack-audit` | The committed pack passes the goldens (`pipeline/goldens.json`) | CI `pack-audit` |
 | `secdiff` | What a pack change does, section by section | CI `pack-diff`, posted on the PR |
 | `just pack-cmp` | A rebuilt pack is byte-identical | local (needs the OSM extract and the timetable export) |

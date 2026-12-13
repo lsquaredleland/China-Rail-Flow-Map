@@ -29,7 +29,7 @@ fn decode_polyline(s: &str) -> Vec<[f64; 2]> {
         let mut result = 0i64;
         let mut shift = 0;
         loop {
-            let b = (bytes[*i] as i64) - 63;
+            let b = i64::from(bytes[*i]) - 63;
             *i += 1;
             result |= (b & 0x1f) << shift;
             shift += 5;
@@ -65,8 +65,14 @@ fn station_name(table: &[Value], idx: i64) -> String {
 
 /// canonical section key + midpoint [lon, lat]
 fn section_key(table: &[Value], sec: &Value) -> (String, [f64; 2]) {
-    let a = sec.get("a").and_then(|v| v.as_i64()).unwrap_or(-1);
-    let b = sec.get("b").and_then(|v| v.as_i64()).unwrap_or(-1);
+    let a = sec
+        .get("a")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(-1);
+    let b = sec
+        .get("b")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(-1);
     let g = sec.get("g").and_then(|v| v.as_str()).unwrap_or("");
     let pts = decode_polyline(g);
     // atlas encodes [lon, lat] pairs as (lat, lon) per the Google format;
@@ -121,14 +127,14 @@ fn flows_map(
                     table,
                     sections[idx as usize]
                         .get("a")
-                        .and_then(|v| v.as_i64())
+                        .and_then(serde_json::Value::as_i64)
                         .unwrap_or(-1)
                 ),
                 station_name(
                     table,
                     sections[idx as usize]
                         .get("b")
-                        .and_then(|v| v.as_i64())
+                        .and_then(serde_json::Value::as_i64)
                         .unwrap_or(-1)
                 )
             );
@@ -153,7 +159,10 @@ fn edge_flows(sections: &[Value], o: &Value, field: &str) -> HashMap<EdgeKey, Ed
             let idx = f[0].as_i64().unwrap_or(-1);
             let mut v: EdgeVal = [0; 9];
             for (j, c) in v.iter_mut().enumerate() {
-                *c = f.get(1 + j).and_then(|x| x.as_i64()).unwrap_or(0);
+                *c = f
+                    .get(1 + j)
+                    .and_then(serde_json::Value::as_i64)
+                    .unwrap_or(0);
             }
             if idx < 0 || idx as usize >= sections.len() {
                 continue;
@@ -190,12 +199,9 @@ fn edge_flows(sections: &[Value], o: &Value, field: &str) -> HashMap<EdgeKey, Ed
 /// directories (`.json.br` or `.json`), matched through section polylines.
 fn packs_main(args: &[String]) {
     let i = args.iter().position(|a| a == "--packs").unwrap();
-    let (old_dir, new_dir) = match (args.get(i + 1), args.get(i + 2)) {
-        (Some(a), Some(b)) => (a, b),
-        _ => {
-            eprintln!("usage: secdiff --packs <old_dir> <new_dir> [--top N]");
-            std::process::exit(2);
-        }
+    let (Some(old_dir), Some(new_dir)) = (args.get(i + 1), args.get(i + 2)) else {
+        eprintln!("usage: secdiff --packs <old_dir> <new_dir> [--top N]");
+        std::process::exit(2);
     };
     let top = argval("--top").and_then(|s| s.parse().ok()).unwrap_or(10);
     let old = packdiff::load(std::path::Path::new(old_dir));
@@ -251,30 +257,26 @@ fn main() {
     let mut cities: Vec<&String> = old_o.keys().collect();
     cities.sort();
     println!("== per-origin summary deltas (only changed origins shown unless --all) ==");
-    for zh in cities.iter() {
+    for zh in &cities {
         if let Some(cf) = &city_filter {
             if *zh != cf {
                 continue;
             }
         }
         let (oo, no) = (old_o[*zh], new_o[*zh]);
-        let get = |o: &Value, k: &str| o.get(k).and_then(|v| v.as_i64()).unwrap_or(0);
+        let get = |o: &Value, k: &str| o.get(k).and_then(serde_json::Value::as_i64).unwrap_or(0);
         let widest = |o: &Value, f: &str| -> i64 {
-            o.get(f)
-                .and_then(|v| v.as_array())
-                .map(|fl| {
-                    fl.iter()
-                        .map(|x| x[1].as_i64().unwrap_or(0))
-                        .max()
-                        .unwrap_or(0)
-                })
-                .unwrap_or(0)
+            o.get(f).and_then(|v| v.as_array()).map_or(0, |fl| {
+                fl.iter()
+                    .map(|x| x[1].as_i64().unwrap_or(0))
+                    .max()
+                    .unwrap_or(0)
+            })
         };
         let dlen = |o: &Value, k: &str| {
             o.get(k)
                 .and_then(|v| v.as_array())
-                .map(|a| a.len() as i64)
-                .unwrap_or(0)
+                .map_or(0, |a| a.len() as i64)
         };
         let row = [
             ("outbound", get(oo, "outbound"), get(no, "outbound")),
@@ -291,9 +293,9 @@ fn main() {
                 .iter()
                 .map(|(k, a, b)| {
                     if a != b {
-                        format!("{} {}->{}", k, a, b)
+                        format!("{k} {a}->{b}")
                     } else {
-                        format!("{} {}", k, a)
+                        format!("{k} {a}")
                     }
                 })
                 .collect();
@@ -303,7 +305,7 @@ fn main() {
     if edges_mode {
         let mut changed_total = 0usize;
         // true flow changes at atomic-edge level, per origin/direction
-        for zh in cities.iter() {
+        for zh in &cities {
             if let Some(cf) = &city_filter {
                 if *zh != cf {
                     continue;
@@ -360,7 +362,7 @@ fn main() {
                         lines.len()
                     );
                     for l in lines {
-                        println!("{}", l);
+                        println!("{l}");
                     }
                 }
             }
@@ -373,7 +375,7 @@ fn main() {
         return;
     }
     // section diffs per origin/direction
-    for zh in cities.iter() {
+    for zh in &cities {
         if let Some(cf) = &city_filter {
             if *zh != cf {
                 continue;
@@ -391,8 +393,8 @@ fn main() {
             keys.dedup();
             let mut lines: Vec<String> = Vec::new();
             for k in keys {
-                let ov = om.get(k).map(|(n, _, _)| *n).unwrap_or(0);
-                let nv = nm.get(k).map(|(n, _, _)| *n).unwrap_or(0);
+                let ov = om.get(k).map_or(0, |(n, _, _)| *n);
+                let nv = nm.get(k).map_or(0, |(n, _, _)| *n);
                 if ov != nv {
                     let (mid, desc) = nm
                         .get(k)
@@ -408,7 +410,7 @@ fn main() {
             if !lines.is_empty() {
                 println!("== {} {} changed sections: {} ==", zh, label, lines.len());
                 for l in lines {
-                    println!("{}", l);
+                    println!("{l}");
                 }
             }
         }
