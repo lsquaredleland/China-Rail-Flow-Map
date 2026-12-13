@@ -20,12 +20,11 @@ library (`src/lib.rs`), which `src/bin/cordcheck.rs` uses too.
 
 | Stage | Module | What it holds |
 |---|---|---|
-| **Inputs (seams)** | `schedule.rs` | `Train` / `Stop` (names normalised, times in minutes), the `ScheduleSource` trait, `travel_time`, `dwell` |
+| **Inputs (seams)** | `crfm-schedule` (`pipeline/schedule`) | The schedule seam, shared with atlas: `Train` / `Stop` (names normalised, times in minutes), the `ScheduleSource` trait, the sources (`TimetableJson`, `TrainExport`), `Spec` (the `[schedule]` section, which picks one), `normalise`, `fingerprint`, `travel_time`, `dwell` |
 | | `stations.rs` | `Stations` (name to candidate points), `normalize_name`, `cluster`, `pick_points` |
 | | `baseline.rs` | Optional production geometry: `Baseline { pairs, paths }` |
 | | `graph.rs` | The network: OSM XML to graph (way filter, speeds, line names, stitching), snapping, A*, Dijkstra, reach |
-| | `china.rs` | Today's datasets: `TimetableJson` (a `ScheduleSource`), `load_stations`, `load_baseline`, the `--data` / `--files` / `--osm` layout |
-| | `export.rs` | `TrainExport` (a second `ScheduleSource`): one train export with an operating calendar, placeholder stop lists filled from supplements, the window's union |
+| | `china.rs` | Today's datasets: `load_stations`, `load_baseline`, the `--data` / `--files` / `--osm` layout |
 | **Policy** | `config.rs` | `Config`: every threshold and penalty, with documented defaults, TOML loading, `CV3_*` env overrides |
 | | `classes.rs` | The service-class table (G/D/C/S/Z/T/K: speed caps, HSR access, routing groups) |
 | **Routing + model** | `legs.rs` | Trains to legs, legs grouped by unordered pair, `PairInfo` per pair |
@@ -162,41 +161,48 @@ parallel-track hop and the KDE grid.
 
 ## Plugging in a new schedule
 
-Implement `schedule::ScheduleSource`:
+Schedules live in the `crfm-schedule` crate (`pipeline/schedule`), which
+the router and atlas / audit share, so both read the same trains in the
+same order. Add a module there that implements `ScheduleSource`:
 
 ```rust
 struct MyGtfs { dir: PathBuf }
 impl ScheduleSource for MyGtfs {
-    fn load(&self) -> Vec<Train> { /* trips -> Train { train_no, code, class, stops } */ }
+    fn load(&self) -> Result<Schedule, Error> {
+        /* trips -> ListedTrain { train_no, code, train_class, stops } */
+    }
 }
 ```
 
-The source must meet these rules:
+A source returns trains as listed (names and "HH:MM" clock strings as the
+data gives them) plus calendars if it has them; `crfm_schedule::normalise`
+turns them into the router's `Train`. The source must meet these rules:
 
-- **Names:** each `Stop::name` goes through `stations::normalize_name`
-  and matches a key in the `Stations` you build.
-- **Times:** `arrive` and `depart` are minutes after midnight, `None`
-  when not given. Times may wrap past midnight; `travel_time` handles
-  the wrap.
-- **Class:** `Train::class` is a string that `classes::class_index`
-  maps. Unknown classes become the conventional K class.
+- **Names:** after `normalize_name` (whitespace removed), each stop name
+  matches a key in the `Stations` you build.
+- **Times:** "HH:MM", or "----" / empty when not given. Times may wrap
+  past midnight; `travel_time` handles the wrap.
+- **Class:** `train_class` is a string that `classes::class_index` maps.
+  Unknown classes become the conventional K class.
 - **Order:** trains come in a stable order, because outputs follow it.
+- **Errors:** a file that cannot be read or parsed is an `Err`, not a
+  panic.
 
-Then add it to `config::ScheduleKind` and the `match cfg.schedule.source`
-in `main.rs`, so the recipe file selects it. If the new data still uses
-China's station names, keep `china::load_stations` and
-`china::load_baseline`.
+Then add a `SourceKind` variant and its arm in `Spec::open`
+(`select.rs`), so the recipe file selects it. Nothing in the router
+changes. If the new data still uses China's station names, keep
+`china::load_stations` and `china::load_baseline`.
 
 The two sources today, chosen by `[schedule] source` (paths relative to
 `--files`):
 
 | `source` | Reads |
 |---|---|
-| `timetables` (default) | `china::TimetableJson`: the two timetable deliverables (the 12306 pack). |
-| `export` | `export::TrainExport`: `export = "<file>"`, plus `supplements = [...]`. The committed recipe since 2026-10-25 (the shipped pack). |
+| `timetables` (default) | `TimetableJson`: the two 12306 timetable deliverables (`DELIVERABLES`, the 12306 pack). |
+| `export` | `TrainExport`: `export = "<file>"`, plus `supplements = [...]`. The committed recipe since 2026-10-25 (the shipped pack). |
 
 A train export is the deliverable shape plus optional `run_dates`. Its
-rules (`export.rs` header):
+rules (`pipeline/schedule/src/export.rs` header):
 
 - A stop list whose names are all empty is a placeholder. It is filled
   from the first supplement that lists the same `train_no` with a
@@ -204,8 +210,8 @@ rules (`export.rs` header):
 - A train is kept when it has a stop list and runs on at least one of
   its `run_dates`. This is the window's union: every such train once.
 
-The analyzer reads the same file with the same rules (`CRFM_SCHEDULE`,
-`pipeline/analyze/src/export.rs`).
+Atlas and audit read the same source through the same loader
+(`CRFM_SCHEDULE`, `pipeline/analyze/src/inputs.rs`).
 
 ```toml
 [schedule]
@@ -213,6 +219,12 @@ source = "export"
 export = "trains-all.json"
 supplements = ["train-operating-days.json"]
 ```
+
+**Schedule check.** `summary.json` carries `schedule_trains` and
+`schedule_sha256`, the `crfm_schedule::fingerprint` of the normalised
+trains this run loaded. Atlas and audit compute the same over their own
+load and fail when they differ, so leg paths are never joined to another
+schedule's trains (`docs/PIPELINE.md`, "Train export").
 
 ## Plugging in a different OSM network
 

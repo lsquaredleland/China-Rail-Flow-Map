@@ -4,8 +4,8 @@
 use crate::baseline::Baseline;
 use crate::classes::{class_index, NCLASS};
 use crate::graph::hav;
-use crate::schedule::{travel_time, Train};
 use crate::stations::{pick_points, Stations};
+use crfm_schedule::{travel_time, Train};
 use std::collections::HashMap;
 
 /// Unordered station-name pair, smaller name first.
@@ -48,7 +48,7 @@ pub struct PairInfo {
 pub fn legs_of(trains: &[Train]) -> Vec<Leg> {
     let mut legs: Vec<Leg> = Vec::new();
     for (ti, t) in trains.iter().enumerate() {
-        let c = class_index(&t.class);
+        let c = class_index(&t.train_class);
         for j in 0..t.stops.len().saturating_sub(1) {
             let (a, b) = (&t.stops[j].name, &t.stops[j + 1].name);
             if a == b {

@@ -1,17 +1,14 @@
 //! The China datasets: the one place that knows today's file names and
-//! formats. Implements the schedule source (the two timetable
-//! deliverables), the station matching inputs (osm_stations.json,
+//! formats. Implements the station matching inputs (osm_stations.json,
 //! station_resolution.json, --station-fixes), the production baseline
 //! (pair_distances.json, pair_paths.json) and the default directory /
 //! OSM extract layout.
-use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::baseline::{BasePaths, Baseline, PairRec};
-use crate::schedule::{parse_hhmm, ScheduleSource, Stop, Train};
 use crate::stations::{cluster, normalize_name as clean, Stations};
 
 fn read_json(p: &Path) -> Value {
@@ -65,73 +62,6 @@ pub fn osm_path(arg: Option<String>, data: &Path, project: &Path) -> PathBuf {
         },
         PathBuf::from,
     )
-}
-
-// ---- schedule source ----
-
-/// The timetable deliverables (`{"trains": [{train_no, code, class,
-/// stops: [{name, arrive, depart}]}]}`, times "HH:MM" or "----").
-pub struct TimetableJson {
-    pub paths: Vec<PathBuf>,
-}
-
-impl TimetableJson {
-    /// The national and intercity deliverables in `files`.
-    pub fn in_dir(files: &Path) -> Self {
-        TimetableJson {
-            paths: vec![
-                files.join("china-rail-timetables-2026-10-21.json"),
-                files.join("china-rail-intercity-2026-10-28.json"),
-            ],
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct RawDeliverable {
-    trains: Vec<RawTrain>,
-}
-
-#[derive(Deserialize)]
-struct RawTrain {
-    #[serde(default)]
-    train_no: String,
-    code: String,
-    class: String,
-    stops: Vec<RawStop>,
-}
-
-#[derive(Deserialize)]
-struct RawStop {
-    name: String,
-    arrive: String,
-    depart: String,
-}
-
-impl ScheduleSource for TimetableJson {
-    fn load(&self) -> Vec<Train> {
-        let mut out = Vec::new();
-        for p in &self.paths {
-            let d: RawDeliverable = serde_json::from_value(read_json(p)).unwrap();
-            out.extend(d.trains.into_iter().map(|t| {
-                Train {
-                    train_no: t.train_no,
-                    code: t.code,
-                    class: t.class,
-                    stops: t
-                        .stops
-                        .into_iter()
-                        .map(|s| Stop {
-                            name: clean(&s.name),
-                            arrive: parse_hhmm(&s.arrive),
-                            depart: parse_hhmm(&s.depart),
-                        })
-                        .collect(),
-                }
-            }));
-        }
-        out
-    }
 }
 
 // ---- production baseline ----

@@ -7,7 +7,7 @@ use crate::evidence::SvcCounts;
 use crate::graph::Snap;
 use crate::legs::{Key, Leg, PairInfo};
 use crate::model::{self, Calibration, Cand, LegObs};
-use crate::schedule::{dwell, Train};
+use crfm_schedule::{dwell, Train};
 use rayon::prelude::*;
 use std::collections::HashMap;
 

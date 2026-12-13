@@ -44,7 +44,7 @@ The files the binaries read, in the layout of the real inputs:
 ## The timetable (`output/`)
 
 `trains-all.json` is in the train-export shape the live pack uses
-(`pipeline/router/src/export.rs`): 19 trains over a 7-day window, classes G,
+(`pipeline/schedule/src/export.rs`): 19 trains over a 7-day window, classes G,
 D, C, K, Z and T. Some run on part of the window only. Two cases on purpose:
 
 - **K3** (乙城 to 丁城 to 丙城) and **K4** (back) reverse at 丁城, so each

@@ -233,14 +233,25 @@ unset), and a timetables build is unchanged byte for byte.
   `export = "trains-all.json"` and
   `supplements = ["train-operating-days.json"]`, relative to `--files` (the
   export's directory). `recipe.toml` selects it (the 12306 recipe: above).
-  Implementation: `pipeline/router/src/export.rs` (`TrainExport`, a
-  `ScheduleSource`).
 - **Atlas / audit:** `CRFM_SCHEDULE=<dir>/trains-all.json` and
-  `CRFM_SCHEDULE_SUPPLEMENTS=<dir>/train-operating-days.json`
-  (`pipeline/analyze/src/export.rs`). The export's own stop lists become the
+  `CRFM_SCHEDULE_SUPPLEMENTS=<dir>/train-operating-days.json` (relative to
+  the working directory). The export's own stop lists become the
   schedules, so `data/raw/stops*.jsonl` is not read. GTFS stop points
   (`CRFM_OUTPUT_DIR`) and `osm_stations.json` still place the stations.
-- **Rules (the same in both crates):**
+- **One loader:** both sides load the schedule with the `crfm-schedule`
+  crate (`pipeline/schedule`: `TrainExport` in `export.rs`, the 12306
+  `TimetableJson` in `timetable.rs`, chosen by `Spec` in `select.rs`), so
+  the rules below exist once.
+- **Schedule check:** the router writes the fingerprint of the schedule it
+  loaded into its `summary.json`: `schedule_trains` and `schedule_sha256`
+  (SHA-256 of the normalised trains, names keyed and times in minutes, in
+  load order; not the file hash in `shared.build.schedule_sha256`). Atlas
+  and audit compute the same over their own load and fail when the
+  `summary.json` next to `ATLAS_LEG_PATHS` disagrees. A `summary.json`
+  without the fields (a router run from before the check, such as
+  `staging/closeups/router`) only warns; `ATLAS_SCHEDULE_CHECK=strict`
+  fails then too (the `e2e_mini` test sets it).
+- **Rules:**
   - A stop list whose names are all empty is a placeholder. In this export,
     the 4,303 `discovered` / `phase2-discovery` trains carry only
     placeholders. They are filled by `train_no` from the supplement

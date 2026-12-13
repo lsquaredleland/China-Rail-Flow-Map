@@ -43,6 +43,7 @@ name = "analyze-rs"
 version = "0.1.0"
 dependencies = [
  "brotli",
+ "crfm-schedule",
  "quick-xml",
  "rayon",
  "safetensors",
@@ -109,6 +110,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "corridor-router"
 version = "0.1.0"
 dependencies = [
+ "crfm-schedule",
  "quick-xml",
  "rayon",
  "serde",
@@ -132,6 +134,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ba106e844045ddc02c20768ac4b0b7cb45f2cc2ecbd833ac9f5dacb183c2055"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "crfm-schedule"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

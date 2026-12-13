@@ -27,14 +27,11 @@
 //
 // This file only wires the stages together; see README.md for modules.
 use corridor_router::baseline::Baseline;
-use corridor_router::config::{self, Config, ScheduleKind};
+use corridor_router::config::{self, Config};
 use corridor_router::graph::{self, Buffers, FineIndex, SnapIndex};
 use corridor_router::model::{Calibration, Cand, Shape, CLASS_NAMES, NCLASS};
-use corridor_router::schedule::{ScheduleSource, Train};
 use corridor_router::stations::{normalize_name, Stations};
-use corridor_router::{
-    bridge, candidates, canon, china, evidence, export, infer, legs, output, validate,
-};
+use corridor_router::{bridge, candidates, canon, china, evidence, infer, legs, output, validate};
 use rayon::prelude::*;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -102,27 +99,15 @@ fn main() {
     }
 
     // ---- inputs: schedule (`[schedule]`), baseline, stations ----
-    let trains: Vec<Train> = match cfg.schedule.source {
-        ScheduleKind::Timetables => china::TimetableJson::in_dir(&files).load(),
-        ScheduleKind::Export => {
-            assert!(
-                !cfg.schedule.export.is_empty(),
-                "[schedule] source = \"export\" needs `export`"
-            );
-            let src = export::TrainExport {
-                path: files.join(&cfg.schedule.export),
-                supplements: cfg
-                    .schedule
-                    .supplements
-                    .iter()
-                    .map(|p| files.join(p))
-                    .collect(),
-            };
-            let (trains, n) = src.load_counted();
-            println!("schedule export {}: {n:?}", src.path.display());
-            trains
-        }
-    };
+    let listed = cfg
+        .schedule
+        .open(&files)
+        .and_then(|src| src.load())
+        .unwrap_or_else(|e| panic!("schedule: {e}"));
+    println!("{}", listed.note);
+    let trains = crfm_schedule::normalise(&listed.trains);
+    drop(listed);
+    let schedule_id = crfm_schedule::fingerprint(&trains);
     let baseline: Baseline = china::load_baseline(&data);
     // --station-fixes (station_resolution format) is applied last, so it
     // replaces the analyzer's chosen clusters for the names it lists.
@@ -368,6 +353,7 @@ fn main() {
         &stats,
         &cal,
         &validation.summary,
+        &schedule_id,
         &timer.marks,
         timer.t0.elapsed().as_secs_f64(),
     );

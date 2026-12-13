@@ -11,10 +11,9 @@
 use crate::graph::hav;
 use std::collections::HashMap;
 
-/// The name key every source must use: whitespace removed.
-pub fn normalize_name(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
-}
+/// The name key every source must use (whitespace removed): the schedule
+/// crate's, so station keys and normalised stop names always agree.
+pub use crfm_schedule::normalize_name;
 
 /// Station name -> candidate [lat, lon] points.
 #[derive(Default)]
