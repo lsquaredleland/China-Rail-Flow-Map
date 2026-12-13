@@ -187,12 +187,12 @@ pub fn redraw(
     }
     let cost = |u: u32, e: &graph::Edge| -> f64 {
         let key = (u.min(e.to), u.max(e.to));
-        let base = e.km as f64;
+        let base = f64::from(e.km);
         if !allowed.contains(&key) {
             return base * 50.0;
         }
         match usage.get(&key) {
-            Some(&n) => base / (1.0 + n as f64).sqrt(),
+            Some(&n) => base / (1.0 + f64::from(n)).sqrt(),
             None => base,
         }
     };

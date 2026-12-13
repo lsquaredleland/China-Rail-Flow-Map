@@ -44,8 +44,7 @@ impl Paths {
             PathBuf::from("../output")
         };
         let overrides_path = env::var("ATLAS_OVERRIDES")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| data_dir.join("leg_overrides.json"));
+            .map_or_else(|_| data_dir.join("leg_overrides.json"), PathBuf::from);
         Paths {
             data_dir,
             files,
@@ -172,7 +171,7 @@ pub fn load() -> Inputs {
             let d1 = load_deliverable(&paths.files.join(TIMETABLE_FILES[0]));
             let d2 = load_deliverable(&paths.files.join(TIMETABLE_FILES[1]));
             let d1_len = d1.trains.len();
-            let mut trains = d1.trains.clone();
+            let mut trains = d1.trains;
             trains.extend(d2.trains.iter().cloned());
             (trains, d1_len, None)
         }
@@ -217,9 +216,8 @@ pub fn load() -> Inputs {
     // ---- needed node coords from the OSM extract ----
     let needed = osm::needed_nodes(&path_map, LEG_PATHS.get());
     println!("needed nodes: {}", needed.len());
-    let osm_path = env::var("CRFM_OSM_PATH")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| paths.data_dir.join(OSM_EXTRACT));
+    let osm_path =
+        env::var("CRFM_OSM_PATH").map_or_else(|_| paths.data_dir.join(OSM_EXTRACT), PathBuf::from);
     let osm_data = fs::read(&osm_path).unwrap();
     println!("osm bytes: {}", osm_data.len());
     let coords = osm::node_coords(&osm_data, &needed);

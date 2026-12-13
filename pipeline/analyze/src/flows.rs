@@ -27,7 +27,7 @@ pub fn train_edges<'k, 's, K: 'k>(
     let mut eset: HashSet<Edge> = HashSet::new();
     for key in legs {
         let Some(seqs) = seqs(key) else { continue };
-        for s in seqs.iter() {
+        for s in seqs {
             for win in s.windows(2) {
                 let (c1, c2) = match (coords.get(&win[0]), coords.get(&win[1])) {
                     (Some(x), Some(y)) => (*x, *y),
@@ -95,8 +95,8 @@ pub fn city_counts<'a>(
             let a = arrives_at(cities, c).is_some();
             if d || a {
                 let e = out.entry(c.clone()).or_default();
-                e.0[cls] += d as u32;
-                e.1[cls] += a as u32;
+                e.0[cls] += u32::from(d);
+                e.1[cls] += u32::from(a);
             }
         }
     }
@@ -222,7 +222,7 @@ pub fn national_table(
     for (ti, cls, eset) in trains {
         assert!(seen.insert(ti), "train {ti} listed twice");
         let mut secs: Vec<usize> = Vec::new();
-        for e in eset.iter() {
+        for e in &eset {
             if let Some(s) = edge_sec(e) {
                 secs.push(s);
                 *edge_n.entry(*e).or_insert(0) += 1;
@@ -231,7 +231,7 @@ pub fn national_table(
         secs.sort_unstable();
         secs.dedup();
         train_secs.push((ti, secs.clone()));
-        n_trains += !secs.is_empty() as usize;
+        n_trains += usize::from(!secs.is_empty());
         for s in secs {
             total[s] += 1;
             by_class[cls][s] += 1;
@@ -239,7 +239,7 @@ pub fn national_table(
     }
     let mut lo = vec![u32::MAX; n_sections];
     let mut hi = vec![0u32; n_sections];
-    for (e, n) in edge_n.iter() {
+    for (e, n) in &edge_n {
         let s = edge_sec(e).unwrap();
         lo[s] = lo[s].min(*n);
         hi[s] = hi[s].max(*n);
@@ -333,7 +333,11 @@ mod tests {
 
     #[test]
     fn city_counts_split_dep_arr_and_count_a_train_once() {
-        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let v = |xs: &[&str]| {
+            xs.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>()
+        };
         let a = v(&["A", "A", "B", "C"]);
         let b = v(&["C", "B", "C"]); // loop: C departs and arrives once each
         let m = city_counts([(0, &a[..]), (1, &b[..])]);

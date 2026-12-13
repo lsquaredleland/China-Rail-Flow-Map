@@ -117,7 +117,7 @@ pub fn load(path: &Path, supplements: &[PathBuf]) -> Export {
             counts[3] += 1;
             continue;
         }
-        if t.run_dates.as_ref().is_some_and(|d| d.is_empty()) {
+        if t.run_dates.as_ref().is_some_and(std::vec::Vec::is_empty) {
             counts[4] += 1;
             continue;
         }

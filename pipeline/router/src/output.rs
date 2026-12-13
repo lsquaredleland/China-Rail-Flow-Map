@@ -146,7 +146,7 @@ pub fn write_pair_paths_canonical(
         .into_iter()
         .map(|key| {
             let base_info = base_paths.get(key);
-            let status = base_info.map(|(s, _)| s.as_str()).unwrap_or("ok");
+            let status = base_info.map_or("ok", |(s, _)| s.as_str());
             let segs = base_info.map(|(_, s)| s.clone()).unwrap_or_default();
             let segments = match pair_idx.get(key).and_then(|&pi| canon[pi].as_ref()) {
                 Some(c) => osm_segments(g, c),

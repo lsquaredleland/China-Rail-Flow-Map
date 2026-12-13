@@ -212,7 +212,7 @@ fn main() {
             },
         )
         .collect();
-    let ncand: usize = cands.iter().map(|c| c.len()).sum();
+    let ncand: usize = cands.iter().map(std::vec::Vec::len).sum();
     timer.mark(&format!("candidates: {ncand} over {} pairs", pairs.len()));
 
     // ---- calibration on undisputed legs ----

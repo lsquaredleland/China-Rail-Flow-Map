@@ -137,9 +137,8 @@ fn travel_time(stops: &[Stop], from: usize, to: usize) -> Option<i64> {
     let mut clock = start;
     let mut prev_tod = start;
     for j in (from + 1)..=to {
-        let arr = match mins(&stops[j].arrive) {
-            Some(a) => a,
-            None => continue,
+        let Some(arr) = mins(&stops[j].arrive) else {
+            continue;
         };
         let mut abs = clock - prev_tod + arr;
         while abs < clock {
@@ -252,7 +251,7 @@ fn dijkstra_chain(
     let mut visited: HashSet<String> = HashSet::new();
     loop {
         let mut best: Option<(String, f64)> = None;
-        for (k, v) in dist.iter() {
+        for (k, v) in &dist {
             if !visited.contains(k) && best.as_ref().is_none_or(|(_, bv)| v < bv) {
                 best = Some((k.clone(), *v));
             }
@@ -307,24 +306,26 @@ fn main() {
     } else {
         PathBuf::from("../output")
     };
-    let d1_path = argval("--d1")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| files.join("china-rail-timetables-2026-10-21.json"));
-    let d2_path = argval("--d2")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| files.join("china-rail-intercity-2026-10-28.json"));
-    let pairs_path = argval("--pairs")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("derived/pair_distances.json"));
-    let pairs2_path = argval("--pairs2")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("derived/cs_out/pair_distances.json"));
-    let stations_path = argval("--stations")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("osm_stations.json"));
-    let out_path = argval("--out")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("leg_overrides.json"));
+    let d1_path = argval("--d1").map_or_else(
+        || files.join("china-rail-timetables-2026-10-21.json"),
+        PathBuf::from,
+    );
+    let d2_path = argval("--d2").map_or_else(
+        || files.join("china-rail-intercity-2026-10-28.json"),
+        PathBuf::from,
+    );
+    let pairs_path = argval("--pairs").map_or_else(
+        || data_dir.join("derived/pair_distances.json"),
+        PathBuf::from,
+    );
+    let pairs2_path = argval("--pairs2").map_or_else(
+        || data_dir.join("derived/cs_out/pair_distances.json"),
+        PathBuf::from,
+    );
+    let stations_path =
+        argval("--stations").map_or_else(|| data_dir.join("osm_stations.json"), PathBuf::from);
+    let out_path =
+        argval("--out").map_or_else(|| data_dir.join("leg_overrides.json"), PathBuf::from);
     let report_path = argval("--report").map(PathBuf::from);
 
     let load = |p: &PathBuf| -> Vec<Train> {
@@ -346,9 +347,8 @@ fn main() {
     // which silently corrupts the guard geometry.
     let osm: HashMap<String, Vec<[f64; 2]>> =
         serde_json::from_str(&fs::read_to_string(&stations_path).unwrap()).unwrap();
-    let gtfs_path = argval("--gtfs")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| files.join("gtfs-2026-10-21/stops.txt"));
+    let gtfs_path =
+        argval("--gtfs").map_or_else(|| files.join("gtfs-2026-10-21/stops.txt"), PathBuf::from);
     let mut gtfs_pt: HashMap<String, [f64; 2]> = HashMap::new();
     if let Ok(txt) = fs::read_to_string(&gtfs_path) {
         for line in txt.lines().skip(1) {
@@ -381,16 +381,14 @@ fn main() {
             .copied()
     };
     let progresses = |chain: &[String], a: &str, b: &str| -> bool {
-        let (pa, pb) = match (station_pt(a), station_pt(b)) {
-            (Some(x), Some(y)) => (x, y),
-            _ => return false,
+        let (Some(pa), Some(pb)) = (station_pt(a), station_pt(b)) else {
+            return false;
         };
         let ab = hav_km(pa, pb);
         let mut prev_d = ab;
         for s in chain {
-            let ps = match station_pt(s) {
-                Some(p) => p,
-                None => return false,
+            let Some(ps) = station_pt(s) else {
+                return false;
             };
             let d = hav_km(ps, pb);
             if d > prev_d + PROGRESS_TOL_KM {
@@ -431,13 +429,13 @@ fn main() {
         pair_km.get(&key).map(|(km, _)| *km)
     };
     let mut adj: HashMap<String, Vec<(String, f64)>> = HashMap::new();
-    for ((a, b), (km, _)) in pair_km.iter() {
+    for ((a, b), (km, _)) in &pair_km {
         adj.entry(a.clone()).or_default().push((b.clone(), *km));
         adj.entry(b.clone()).or_default().push((a.clone(), *km));
     }
     let chain_len = |chain: &[String], a: &str, b: &str| -> Option<f64> {
         let mut pts: Vec<&str> = vec![a];
-        pts.extend(chain.iter().map(|s| s.as_str()));
+        pts.extend(chain.iter().map(std::string::String::as_str));
         pts.push(b);
         let mut total = 0.0;
         for w in pts.windows(2) {
@@ -494,7 +492,7 @@ fn main() {
         .collect();
     let floor_of = |chain: &[String], a: &str, b: &str| -> Option<f64> {
         let mut pts: Vec<&str> = vec![a];
-        pts.extend(chain.iter().map(|s| s.as_str()));
+        pts.extend(chain.iter().map(std::string::String::as_str));
         pts.push(b);
         let mut total = 0i64;
         for w in pts.windows(2) {
@@ -507,7 +505,7 @@ fn main() {
     if let Some(spec) = argval("--dump-pair") {
         let mut it = spec.split_whitespace();
         let (a, b) = (it.next().unwrap(), it.next().unwrap());
-        println!("== {} -> {} ==", a, b);
+        println!("== {a} -> {b} ==");
         println!("drawn track_km: {:?}", pair_len(a, b));
         if let Some(legs) = direct.get(&(a.to_string(), b.to_string())) {
             let mut v: Vec<(i64, &str, &str)> = legs
@@ -634,7 +632,7 @@ fn main() {
             }
         }
         if let Some((chain, km)) = dijkstra_chain(&adj, a, b, true, &HashSet::new()) {
-            let cap = drawn_len.map(|d| d * 1.8 + 50.0).unwrap_or(f64::INFINITY);
+            let cap = drawn_len.map_or(f64::INFINITY, |d| d * 1.8 + 50.0);
             if km <= cap && progresses(&chain, a, b) {
                 if let Some(f) = floor_of(&chain, a, b) {
                     if seen_chains.insert(chain.clone()) {
@@ -680,7 +678,7 @@ fn main() {
         order.sort_by(|&x, &y| cands[x].len_km.partial_cmp(&cands[y].len_km).unwrap());
         let mut fams: Vec<Fam> = Vec::new();
         let mut fam_of: HashMap<usize, usize> = HashMap::new();
-        for &ci in order.iter() {
+        for &ci in &order {
             let c = &cands[ci];
             let join = fams.last().and_then(|f: &Fam| {
                 if c.len_km <= f.len_km * (1.0 + FAMILY_GAP_FRAC) {
@@ -763,9 +761,8 @@ fn main() {
             let tol = ASSIGN_TOL_MIN.max(ASSIGN_TOL_FRAC * m as f64);
             // static per-family eligibility for this leg
             let fam_ok = |fam: &Fam| -> bool {
-                let len_diff_ok = drawn_len
-                    .map(|dl| (fam.len_km - dl).abs() / dl > SAME_CORRIDOR_FRAC)
-                    .unwrap_or(true);
+                let len_diff_ok =
+                    drawn_len.is_none_or(|dl| (fam.len_km - dl).abs() / dl > SAME_CORRIDOR_FRAC);
                 let chord_ok = match (station_pt(a), station_pt(b)) {
                     (Some(pa), Some(pb)) => fam.len_km <= 2.0 * hav_km(pa, pb) + 10.0,
                     _ => true,
@@ -791,24 +788,16 @@ fn main() {
                     best = Some((err, fi));
                 }
             }
-            let f1 = fastest_stopping.map(|s| m > s).unwrap_or(false);
+            let f1 = fastest_stopping.is_some_and(|s| m > s);
             let f2 = (m as f64) >= FLAG_RATIO * (fastest_direct as f64) && m > fastest_direct;
-            let f3 = drawn_floor
-                .map(|f| (m as f64) - f >= FLAG_FLOOR_EXCESS)
-                .unwrap_or(false);
-            let f5 = drawn_floor
-                .map(|f| f - (m as f64) >= FLAG_FLOOR_EXCESS)
-                .unwrap_or(false);
+            let f3 = drawn_floor.is_some_and(|f| (m as f64) - f >= FLAG_FLOOR_EXCESS);
+            let f5 = drawn_floor.is_some_and(|f| f - (m as f64) >= FLAG_FLOOR_EXCESS);
             let f4 = drawn_fam.is_none()
-                && fastest_stopping.map(|s| m <= s + 5).unwrap_or(false)
-                && best_service
-                    .map(|(err, fi)| {
-                        err <= tol
-                            && drawn_len
-                                .map(|dl| (fams[fi].len_km - dl).abs() / dl > 0.05)
-                                .unwrap_or(false)
-                    })
-                    .unwrap_or(false);
+                && fastest_stopping.is_some_and(|s| m <= s + 5)
+                && best_service.is_some_and(|(err, fi)| {
+                    err <= tol
+                        && drawn_len.is_some_and(|dl| (fams[fi].len_km - dl).abs() / dl > 0.05)
+                });
             if f2 || f3 {
                 n_observed += 1;
                 max_ratio = max_ratio.max(m as f64 / fastest_direct as f64);
@@ -866,8 +855,10 @@ fn main() {
                     flags.trim(),
                     drawn_pred,
                     drawn_err,
-                    best.map(|(e, fi)| { format!("err {:.0} via {}", e, fams[fi].rep.join(">")) })
-                        .unwrap_or_else(|| "none".to_string())
+                    best.map_or_else(
+                        || "none".to_string(),
+                        |(e, fi)| { format!("err {:.0} via {}", e, fams[fi].rep.join(">")) }
+                    )
                 );
                 fp.ambiguous.push(desc.clone());
                 ambiguous_legs.push(desc);
@@ -900,7 +891,7 @@ fn main() {
         ambiguous_legs.len(),
         observed_pairs.len()
     );
-    for o in overrides.iter() {
+    for o in &overrides {
         println!(
             "OVERRIDE {} {} {}->{} {}min [{}] via {} (len {:.1} vs drawn {:.1})",
             o.code,

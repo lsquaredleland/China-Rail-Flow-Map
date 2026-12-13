@@ -447,7 +447,7 @@ fn select_cities(cx: &Ctx) -> Vec<String> {
     let en = |c: &str| -> String { cx.inp.en(c) };
 
     let mut outbound_count: HashMap<String, u64> = HashMap::new();
-    for cities in train_cities.iter() {
+    for cities in train_cities {
         let mut seen: HashSet<&str> = HashSet::new();
         for (i, c) in cities.iter().enumerate() {
             if i + 1 < cities.len() && seen.insert(c.as_str()) {
@@ -477,7 +477,7 @@ fn select_cities(cx: &Ctx) -> Vec<String> {
         );
     }
     println!("total cities with >= 1 outbound train: {}", ranked.len());
-    println!("TOP {} CITIES BY OUTBOUND TRAINS:", top_n);
+    println!("TOP {top_n} CITIES BY OUTBOUND TRAINS:");
     for (i, (c, n)) in ranked.iter().take(top_n).enumerate() {
         println!("  {:>2}. {} {} - {}", i + 1, c, en(c), n);
     }
@@ -507,7 +507,7 @@ fn principal_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
         }
     }
     let mut city_pt: HashMap<String, [f64; 2]> = HashMap::new(); // [lat, lon]
-    for (cty, sts) in city_stations.iter() {
+    for (cty, sts) in &city_stations {
         let mut ordered: Vec<(&String, &(u64, usize))> = sts.iter().collect();
         ordered.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.1 .1.cmp(&b.1 .1)));
         for (nm, _) in ordered {
@@ -576,12 +576,12 @@ impl Corridor {
                 all_stations.insert(b.clone());
             }
             let mut by_city: HashMap<String, Vec<String>> = HashMap::new();
-            for s in all_stations.iter() {
+            for s in &all_stations {
                 by_city.entry(city_of(s)).or_default().push(s.clone());
             }
             let mut by_city: Vec<(String, Vec<String>)> = by_city.into_iter().collect();
             by_city.sort();
-            for (_, sts) in by_city.iter_mut() {
+            for (_, sts) in &mut by_city {
                 sts.sort();
                 if sts.len() < 2 || sts.len() > 12 {
                     continue;
@@ -656,9 +656,10 @@ impl Interner {
         if let Some(i) = self.city_idx.get(zh) {
             return *i;
         }
-        let pt = city_pt.get(zh).map(|p| [p[1], p[0]]).unwrap_or_else(|| {
-            panic!("city {zh} has no point: add it to CITY_POINTS in cn/gazetteer.rs")
-        });
+        let pt = city_pt.get(zh).map_or_else(
+            || panic!("city {zh} has no point: add it to CITY_POINTS in cn/gazetteer.rs"),
+            |p| [p[1], p[0]],
+        );
         let i = self.city_table.len() as i64;
         self.city_table.push(AtlasCity {
             zh: zh.to_string(),
@@ -740,7 +741,7 @@ fn outbound_works(
     let mut skipped_trains: HashSet<String> = HashSet::new();
     let mut skipped_example: [Option<String>; 3] = [None, None, None];
     let mut throat_stations: HashSet<String> = HashSet::new();
-    for home_city in selected.iter() {
+    for home_city in selected {
         let mut out_stats: HashMap<String, DestStats> = HashMap::new();
         let mut counter = 0usize;
         let mut leg_count: HashMap<(String, String, String), u64> = HashMap::new();
@@ -867,7 +868,7 @@ fn outbound_works(
                 }
             }
             for (n, hit) in skipped_rows.iter_mut().zip(skipped) {
-                *n += hit as u64;
+                *n += u64::from(hit);
             }
             if skipped.iter().any(|&x| x) {
                 skipped_rows[3] += 1;
@@ -877,7 +878,7 @@ fn outbound_works(
         }
         let mut legs_vec: Vec<((String, String, String), u64)> = Vec::new();
         let mut resolved_flags: HashMap<(String, String, String), bool> = HashMap::new();
-        for (k, n) in leg_count.iter() {
+        for (k, n) in &leg_count {
             let r = resolve_leg3(
                 k,
                 path_map,
@@ -895,7 +896,7 @@ fn outbound_works(
             throat_stations.insert(k.1.clone());
         }
         let mut fully = 0u64;
-        for (_, _, legs) in train_legs.iter() {
+        for (_, _, legs) in &train_legs {
             if legs
                 .iter()
                 .all(|k| resolved_flags.get(k).copied().unwrap_or(false))
@@ -953,7 +954,7 @@ fn inbound_works(
     let (train_names, train_cities) = (&cx.train_names, &cx.train_cities);
 
     let mut in_works: Vec<InCityWork> = Vec::new();
-    for home_city in selected.iter() {
+    for home_city in selected {
         let mut src_stats: HashMap<String, InSrcStats> = HashMap::new();
         let mut counter = 0usize;
         let mut arrs: Vec<InArrRaw> = Vec::new();
@@ -1031,11 +1032,11 @@ fn inbound_works(
                     src_list.push((cities[k].clone(), k));
                 }
             }
-            for (pcity, p_idx) in src_list.iter() {
+            for (pcity, p_idx) in &src_list {
                 let p_idx = *p_idx;
-                let arr_j = match (p_idx + 1..cities.len()).find(|&j| &cities[j] == home_city) {
-                    Some(j) => j,
-                    None => continue,
+                let Some(arr_j) = (p_idx + 1..cities.len()).find(|&j| &cities[j] == home_city)
+                else {
+                    continue;
                 };
                 let e = src_stats.entry(pcity.clone()).or_insert_with(|| {
                     let v = counter;
@@ -1240,7 +1241,7 @@ fn orient_legs(
         };
         leg_walks.insert(key.clone(), walk);
     }
-    for (kind, st) in orient_stats.iter() {
+    for (kind, st) in &orient_stats {
         println!(
             "leg orientation {kind}: as stored {} reversed {} mixed {} unchecked {}",
             st[0], st[1], st[2], st[3]
@@ -1257,7 +1258,7 @@ fn orient_legs(
 /// Grid of station points (50 cells per degree), for `near_station`.
 fn throat_grid(cx: &Ctx, names: &HashSet<String>) -> StationGrid {
     let mut grid: StationGrid = HashMap::new();
-    for nm in names.iter() {
+    for nm in names {
         if let Some(p) = cx.station_pt(nm) {
             let ll = [p[1], p[0]];
             grid.entry(((ll[0] * 50.0).floor() as i32, (ll[1] * 50.0).floor() as i32))
@@ -1385,7 +1386,7 @@ fn build_sections(
 
     let nearest_station = |pt: [f64; 2]| -> String {
         let mut best: Option<(&String, f64)> = None;
-        for (nm, sp) in station_pts_all.iter() {
+        for (nm, sp) in station_pts_all {
             let d = hav_km_ll(pt, *sp);
             if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {
                 best = Some((nm, d));
@@ -1400,7 +1401,7 @@ fn build_sections(
     let mut sections: Vec<AtlasSection> = Vec::new();
     let mut flows_per_city: Vec<Vec<Vec<usize>>> = vec![Vec::new(); n_cities];
     let mut total_sec_pts = 0usize;
-    for (sid, chain) in section_chains.iter() {
+    for (sid, chain) in section_chains {
         let raw: Vec<[f64; 2]> = chain
             .iter()
             .filter_map(|id| coords.get(id).copied())
@@ -1443,17 +1444,17 @@ fn build_sections(
                 .collect(),
             v: cx.chain_speed(chain),
         });
-        for (ci, n, cls_counts) in sig_list[*sid as usize].iter() {
+        for (ci, n, cls_counts) in &sig_list[*sid as usize] {
             flows_per_city[*ci].push(pack_flow_row(sec_idx, *n as usize, cls_counts));
         }
     }
-    for f in flows_per_city.iter_mut() {
+    for f in &mut flows_per_city {
         f.sort_by(|a, b| b[1].cmp(&a[1]));
     }
     // edges per section (row_path's partial re-coverage, national heads)
     let mut sec_edges = vec![0usize; sections.len()];
     for &(s, rev) in edge_dir_to_sec.values() {
-        sec_edges[s] += !rev as usize;
+        sec_edges[s] += usize::from(!rev);
     }
     SectionSet {
         sections,
@@ -1571,7 +1572,7 @@ fn national_table(
         "national: {} trains; widest section {}; sum over sections {}",
         national.trains,
         national.total.iter().max().copied().unwrap_or(0),
-        national.total.iter().map(|&n| n as u64).sum::<u64>()
+        national.total.iter().map(|&n| u64::from(n)).sum::<u64>()
     );
     println!(
         "national uniformity: {} sections with unequal per-edge counts (max spread {}); {} sections whose distinct trains exceed their busiest edge (max +{})",
@@ -1651,7 +1652,7 @@ fn assemble_outbound(
     // sits at the start of the departing leg's station throat), station
     // level; times and stations come from schedules[t]
     let mut dep_stop_pos: Vec<Vec<usize>> = Vec::with_capacity(w.deps.len());
-    for d in w.deps.iter() {
+    for d in &w.deps {
         let p = row_path(
             &d.leg_keys,
             &d.leg_fwd,
@@ -1684,7 +1685,7 @@ fn assemble_outbound(
         .collect();
     let mut dests: Vec<[i64; 8]> = Vec::new();
     let mut calls_out: Vec<CallList> = Vec::new();
-    for (zh, st) in w.dests.iter() {
+    for (zh, st) in &w.dests {
         let dp = match city_pt.get(zh) {
             Some(p) => *p,
             None => continue,
@@ -1719,7 +1720,7 @@ fn assemble_outbound(
             rail_v,
         ]);
         let mut cl: Vec<(usize, String, String, i64, u8, usize)> = Vec::new();
-        for c in st.calls.iter() {
+        for c in &st.calls {
             if let Some(di) = dep_lookup.get(&(c.ti, c.from_station.clone(), c.depart.clone())) {
                 let sec_cnt = dep_leg_sec_cnt[*di]
                     .get(c.leg_cnt)
@@ -1748,7 +1749,7 @@ fn assemble_outbound(
         calls_out.push(cl);
     }
     let mut chords: Vec<AtlasChord> = Vec::new();
-    for (key, n) in w.legs.iter() {
+    for (key, n) in &w.legs {
         let resolved = leg_seqs(key, &lc.leg_cache, &lc.variant_cache).is_some();
         if resolved {
             continue;
@@ -1765,7 +1766,7 @@ fn assemble_outbound(
         }
     }
     let mut deps: Vec<AtlasDep> = Vec::new();
-    for d in w.deps.iter() {
+    for d in &w.deps {
         let t_i = it.train(inp, d.ti);
         let fs_i = it.station(&d.from_station, city_en);
         let ts_i = it.station(&d.to_station, city_en);
@@ -1824,7 +1825,7 @@ fn assemble_inbound(
     let mut arr_secs: Vec<Vec<i64>> = Vec::with_capacity(iw.arrs.len());
     let mut arr_leg_sec_cnt: Vec<Vec<usize>> = Vec::with_capacity(iw.arrs.len());
     let mut arr_chord_legs: Vec<Vec<[usize; 3]>> = Vec::with_capacity(iw.arrs.len());
-    for a in iw.arrs.iter() {
+    for a in &iw.arrs {
         let p = row_path(
             &a.leg_keys,
             &a.leg_fwd,
@@ -1852,7 +1853,7 @@ fn assemble_inbound(
         .collect();
     let mut srcs: Vec<[i64; 8]> = Vec::new();
     let mut in_calls_out: Vec<InCallList> = Vec::new();
-    for (zh, st) in iw.sources.iter() {
+    for (zh, st) in &iw.sources {
         let dp = match city_pt.get(zh) {
             Some(p) => *p,
             None => continue,
@@ -1885,7 +1886,7 @@ fn assemble_inbound(
             rail_v,
         ]);
         let mut cl: Vec<(usize, String, String, i64, u8, i64, usize)> = Vec::new();
-        for c in st.calls.iter() {
+        for c in &st.calls {
             if let Some(ai) =
                 arr_lookup.get(&(c.ti, c.okey_station.clone(), c.okey_depart.clone(), c.set))
             {
@@ -1936,7 +1937,7 @@ fn assemble_inbound(
         }
     }
     let mut arrs_out: Vec<AtlasArr> = Vec::new();
-    for a in iw.arrs.iter() {
+    for a in &iw.arrs {
         let t_i = it.train(inp, a.ti);
         let fs_i = it.station(&a.from_station, city_en);
         let fc_i = it.city(&a.from_city, city_en, city_pt);
@@ -2006,7 +2007,7 @@ fn assemble_origins(m: &Model, os: &SectionSet, is_: &SectionSet, it: &mut Inter
         (cnt.pair_mismatch, cnt.chord_legs_out, cnt.chord_legs_in);
     let lc = &m.lc;
 
-    println!("pair identity mismatches: {}", pair_mismatch);
+    println!("pair identity mismatches: {pair_mismatch}");
     println!(
         "dep rows with stations lacking a city call: {} ({} trains): home city {}, terminus city {}, intermediate city {}",
         skipped_rows[3],
@@ -2016,10 +2017,7 @@ fn assemble_origins(m: &Model, os: &SectionSet, is_: &SectionSet, it: &mut Inter
         skipped_rows[2]
     );
     println!("  examples (home / terminus / intermediate): {skipped_example:?}");
-    println!(
-        "chord legs (per-train rows): out {} in {}",
-        chord_legs_out, chord_legs_in
-    );
+    println!("chord legs (per-train rows): out {chord_legs_out} in {chord_legs_in}");
     println!(
         "variant legs: {} resolved via override tiling, {} fell back to base pair geometry",
         lc.variant_stats.0, lc.variant_stats.1
@@ -2145,11 +2143,11 @@ fn national_trains_phase(
             n_sec,
             &mut [0u64; 2],
         );
-        for &(j, s) in h.on_sec.iter() {
+        for &(j, s) in &h.on_sec {
             let prev = nt_on_sec.insert(j, s);
             assert!(prev.is_none_or(|p| p == s), "piece {j} on two sections");
         }
-        for &v in h.secs.iter() {
+        for &v in &h.secs {
             let id = (if v >= 0 { v } else { !v }) as usize;
             nt_head[if id < n_sec {
                 0
@@ -2175,15 +2173,15 @@ fn national_trains_phase(
             None => Default::default(),
         };
         nt_n[0] += 1;
-        nt_n[1] += !head.secs.is_empty() as usize;
-        nt_n[2] += dep.is_none() as usize;
+        nt_n[1] += usize::from(!head.secs.is_empty());
+        nt_n[2] += usize::from(dep.is_none());
         let (whole, seam) = trainpath::join(head, &tail, is_flow);
         assert_eq!(whole.stop_pos.len(), names.len() - 1, "train {}", tr.code);
         for (n, hit) in nt_seam
             .iter_mut()
             .zip([seam.dup_dropped, seam.flow_repeat, seam.reversal])
         {
-            *n += hit as usize;
+            *n += usize::from(hit);
         }
         if seam.reversal && nt_rev_examples.len() < 8 {
             nt_rev_examples.push(format!("{} at {}", tr.code, names[b]));
@@ -2237,7 +2235,7 @@ fn national_trains_phase(
     }
     let n_extra = extra_chains.len();
     // pieces on partly covered sections, in path id space (as renumbered)
-    for (j, s) in nt_on_sec.iter() {
+    for (j, s) in &nt_on_sec {
         let id = n_sec + j;
         let id = if id < extra_base {
             Some(id)
@@ -2526,7 +2524,7 @@ fn national_cities(m: &Model, asm: &Assembled, national: &mut flows::National, i
     }));
     let mut rows: Vec<(i64, [u32; 8], [u32; 8])> = Vec::new();
     let mut no_pt = 0usize;
-    for (zh, (d, a)) in counts.iter() {
+    for (zh, (d, a)) in &counts {
         if !city_pt.contains_key(zh) {
             no_pt += 1;
             continue;
@@ -2548,14 +2546,14 @@ fn national_cities(m: &Model, asm: &Assembled, national: &mut flows::National, i
         }
     }
     // parity: every origin's outbound/inbound is its city's dep/arr
-    for o in origins.iter() {
+    for o in origins {
         let k = it
             .city_idx
             .get(&o.zh)
             .and_then(|i| nc.idx.binary_search(i).ok())
             .unwrap_or_else(|| panic!("origin {} has no national city row", o.zh));
         assert_eq!(
-            (nc.dep[k] as u64, nc.arr[k] as u64),
+            (u64::from(nc.dep[k]), u64::from(nc.arr[k])),
             (o.outbound, o.inbound),
             "national city counts differ from origin {}",
             o.zh
@@ -2584,7 +2582,7 @@ fn national_index_phase(
     let secs_of: HashMap<usize, &Vec<usize>> =
         national.train_secs.iter().map(|(ti, v)| (*ti, v)).collect();
     let mut national_index = flows::NationalIndex::default();
-    for &ti in it.train_ti.iter() {
+    for &ti in &it.train_ti {
         let (tr, names, cities) = (&trains[ti], &train_names[ti], &train_cities[ti]);
         let last = tr.stops.len() - 1;
         national_index
@@ -2797,14 +2795,14 @@ fn closeup_stations(cx: &Ctx, origins: &[String], it: &mut Interner) {
             {
                 return Some("cardinal");
             }
-            if (get(&all, zh) as f64) < CLOSEUP_MIN_SHARE * total as f64 {
+            if f64::from(get(&all, zh)) < CLOSEUP_MIN_SHARE * f64::from(total) {
                 return None;
             }
             if get(&ends, zh) >= CLOSEUP_TERMINUS {
                 return Some("terminus");
             }
             if get(&long, zh) >= CLOSEUP_HUB
-                && dirs.get(zh).map_or(0, |d| d.len()) >= CLOSEUP_HUB_DIRS
+                && dirs.get(zh).map_or(0, std::collections::HashSet::len) >= CLOSEUP_HUB_DIRS
             {
                 return Some("hub");
             }
@@ -2878,9 +2876,10 @@ fn closeup_stations(cx: &Ctx, origins: &[String], it: &mut Interner) {
 
 fn main() {
     let inp = inputs::load();
-    let out_path = env::var("ATLAS_OUT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| inp.paths.files.join("china-flow-atlas-data.json"));
+    let out_path = env::var("ATLAS_OUT").map_or_else(
+        |_| inp.paths.files.join("china-flow-atlas-data.json"),
+        PathBuf::from,
+    );
     let cx = Ctx::new(&inp);
     let selected = select_cities(&cx);
     let city_pt = principal_points(&cx);

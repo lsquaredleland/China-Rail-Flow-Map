@@ -92,7 +92,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {}
     })?;
     // remove already-kept ways from the extra set
-    for id in kept_ways.iter() {
+    for id in &kept_ways {
         extra_ways.remove(id);
     }
     println!(
@@ -200,7 +200,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     writeln!(w).unwrap();
                     for r in way.refs() {
-                        writeln!(w, "    <nd ref=\"{}\"/>", r).unwrap();
+                        writeln!(w, "    <nd ref=\"{r}\"/>").unwrap();
                     }
                     for (k, v) in tags {
                         writeln!(w, "    <tag k=\"{}\" v=\"{}\"/>", esc(k), esc(v)).unwrap();

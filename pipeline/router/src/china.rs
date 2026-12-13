@@ -23,39 +23,48 @@ fn read_json(p: &Path) -> Value {
 
 /// `--data`, else $CRFM_DATA_DIR, else ./data, else ../data.
 pub fn data_dir(arg: Option<String>) -> PathBuf {
-    arg.map(PathBuf::from).unwrap_or_else(|| {
-        if let Ok(d) = std::env::var("CRFM_DATA_DIR") {
-            PathBuf::from(d)
-        } else if PathBuf::from("data").exists() {
-            PathBuf::from("data")
-        } else {
-            PathBuf::from("../data")
-        }
-    })
+    arg.map_or_else(
+        || {
+            if let Ok(d) = std::env::var("CRFM_DATA_DIR") {
+                PathBuf::from(d)
+            } else if PathBuf::from("data").exists() {
+                PathBuf::from("data")
+            } else {
+                PathBuf::from("../data")
+            }
+        },
+        PathBuf::from,
+    )
 }
 
 /// `--files`, else $CRFM_OUTPUT_DIR, else ./output, else ../output.
 pub fn files_dir(arg: Option<String>) -> PathBuf {
-    arg.map(PathBuf::from).unwrap_or_else(|| {
-        if let Ok(d) = std::env::var("CRFM_OUTPUT_DIR") {
-            PathBuf::from(d)
-        } else if PathBuf::from("output").exists() {
-            PathBuf::from("output")
-        } else {
-            PathBuf::from("../output")
-        }
-    })
+    arg.map_or_else(
+        || {
+            if let Ok(d) = std::env::var("CRFM_OUTPUT_DIR") {
+                PathBuf::from(d)
+            } else if PathBuf::from("output").exists() {
+                PathBuf::from("output")
+            } else {
+                PathBuf::from("../output")
+            }
+        },
+        PathBuf::from,
+    )
 }
 
 /// `--osm`, else <data>/osm/china-rail.osm, else <project>/china-rail.osm.
 pub fn osm_path(arg: Option<String>, data: &Path, project: &Path) -> PathBuf {
-    arg.map(PathBuf::from).unwrap_or_else(|| {
-        if data.join("osm/china-rail.osm").exists() {
-            data.join("osm/china-rail.osm")
-        } else {
-            project.join("china-rail.osm")
-        }
-    })
+    arg.map_or_else(
+        || {
+            if data.join("osm/china-rail.osm").exists() {
+                data.join("osm/china-rail.osm")
+            } else {
+                project.join("china-rail.osm")
+            }
+        },
+        PathBuf::from,
+    )
 }
 
 // ---- schedule source ----
@@ -181,7 +190,7 @@ pub fn load_base_paths(paths: &[&Path]) -> BasePaths {
                             s.as_array()
                                 .unwrap()
                                 .iter()
-                                .filter_map(|x| x.as_u64())
+                                .filter_map(serde_json::Value::as_u64)
                                 .collect()
                         })
                         .collect()
@@ -191,7 +200,7 @@ pub fn load_base_paths(paths: &[&Path]) -> BasePaths {
                 (a, b)
             } else {
                 segs.reverse();
-                for s in segs.iter_mut() {
+                for s in &mut segs {
                     s.reverse();
                 }
                 (b, a)
@@ -216,7 +225,10 @@ pub fn load_stations(data: &Path, fixes: Option<PathBuf>) -> Stations {
     resolutions.extend(fixes);
     load_station_points(
         &data.join("osm_stations.json"),
-        &resolutions.iter().map(|p| p.as_path()).collect::<Vec<_>>(),
+        &resolutions
+            .iter()
+            .map(std::path::PathBuf::as_path)
+            .collect::<Vec<_>>(),
     )
 }
 
