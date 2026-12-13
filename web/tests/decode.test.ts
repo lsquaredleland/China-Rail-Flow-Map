@@ -2,6 +2,7 @@
 // path ids in range, class columns, geometric continuity of paths.
 import { describe, expect, test } from "bun:test";
 import { DATA_FMT, FLOW_CLASSES, decodeSecs, decodeSet, requireFmt } from "../src/lib";
+import { FLOW } from "../src/lib/pack/columns";
 import { pack } from "./fixture";
 
 describe("section speed column", () => {
@@ -79,9 +80,9 @@ describe("pack decode", () => {
     for (const o of p.map.origins) {
       let prev = -1;
       for (const f of o.flows) {
-        expect(f[0]).toBeGreaterThan(prev);
-        expect(f[0]).toBeLessThan(nSec);
-        prev = f[0];
+        expect(f[FLOW.sec]).toBeGreaterThan(prev);
+        expect(f[FLOW.sec]).toBeLessThan(nSec);
+        prev = f[FLOW.sec];
       }
     }
   });
@@ -94,8 +95,8 @@ describe("pack decode", () => {
       for (const f of o.flows) {
         rows++;
         let s = 0;
-        for (let k = 2; k < f.length; k++) s += f[k] || 0;
-        if (s !== f[1]) bad++;
+        for (let k = FLOW.g; k < f.length; k++) s += f[k] || 0;
+        if (s !== f[FLOW.trains]) bad++;
       }
     expect(rows).toBeGreaterThan(250000);
     // Totals and class columns agree on the committed pack. (A-5 in the

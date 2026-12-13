@@ -2,6 +2,7 @@
    the dests / srcs / flows / train rows the UI reads. */
 import type { ArrVM, DayTimelineVM, DecodedAtlas, DepVM, DestVM, OriginVM, SrcVM } from "../types";
 import { decodeFlat, decodeSecs, flatBB } from "./decode";
+import { ARR, CALL, DEP, FLOW, IN_CALL } from "./pack/columns";
 import { enName, fmtClock } from "./format";
 import { haversineKm } from "./geo";
 import { buildDayTimeline } from "./timeline";
@@ -19,9 +20,18 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   const { data } = atlas;
   const o = data.origins[idx];
   const flows = o.flows.map((f) => ({
-    s: f[0],
-    n: f[1],
-    byClass: [f[2] || 0, f[3] || 0, f[4] || 0, f[5] || 0, f[6] || 0, f[7] || 0, f[8] || 0, f[9] || 0],
+    s: f[FLOW.sec],
+    n: f[FLOW.trains],
+    byClass: [
+      f[FLOW.g] || 0,
+      f[FLOW.d] || 0,
+      f[FLOW.c] || 0,
+      f[FLOW.s] || 0,
+      f[FLOW.z] || 0,
+      f[FLOW.t] || 0,
+      f[FLOW.k] || 0,
+      f[FLOW.plain] || 0,
+    ],
   }));
   // Widest first, narrower on top: strokes are opaque, so where a
   // narrower section shares ground with a wider one it reads as a
@@ -35,32 +45,32 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   // [train, from-station, dep minutes, to-station, to-city, arr minutes,
   //  duration, stops, km].
   const deps: DepVM[] = (o.deps || []).map((d, di) => {
-    const t = data.train_table[d[0]];
-    const fs = data.station_table[d[1]];
-    const ts = data.station_table[d[3]];
-    const tc = data.city_table[d[4]];
+    const t = data.train_table[d[DEP.train]];
+    const fs = data.station_table[d[DEP.fromSta]];
+    const ts = data.station_table[d[DEP.toSta]];
+    const tc = data.city_table[d[DEP.toCity]];
     const dp = (o.dep_secs && o.dep_secs[di]) || [];
     const ds = decodeSecs(dp, data.sections.length);
     const rec: DepVM = {
-      t: d[0],
+      t: d[DEP.train],
       code: t.code,
       cls: t.class,
       ci: t.ci,
-      dep: fmtClock(d[2]),
-      arr: fmtClock(d[5]),
-      depMins: d[2],
-      arrMins: d[5],
-      dur: d[6],
-      stops: d[7],
-      tcIdx: d[4],
+      dep: fmtClock(d[DEP.depMin]),
+      arr: fmtClock(d[DEP.arrMin]),
+      depMins: d[DEP.depMin],
+      arrMins: d[DEP.arrMin],
+      dur: d[DEP.dur],
+      stops: d[DEP.stops],
+      tcIdx: d[DEP.toCity],
       fsZh: fs.zh,
       fsEn: fs.en,
       tsZh: ts.zh,
       tsEn: ts.en,
       tcZh: tc.zh,
       tcEn: enName(tc.en),
-      km: d[8],
-      distKm: d[8] > 0 ? d[8] : haversineKm(o.pt, tc.pt),
+      km: d[DEP.km],
+      distKm: d[DEP.km] > 0 ? d[DEP.km] : haversineKm(o.pt, tc.pt),
       hay: "",
       secs: ds.secs,
       secRevs: ds.revs,
@@ -106,22 +116,28 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
       rail: d[7],
       nn: 0,
       arrTimes: ((o.calls || [])[di] || [])
-        .map((call) => (call[1] >= 0 ? call[3] * 1440 + call[1] : -1))
+        .map((call) => (call[CALL.arrMin] >= 0 ? call[CALL.dayOff] * 1440 + call[CALL.arrMin] : -1))
         .filter((t) => t >= 0)
         .sort((a, b) => a - b),
       calls: ((o.calls || [])[di] || []).map((call) => {
-        const rawDep = (o.deps || [])[call[0]];
-        const depMins = rawDep ? rawDep[2] : -1;
-        const dur = depMins >= 0 && call[1] >= 0 ? call[3] * 1440 + call[1] - depMins : -1;
+        const rawDep = (o.deps || [])[call[CALL.dep]];
+        const depMins = rawDep ? rawDep[DEP.depMin] : -1;
+        const dur =
+          depMins >= 0 && call[CALL.arrMin] >= 0 ? call[CALL.dayOff] * 1440 + call[CALL.arrMin] - depMins : -1;
         return {
-          dep: deps[call[0]],
-          arr: fmtClock(call[1]),
-          depAt: call[4] === 1 ? "—" : fmtClock(call[2]),
+          dep: deps[call[CALL.dep]],
+          arr: fmtClock(call[CALL.arrMin]),
+          depAt: call[CALL.term] === 1 ? "—" : fmtClock(call[CALL.depMin]),
           dur: dur > 0 ? dur : -1,
-          dayOff: call[3],
-          term: call[4] === 1,
-          secCnt: call[5] !== undefined ? call[5] : deps[call[0]] ? deps[call[0]].secs.length : 0,
-          arrMins: call[1] >= 0 ? call[3] * 1440 + call[1] : -1,
+          dayOff: call[CALL.dayOff],
+          term: call[CALL.term] === 1,
+          secCnt:
+            call[CALL.secCnt] !== undefined
+              ? call[CALL.secCnt]!
+              : deps[call[CALL.dep]]
+                ? deps[call[CALL.dep]].secs.length
+                : 0,
+          arrMins: call[CALL.arrMin] >= 0 ? call[CALL.dayOff] * 1440 + call[CALL.arrMin] : -1,
         };
       }),
     };
@@ -153,9 +169,18 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   // every inbound list then builds as empty and the header/table counts
   // stay at zero behind the map's loading affordance.
   const inFlows = (o.in_flows || []).map((f) => ({
-    s: f[0],
-    n: f[1],
-    byClass: [f[2] || 0, f[3] || 0, f[4] || 0, f[5] || 0, f[6] || 0, f[7] || 0, f[8] || 0, f[9] || 0],
+    s: f[FLOW.sec],
+    n: f[FLOW.trains],
+    byClass: [
+      f[FLOW.g] || 0,
+      f[FLOW.d] || 0,
+      f[FLOW.c] || 0,
+      f[FLOW.s] || 0,
+      f[FLOW.z] || 0,
+      f[FLOW.t] || 0,
+      f[FLOW.k] || 0,
+      f[FLOW.plain] || 0,
+    ],
   }));
   inFlows.sort((a, b) => b.n - a.n);
   // Arrivals are built before the sources: each source's `in_calls`
@@ -165,33 +190,33 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   // [train, origin-station, origin-city, dep minutes, arrival-station,
   //  arr minutes, duration, stops, km].
   const arrs: ArrVM[] = (o.arrs || []).map((a, ai) => {
-    const t = data.train_table[a[0]];
-    const fs = data.station_table[a[1]];
-    const ts = data.station_table[a[4]];
-    const fc = data.city_table[a[2]];
+    const t = data.train_table[a[ARR.train]];
+    const fs = data.station_table[a[ARR.fromSta]];
+    const ts = data.station_table[a[ARR.arrSta]];
+    const fc = data.city_table[a[ARR.fromCity]];
     const ap = (o.arr_secs && o.arr_secs[ai]) || [];
     const as = decodeSecs(ap, data.in_sections.length);
     const rec: ArrVM = {
-      t: a[0],
+      t: a[ARR.train],
       code: t.code,
       cls: t.class,
       ci: t.ci,
-      dep: fmtClock(a[3]),
-      arr: fmtClock(a[5]),
-      depMins: a[3],
-      arrMins: a[5],
-      dur: a[6],
-      stops: a[7],
-      dayOff: a[6] >= 0 ? Math.floor((a[3] + a[6]) / 1440) : 0,
-      fcIdx: a[2],
+      dep: fmtClock(a[ARR.depMin]),
+      arr: fmtClock(a[ARR.arrMin]),
+      depMins: a[ARR.depMin],
+      arrMins: a[ARR.arrMin],
+      dur: a[ARR.dur],
+      stops: a[ARR.stops],
+      dayOff: a[ARR.dur] >= 0 ? Math.floor((a[ARR.depMin] + a[ARR.dur]) / 1440) : 0,
+      fcIdx: a[ARR.fromCity],
       fcZh: fc.zh,
       fcEn: enName(fc.en),
       fsZh: fs.zh,
       fsEn: fs.en,
       tsZh: ts.zh,
       tsEn: ts.en,
-      km: a[8],
-      distKm: a[8] > 0 ? a[8] : haversineKm(fc.pt, o.pt),
+      km: a[ARR.km],
+      distKm: a[ARR.km] > 0 ? a[ARR.km] : haversineKm(fc.pt, o.pt),
       hay: "",
       secs: as.secs,
       secRevs: as.revs,
@@ -236,24 +261,32 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
       rail: s[7],
       nn: 0,
       arrTimes: ((o.in_calls || [])[si] || [])
-        .map((call) => call[1])
+        .map((call) => call[IN_CALL.boardMin])
         .filter((t) => t >= 0)
         .sort((a, b) => a - b),
       inCalls: ((o.in_calls || [])[si] || []).map((call) => {
-        const bs = data.station_table[call[5]];
-        const dur = call[1] >= 0 && call[2] >= 0 ? call[3] * 1440 + call[2] - call[1] : -1;
+        const bs = data.station_table[call[IN_CALL.boardSta]];
+        const dur =
+          call[IN_CALL.boardMin] >= 0 && call[IN_CALL.arrMin] >= 0
+            ? call[IN_CALL.dayOff] * 1440 + call[IN_CALL.arrMin] - call[IN_CALL.boardMin]
+            : -1;
         return {
-          arr: arrs[call[0]],
-          board: fmtClock(call[1]),
-          arrTime: fmtClock(call[2]),
+          arr: arrs[call[IN_CALL.arr]],
+          board: fmtClock(call[IN_CALL.boardMin]),
+          arrTime: fmtClock(call[IN_CALL.arrMin]),
           dur: dur > 0 ? dur : -1,
-          dayOff: call[3],
-          started: call[4] === 1,
+          dayOff: call[IN_CALL.dayOff],
+          started: call[IN_CALL.started] === 1,
           bsZh: bs ? bs.zh : "—",
           bsEn: bs ? bs.en : "",
-          secCnt: call[6] !== undefined ? call[6] : arrs[call[0]] ? arrs[call[0]].secs.length : 0,
-          boardMins: call[1],
-          arrMins: call[2] >= 0 ? call[3] * 1440 + call[2] : -1,
+          secCnt:
+            call[IN_CALL.secCnt] !== undefined
+              ? call[IN_CALL.secCnt]!
+              : arrs[call[IN_CALL.arr]]
+                ? arrs[call[IN_CALL.arr]].secs.length
+                : 0,
+          boardMins: call[IN_CALL.boardMin],
+          arrMins: call[IN_CALL.arrMin] >= 0 ? call[IN_CALL.dayOff] * 1440 + call[IN_CALL.arrMin] : -1,
         };
       }),
     };
