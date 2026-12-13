@@ -74,7 +74,7 @@ export function EndBar({ label, n, of }: { label: string; n: number; of: number 
    sheet on phones (CSS). Outbound it describes a destination reached
    from the origin; inbound it mirrors for a source city sending trains
    in. Pinning a city also filters the table below the map to that
-   city — App owns that coupling. */
+   city; App owns that coupling. */
 
 /** The leading stationRows / sourceRows rows that PanelHead and EndBar repeat
     (trains, of which fast, ending or starting); a skin showing those may hide

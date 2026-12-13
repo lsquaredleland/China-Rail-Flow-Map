@@ -48,20 +48,20 @@ Prerequisites: Rust toolchain, Node 22+ (for the web build), `brotli` CLI for pa
 All commands run from the repo root unless stated. Timings are rough, from a
 2-vCPU Linux VM.
 
-### Step 1 — rail geometry (the base layer)
+### Step 1: rail geometry (the base layer)
 ```bash
 curl -O https://download.geofabrik.de/asia/china-latest.osm.pbf
 cd pipeline/filter && cargo run --release -- ../../china-latest.osm.pbf ../../data/osm/china-rail.osm
 #   → china-rail.osm (513 MB; 3,068,371 nodes, 499,557 ways)   [~156 s]
 ```
 
-### Step 2 — timetable datasets
+### Step 2: timetable datasets
 The 12306 snapshots (`data/raw/stops*.jsonl`, `data/raw/trains*.jsonl`; not in git) are
 the original input format; the committed pack is built from the train export instead
 (step 5). The snapshot schema is in [Timetable input format](#timetable-input-format)
 at the end of this document.
 
-### Step 3 — resolve, route, fill (the core deliverable)
+### Step 3: resolve, route, fill (the core deliverable)
 ```bash
 cd pipeline/analyze && cargo build --release
 ./target/release/analyze-rs                    # timetables deliverable + audits
@@ -77,10 +77,10 @@ Graph facts baked into the code: `railway=ferry` ways are graph edges
 `"ferry"`); components stitch at ≤250 m closest-node gaps (11,939
 connectors, 1,901 → 397 components); station resolution is snap-aware
 (1,000 km-equiv penalty for non-snapping candidates). Trunk pair census
-after this step: 11,497 pairs — ok 9,845 · via_chain 565 · bridged 944 ·
+after this step: 11,497 pairs: ok 9,845 · via_chain 565 · bridged 944 ·
 ferry 4 · flagged 139 · unroutable 0 · snap_fail 0.
 
-### Step 4 — pair paths, OSM service layer, GTFS
+### Step 4: pair paths, OSM service layer, GTFS
 ```bash
 ./target/release/paths        # → data/derived/pair_paths.json (53 MB)
 ./target/release/osm_export   # → output/china-rail-services-2026-10-21.osm
@@ -109,7 +109,7 @@ Re-deriving these on the router's graph would route pairs differently and
 change flows: that is a data change (staged rebuild, `secdiff`, owner
 approval), not a cleanup. Decided 2026-10-29 (TODO item 8).
 
-### Step 5 — the flow-atlas dataset (what the live artifact serves)
+### Step 5: the flow-atlas dataset (what the live artifact serves)
 **Since 2026-10-22 the live atlas is the corridor-v3 build** (owner's
 go-ahead; `docs/corridor-v3-report.md`): per-train corridor
 routing + double track merged into one corridor. The router's two outputs
@@ -125,7 +125,7 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 #   atlas-v2-{out-tables,in-tables}.safetensors(.br)  (the tables as integer columns)
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
 #   china-flow-atlas-data-v2.json(.br)  (original section numbering)
-./target/release/audit        # the audit gate — must report:
+./target/release/audit        # the audit gate, must report:
                               # dropped chains 0, flow lost 0
 ```
 
@@ -368,7 +368,7 @@ goldens gate. None of that reads the build's final aggregation.
 binaries no longer exist in this repo.)
 
 
-### Step 7 — the corridor-routing fix (§4) as a STAGED rebuild
+### Step 7: the corridor-routing fix (§4) as a STAGED rebuild
 ```bash
 ./target/release/legclass     # requires the GTFS stops from step 4;
 #   → data/leg_overrides.json (365 overrides; identical copy included
@@ -389,7 +389,7 @@ reversed once the geometry gaps it names were filled (O5/O9, PR #7).
 
 **Problem.** Nonstop legs were drawn on unconstrained shortest-path
 geometry; on parallel corridors that misroutes trains (Chengdu–Chongqing
-nonstops drawn via Suining — northern geometry 302.0 km — when every true
+nonstops drawn via Suining (northern geometry 302.0 km) when every true
 nonstop runs the Chengyu HSR via Neijiang North, 323.4 km). Ground truth
 (`research/report.md`; live 12306, 2026-10-23): **all nonstop
 Chengdu–Chongqing trains use Chengyu; northern services are D-only to
@@ -397,32 +397,32 @@ Chongqing North and always stop ≥ once** (fastest 1 h 53 with stops vs
 1 h 02 nonstop).
 
 **The rule (`legclass.rs`).** Each nonstop leg is classified from its own
-evidence — minutes, class, terminal. Candidate corridors per pair come
+evidence: minutes, class, terminal. Candidate corridors per pair come
 from real stopping services' stop chains + graph tilings, guarded
 (monotone progress ≤3 km regression; overshoot ≤ dist+12 km; detour
 ≤1.45×+15 km). Chains within 4.5% form a family; a family's floor = sum
 of per-segment fastest demonstrated direct-leg minutes (the segment's
-theoretical best — the owner's framing). Flags: **F1** nonstop slower
+theoretical best, the owner's framing). Flags: **F1** nonstop slower
 than the fastest stopping service; **F4** drawn geometry matches no
 corridor while a family fits; **F5** ≥25 min faster than the drawn
 family's floor. Assignment needs floor error ≤ max(12 min, 12%), margin
 ≥8 min, implied speed ∈ [55, 320] km/h. Overrides are (pair + via-chain)
 keys; if any sub-pair fails to resolve, the leg falls back to base
-geometry — an override can never make a leg worse than shipped.
+geometry, so an override can never make a leg worse than shipped.
 
 **Staged results** (regenerate via §3 step 7): 1,564 pairs flagged;
 4,538 flagged legs correctly untouched; **365 legs re-routed** (364 by
-rule + G2450 hand-adjudicated — `docs/MANUAL_OVERRIDES.md`).
+rule + G2450 hand-adjudicated, see `docs/MANUAL_OVERRIDES.md`).
 Largest: 唐山→秦皇岛 28 G + 24 back (Tianjin–Qinhuangdao HSR, 37–42 min,
 drawn on the conventional line, floor 103); 合肥↔芜湖 27; 西宁↔兰州 26.
 Chengdu–Chongqing: D951/D2208/D5128 + five westbound north;
 G2445/G2446/G2447/G2450 via Chongqing West; D846/D862 (+D848/D864 back)
 south loop. Control run (empty overrides) is **flow-identical** to
-shipped — zero changed atomic edges, all 100 origins, both directions.
+shipped: zero changed atomic edges, all 100 origins, both directions.
 
 **Decision of 2026-10-22 (since reversed): do not apply yet.** From the
 before/after previews, v2 looked less viable: the
-network data has real **geometry gaps** — pairs with no track geometry
+network data has real **geometry gaps**: pairs with no track geometry
 at all, existing only as chords: （平昌→达州）, （南京→扬州）. Two
 overrides could not take effect even staged (fallback, no regression):
 **K531 成都西→达州** and **K284 南京→上海**. Filling those gaps is a
@@ -449,18 +449,18 @@ the audit + small map kept it on Chengyu. Decide with fresh evidence
 
 ## 6. Reference numbers
 
-Renumbering is endemic — 31.1% of trunk services
+Renumbering is endemic: 31.1% of trunk services
 carry >1 public code (parity flips at reversals; count physical services
 by internal train_no, never by public code). Stopping patterns are
 mostly unique (89.3% unique intermediate patterns in multi-train OD
-groups — 梯次停站）. Trains 5611/5612 （内江↔江津， last pair on the old
+groups, 梯次停站）. Trains 5611/5612 （内江↔江津， last pair on the old
 Chengyu line) are in NO dataset: sold only at station windows / on
 board, never on 12306 (`research/notes/train-5611-5612.md`).
 Documented quirk: 392/214,167 inbound call rows are loop trains whose
-source-relative arrival differs from the arrivals row — both true in
+source-relative arrival differs from the arrivals row; both true in
 their own frame; the join is deliberately unchanged.
 
-## 7. Goldens — verify every rebuild against these
+## 7. Goldens: verify every rebuild against these
 
 **Since 2026-10-24 the machine-checked baseline is `pipeline/goldens.json`.**
 `audit` fails on any `exact` counter that changes or `max` counter that rises.

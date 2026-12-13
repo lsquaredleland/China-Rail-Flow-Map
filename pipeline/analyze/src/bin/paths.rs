@@ -1,4 +1,4 @@
-// paths — emit track geometry for every routed stop pair in
+// paths: emit track geometry for every routed stop pair in
 // pair_distances.json, as OSM node-id sequences (the missing piece for
 // building OSM route relations and for drawing trains on track).
 //
@@ -218,7 +218,7 @@ fn main() {
         // choose the cluster combo whose crow-flies distance matches
         // chord; if any combo's endpoints both snap to the graph, restrict
         // the choice to those (a stale same-name candidate can match the
-        // chord better while being unroutable — e.g. the defunct
+        // chord better while being unroutable, e.g. the defunct
         // Quanzhou East on the abandoned Zhangquan line)
         let mut best: Option<(f64, [f64; 2], [f64; 2])> = None;
         let mut best_snapping: Option<(f64, [f64; 2], [f64; 2])> = None;
@@ -437,7 +437,7 @@ fn main() {
             }
             let ci = best?;
             if best_d > 25.0 {
-                return None; // geometric chain break — don't guess
+                return None; // geometric chain break, don't guess
             }
             match &results[ci] {
                 Some(s) => {

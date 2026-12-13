@@ -1,4 +1,4 @@
-// cordcheck — explain a "cord inside a cord": list one origin's outbound
+// cordcheck: explain a "cord inside a cord": list one origin's outbound
 // atlas sections passing near a point, how far apart they run, which
 // OSM track (nodes, line names) each lies on, and which station-pair
 // geometries (production pair_paths, router leg paths) feed it.

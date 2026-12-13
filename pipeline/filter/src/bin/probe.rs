@@ -1,4 +1,4 @@
-// probe — forensic check: does the source PBF contain railway=rail ways
+// probe, a forensic check: does the source PBF contain railway=rail ways
 // in a bbox, and did those way ids survive into china-rail.osm?
 // Usage: probe <lat_min> <lon_min> <lat_max> <lon_max>
 use osmpbf::{Element, ElementReader};

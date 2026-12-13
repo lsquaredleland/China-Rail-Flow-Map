@@ -7,8 +7,12 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Everything CI checks quickly: pipeline (fmt, clippy, tests) and web (types, lint, build, tests).
-check: check-pipeline check-web
+# Everything CI checks quickly: docs (em dashes), pipeline (fmt, clippy, tests), web (types, lint, build, tests).
+check: check-docs check-pipeline check-web
+
+# Docs and comments: no em dashes (AGENTS.md).
+check-docs:
+    python3 -I scripts/check_em_dashes.py
 
 # Rust: format check, clippy with warnings as errors, unit tests.
 check-pipeline:

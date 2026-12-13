@@ -1,4 +1,4 @@
-// analyze-rs — Rust port of analyze.py (china-rail timetable analysis).
+// analyze-rs: Rust port of analyze.py (china-rail timetable analysis).
 //
 // Single self-contained pipeline, no intermediates:
 //   china-rail.osm (513 MB XML, streamed) -> station candidates with tags
@@ -364,7 +364,7 @@ fn main() {
 
     // ---- stream the OSM XML, collecting station candidates with tags ----
     // Stations come in two shapes: nodes, and ways (station footprint
-    // polygons — 榆社西 and 马兰 exist ONLY as ways). Names are matched
+    // polygons: 榆社西 and 马兰 exist ONLY as ways). Names are matched
     // against name:zh, name, and name:zh-Hans (香港西九龙's name:zh is
     // traditional; the simplified name lives in name:zh-Hans).
     let t0 = std::time::Instant::now();
@@ -780,7 +780,7 @@ fn main() {
                     let ch = hav(a, b);
                     // strip_ws: a handful of 12306 stop lists typeset station
                     // names with internal spaces ("青  岛北") while the pair
-                    // file carries the clean form — same station, and the
+                    // file carries the clean form (same station), and the
                     // chord check below still guards the match geographically.
                     let key = (strip_ws(&stop_names[i - 1]), strip_ws(&stop_names[i]));
                     if let Some(entries) = track_map.get(&key) {

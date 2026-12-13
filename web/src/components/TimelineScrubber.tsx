@@ -86,7 +86,7 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({
   const totalMinsRef = useRef(1440);
   const totalDaysRef = useRef(1);
 
-  // Minimal React state — only toggled on user interactions or discrete state flips
+  // Minimal React state: only toggled on user interactions or discrete state flips
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(30);
   const [isCollapsed, setIsCollapsed] = useState(true);

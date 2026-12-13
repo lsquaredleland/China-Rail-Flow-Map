@@ -592,8 +592,8 @@ pub fn city2(name: &str) -> (String, &'static str) {
 }
 
 /// city2 plus two adjudicated overrides for Chengdu-area name collisions:
-/// 朝阳湖 is the HSR station for 蒲江 county (Chengdu) — the v2 prefix rule
-/// misfires it into 朝阳, Liaoning. 沙湾南 is 沙湾 district of 乐山 — folding
+/// 朝阳湖 is the HSR station for 蒲江 county (Chengdu); the v2 prefix rule
+/// misfires it into 朝阳, Liaoning. 沙湾南 is 沙湾 district of 乐山, and folding
 /// it into plain 沙湾 merges it with 沙湾, Xinjiang.
 pub fn city_of(station_name: &str) -> String {
     match station_name {

@@ -82,7 +82,7 @@ impl StationPoints {
         let lats: Vec<f64> = cands.iter().map(|c| c[0]).collect();
         let lons: Vec<f64> = cands.iter().map(|c| c[1]).collect();
         let m = [median(&lats), median(&lons)];
-        // nearest REAL candidate to the median point — independent lat/lon
+        // nearest REAL candidate to the median point: independent lat/lon
         // medians invent phantom points for homonym stations (e.g. 迎宾路).
         cands
             .iter()

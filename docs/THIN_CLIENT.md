@@ -2,7 +2,7 @@
 
 ## Status (2026-10-27)
 
-✅ done · ◐ partial · ❌ open · — dropped
+✅ done · ◐ partial · ❌ open · n/a dropped
 
 | Task | Status | Where |
 |---|---|---|
@@ -90,7 +90,7 @@ strongest argument for rule 4 and it has nothing to do with where logic lives.
 
 | Encoding | raw | brotli | gzip |
 |---|---:|---:|---:|
-| Shipped JSON (`atlas-v2-out-tables.json.br`) | 9,747 KB | **1,602 KB** | — |
+| Shipped JSON (`atlas-v2-out-tables.json.br`) | 9,747 KB | **1,602 KB** | n/a |
 | A: int32 columns (paths, stop_pos u16, deps 9×i32, calls 6×i32) | 8,992 KB | 1,372 KB | 2,247 KB |
 | B: narrow columns (paths i16, deps/calls u8/u16/i16) | 4,253 KB | **1,245 KB** | 1,857 KB |
 | C: B + delta-coded paths (i16) and stop_pos (u8) | 4,186 KB | 1,236 KB | 1,807 KB |
@@ -204,7 +204,7 @@ interpreter of a self-describing pack**, not a dumb one.
 |---|---|---|---|
 | **Vector tiles / MVT** | Build-time cut, render-ready, integer-quantised geometry per tile | Integer-quantised geometry (we are already at 1e4), render-ready attribute columns, nothing computed at load | Tiling: 7,922 sections / 75 k points fit in one buffer; tiles only pay off above ≈ 50 k sections or if 12 k trains bring per-train vertices |
 | **PMTiles v3 / Protomaps** | One immutable archive on static hosting, HTTP range requests, small header first | Immutable hashed files (have), a small **manifest first** that names every other file and its byte size/hash (§2.3); later, optionally, one archive with ranges | Range requests now: Vercel + brotli per file already gives us per-file laziness |
-| **Static-site generation** | All derivations at build, output is data | `atlas` → `atlaspack` → `audit` is exactly this; keep it the only place facts are computed | — |
+| **Static-site generation** | All derivations at build, output is data | `atlas` → `atlaspack` → `audit` is exactly this; keep it the only place facts are computed | n/a |
 | **deck.gl binary attributes / TripsLayer** | Typed arrays with `startIndices` uploaded once; trajectories as vertices + timestamps interpolated on the GPU | The flat-coordinates-plus-offsets layout as the **wire** format (not just the decoded one); per-train `pStart` cumulative distances shipped so position-at-distance is two binary searches | TripsLayer's per-vertex timestamps (180–400 MB GPU, D2 off) |
 | **Arrow / GeoArrow / FlatGeobuf** | Columnar, typed, zero-copy; GeoArrow LineString = coordinates + offsets; FlatGeobuf adds a spatial index | The column model and offsets (our `DecodedSet` already is one); little-endian typed arrays described by a JSON header | The Arrow IPC container and Arrow JS (≈ 100 KB+ dependency, dictionary/validity machinery we do not need); FlatGeobuf's R-tree (whole network is always drawn) |
 | **kepler.gl / DuckDB-WASM** (contrast) | Load raw tables, compute aggregates in the browser | Nothing structural; they are the right tool for ad-hoc analysis of unknown data | Their cost model: 5–10 MB of wasm/JS and a GB-class heap are fine for an analyst, wrong for a curated public map on phones |
@@ -272,7 +272,7 @@ total session (both directions) ≈ 5.2 MB br (today 5.4 MB). Heap after both di
 
 | Phase | Files | Trigger | Today |
 |---|---|---|---|
-| 0 | manifest | page load | — (new; ≈ 2 KB, can be inlined in `index.html` by the build to save a round trip) |
+| 0 | manifest | page load | n/a (new; ≈ 2 KB, can be inlined in `index.html` by the build to save a round trip) |
 | 1 | shared tables, geometry, active direction's map | with 0 | same (shared + out-map), first paint |
 | 2 | active direction's tables + schedules | immediately behind 1 | same |
 | 3 | other direction map, then tables | first flip | same |
@@ -280,7 +280,7 @@ total session (both directions) ≈ 5.2 MB br (today 5.4 MB). Heap after both di
 
 Binary files make phases 2–3 cheaper to hold (views, not objects), so the **12 k pack can keep
 the same staging**. If first paint ever needs to shrink, the next lever is splitting the
-`in`/`out` map files per origin (102 small files, PMTiles-style ranges) — not justified today.
+`in`/`out` map files per origin (102 small files, PMTiles-style ranges) is not justified today.
 
 ### 2.5 What the client may and may not compute
 
@@ -306,52 +306,52 @@ the data it reads. Size/memory are for the committed pack unless marked 12 k.
 | # | file:function | What it computes | Class | Verdict | Size / memory impact | Risk | Guards (tests, goldens) |
 |---|---|---|---|---|---|---|---|
 | 1 | `lib/decode.ts:decodeFlat/decodeSet` (`prepAtlas`) | Polyline strings → `Float32Array` + offsets + bboxes + hsr | D | **shape**: geometry shipped as int16-delta columns; client does one delta pass to Float32 (≈ 1 ms **[estimate]** vs 10.8 ms **[measured]**) | transfer ≈ 0 (194 → 197 KB br **[measured]**); heap −4.9 MB JSON objects, same Float32 | Low: a lossless re-encoding; the 1e4 grid is unchanged | New `decode.test.ts` case: decoded Float32 byte-identical to today's for all four sets; `shots` zero-diff |
-| 2 | `lib/decode.ts:decodeFlows` + `data.ts:fetchOutMap` | Undo delta coding of flow rows | D | **shape**: columns need no delta coding | — | Low | `decode.test.ts` existing rows |
+| 2 | `lib/decode.ts:decodeFlows` + `data.ts:fetchOutMap` | Undo delta coding of flow rows | D | **shape**: columns need no delta coding | n/a | Low | `decode.test.ts` existing rows |
 | 3 | `lib/decode.ts:expandOutTables / expandInTables` | Per-row `dep_secs`, chord legs, `dep_stop_pos` as sliced copies of per-train paths | D | **shape → delete**: rows become `(t, dep_off)` lookups into the path columns; `DepVM.secs/path/stopPos` become views or `(off,len)` pairs | **−29.0 / −25.5 MB heap, −9.1 / −6.5 ms [measured]**; at 12 k −49 / −43 MB **[estimate]** | Medium: `DepVM.secs` is read in 9 places (`mapModel`, `filter`, `timeline`, `origin`, `interaction`); the type change is mechanical but wide | `audit.rs:expand_tables` already proves rows are slices; `snapshots.test.ts` (timeline) and `mapModel.test.ts` (dest counts) unchanged |
-| 4 | `lib/decode.ts:decodeSecs` | Drop throats, split sign into `secs` + `revs` | D | keep as a view helper (throat ids ≥ n is a pack convention, documented) | — | Low | existing |
+| 4 | `lib/decode.ts:decodeSecs` | Drop throats, split sign into `secs` + `revs` | D | keep as a view helper (throat ids ≥ n is a pack convention, documented) | n/a | Low | existing |
 | 5 | `lib/origin.ts:buildOrigin` deps/arrs join | `train_table`/`station_table`/`city_table` joins, `fmtClock`, `hay`, `distKm` haversine fallback, `dayOff = floor((dep+dur)/1440)` for arrs | F (joins, `distKm`, `dayOff`) + P (`hay`, formatting) | **shape**: joins stay (lookups by shipped index are R3-legal); `distKm` fallback → ship crow km per row (`atlas.rs` has it); `dayOff` → ship (atlaspack dropped it, trivially recomputed; fine either way) | ≈ +60 KB br per tables file for crow km **[estimate: 30 k rows × u16]** | Low | `snapshots.test.ts`; new golden `rows_with_unrouted_km` |
-| 6 | `lib/origin.ts:buildOrigin` flows → `FlowVM.byClass`, sort widest first | Expand 8 class columns, sort | I/P | keep (sort is paint order, presentation) | — | — | `mapModel.test.ts (a)` |
+| 6 | `lib/origin.ts:buildOrigin` flows → `FlowVM.byClass`, sort widest first | Expand 8 class columns, sort | I/P | keep (sort is paint order, presentation) | n/a | n/a | `mapModel.test.ts (a)` |
 | 7 | `lib/origin.ts:buildOrigin` `nn` nearest-neighbour per dest (`origin.ts:181-191`, `325-335`) | O(n²) nearest dest distance in degrees for label ordering | F (geometry) used by P (labels) | **move** (cheap): ship `nn` per dest row, or compute once in Rust per origin; 600² per origin is fine on the client too, so low priority | ≈ 2 B × 60 k dest rows | Low | `labels.test.ts` placement unchanged |
-| 8 | `lib/origin.ts:buildOrigin` `arrTimes` | Sorted absolute arrival minutes per dest | I (sort of shipped minutes) | keep | — | — | `mapModelStations.test.ts` |
+| 8 | `lib/origin.ts:buildOrigin` `arrTimes` | Sorted absolute arrival minutes per dest | I (sort of shipped minutes) | keep | n/a | n/a | `mapModelStations.test.ts` |
 | 9 | `lib/format.ts:enName` | Romanisation corrections to `en` names | **F (names)** | **move**: fix in the gazetteer (`cn::station_en`, `cn::gazetteer`) so the pack ships display names | 0 | Low; a one-time rename in data | New golden `city_en_fixed = 0` (no `enName` rewrites left); `tooltip.golden.json` |
 | 10 | `lib/timeline.ts:getSecGeometry` | Haversine section lengths and per-vertex cumulative km from **simplified 1e4 geometry** | **F** | **move**: ship `secLenM` + per-vertex `cumLen` from the pipeline's OSM node geometry. Also fixes a latent inconsistency: the dot's distance space (simplified geometry) disagrees with the shipped `km` column (true track) | `cumLen` u32 per vertex: 75 k × 4 B = 300 KB raw, ≈ 120 KB br **[estimate]** | Low–medium: dot speeds change by the simplification error (sub-1 % **[estimate]**); animation shots re-baseline | Oracle test: client `getSecGeometry` vs shipped within 1 % before deletion; new golden `sec_len_sum_km` |
 | 11 | `lib/timeline.ts:prepTrainPath` | Per-train cumulative start distance of every path entry (`pathStarts`, `secStarts`), chord virtual lengths (widest join rule), throat spans, stop distances (`virt`/`virtStop` rule) | **F** (the chord-gap and stop-position rules are rail rules) | **move**: ship `pStart: f32` per path entry and `stopDist: f32` per stop (both directions, and in the national trains file). Client keeps only the `ChordSpan`/`ThroatSpan` *views* (derivable by scanning `pId` and `pStart`) | +670,796 × 4 B = 2.7 MB raw, ≈ 0.6–1.0 MB br **[estimate; cumulative floats compress poorly; a u32 metre column with delta coding would be smaller]**; at 12 k ×1.68 | Medium: this is the single largest client rail rule; `national.ts:63` and `timeline.ts:366` both call it | P2.1 oracle pattern: shipped `pStart` vs client `prepTrainPath` ≤ 1e-6 km on all 7,157 trains; `snapshots.test.ts`; `national.test.ts (c)`; new goldens `path_total_km_sum`, `stop_dist_regressions = 0` |
 | 12 | `lib/timeline.ts:buildDayTimeline` schedule frame shift (`rel`, lines 393-414) | Convert schedule minutes (train's first day) into the boarding day's frame | F (time arithmetic on shipped data) duplicated in `national.ts:72` | **shape**: ship schedule minutes absolute from first-day midnight and `boardAbs` per dep row; client subtracts once | ≈ 0 | Low | `animation.test.ts`, `snapshots.test.ts` |
-| 13 | `lib/timeline.ts:trainState` | Motion model: linear legs (the ease was removed 2026-10-25), dwell detection, 10/8-min boarding/alighting | **P** | **keep** (owner may change the feel without a swap) | — | — | `animation.test.ts` |
+| 13 | `lib/timeline.ts:trainState` | Motion model: linear legs (the ease was removed 2026-10-25), dwell detection, 10/8-min boarding/alighting | **P** | **keep** (owner may change the feel without a swap) | n/a | n/a | `animation.test.ts` |
 | 14 | `lib/timeline.ts:buildDayTimeline` `trainEntries` / `secFlowSteps` (lines 438-497) | First-entry minute per (train, section) via `timeAtDist` (bisection on the ease curve); cumulative count per 5-min step | P (depends on the ease) + I (per filtered subset) + R3 dedupe (`seenSecs`) | **keep**, with the dedupe replaced by the shipped `firstVisit` flag (R3) | 7.0 MB Uint16 per origin **[measured]**; could be `Uint16Array(numSteps)` per *flow section* only (already) | Low | `snapshots.test.ts` pins `@06/@12/@18/@24` per section |
-| 15 | `lib/timeline.ts:getActiveTrains` | Position, heading, dwell state, progress per active train per frame | I | keep | 1.4 ms / 292 dots **[measured]** | — | `animation.test.ts` |
+| 15 | `lib/timeline.ts:getActiveTrains` | Position, heading, dwell state, progress per active train per frame | I | keep | 1.4 ms / 292 dots **[measured]** | n/a | `animation.test.ts` |
 | 16 | `lib/national.ts:buildNational` | Per-train refs + `pStart` (via #11) + stop times for every train in out-tables; **misses the stretch before a train's first featured origin** (the Rust national-trains file fixes this) | F | **move**: consume the Rust national trains file; delete the path prep; keep #17 | heap 9.0 MB **[measured]** → ≈ 12 MB raw typed columns incl. heads **[estimate]**; build 17.8 ms → ≈ 0 | Low once the Rust file lands | `national.test.ts (a)(b)(c)`; P3.1-style goldens `national_trains_paths`, `national_trains_total_km` |
-| 17 | `lib/national.ts:natState / natXY / natPositions` | Dwell/ease state at absolute minute, position by two binary searches, wrap-around (`m + 1440k`) | P + I | keep | 2.9 ms / 2,668 dots **[measured]** | — | `national.test.ts` |
+| 17 | `lib/national.ts:natState / natXY / natPositions` | Dwell/ease state at absolute minute, position by two binary searches, wrap-around (`m + 1440k`) | P + I | keep | 2.9 ms / 2,668 dots **[measured]** | n/a | `national.test.ts` |
 | 18 | `lib/national.ts:59` class → `cls` 0/1/2 | `"GDC"` / `"ZTKS"` literals | **F** | **move**: `speedGroup` from the manifest class table | 0 | Low | `national.test.ts` |
 | 19 | `lib/mapModel.ts:getDestSectionCounts` | Per selected city: count of its trains on each section, cut at `secCnt`, **dedupe per train** (`seen`) | I + R3 dedupe | **keep**; dedupe → `firstVisit` | O(calls × secCnt) per selection; cached | Low | `mapModel.test.ts (b)` |
-| 20 | `lib/mapModel.ts:getActiveDestSectionCounts` | Same, time-gated by `trainDistAt` vs `secStarts` | I | keep (reads #11's `secStarts`, which becomes shipped `pStart`) | per frame while a destination is selected and playing | — | `mapModel.test.ts (e)` |
-| 21 | `lib/mapModel.ts:flowPasses` and the visibility rules (`isFilteredView`, context/focus alphas, `activeFlows` by step, caps `min(active, destN)`) | Which passes, items, alphas | I/P | **keep**. Smell to fix client-side: `isFilteredView` (`mapModel.ts:65-76`) *infers* "a filter is active" from array lengths; make it explicit state from `useSelection` | — | Low | `mapModel.test.ts (a)–(g)` |
-| 22 | `lib/mapModel.ts:isolatedCorridor`, `pickableFlows`, `highlightSegN`, `chordPlan/chordVisible`, `infraPasses` | Isolation progress, pickability, chord gating by first departure | I | keep | — | — | `mapModel.test.ts (d)(f)`, `pick.test.ts` |
-| 23 | `lib/mapModel.ts:stationStates` + `lib/stopEffects.ts` (destination window, `stopArrivalTimes`, `trainShownAt`) | Which trains exist at minute t under a selection; ripple timing; dot growth | I | **keep** (the `82e0f22` rule is interactive by nature) | — | — | `stopEffects.test.ts`, `mapModelStations.test.ts`, `mapModel.test.ts (h)` |
+| 20 | `lib/mapModel.ts:getActiveDestSectionCounts` | Same, time-gated by `trainDistAt` vs `secStarts` | I | keep (reads #11's `secStarts`, which becomes shipped `pStart`) | per frame while a destination is selected and playing | n/a | `mapModel.test.ts (e)` |
+| 21 | `lib/mapModel.ts:flowPasses` and the visibility rules (`isFilteredView`, context/focus alphas, `activeFlows` by step, caps `min(active, destN)`) | Which passes, items, alphas | I/P | **keep**. Smell to fix client-side: `isFilteredView` (`mapModel.ts:65-76`) *infers* "a filter is active" from array lengths; make it explicit state from `useSelection` | n/a | Low | `mapModel.test.ts (a)–(g)` |
+| 22 | `lib/mapModel.ts:isolatedCorridor`, `pickableFlows`, `highlightSegN`, `chordPlan/chordVisible`, `infraPasses` | Isolation progress, pickability, chord gating by first departure | I | keep | n/a | n/a | `mapModel.test.ts (d)(f)`, `pick.test.ts` |
+| 23 | `lib/mapModel.ts:stationStates` + `lib/stopEffects.ts` (destination window, `stopArrivalTimes`, `trainShownAt`) | Which trains exist at minute t under a selection; ripple timing; dot growth | I | **keep** (the `82e0f22` rule is interactive by nature) | n/a | n/a | `stopEffects.test.ts`, `mapModelStations.test.ts`, `mapModel.test.ts (h)` |
 | 24 | `lib/mapModel.ts:computeCityAllowedArrivalTimes` inbound branch (`unrolled` day search, lines 665-681) | Guess the day of a boarding time by scanning `d = 0..4` | **F** (time arithmetic the pipeline knows exactly) | **move**: ship `boardAbs` per in-call row | ≈ 0 | Low | `mapModelStations.test.ts` inbound case (add) |
 | 25 | `lib/filter.ts:filterOrigin` | Class sum over `byClass`; **recount over paths** for hour/dist/dur/code filters (`new Set(d.secs)`, lines 149-167); dest stats (`fast` via `["G","D","C","S"]`, fastest, median) | I + R3 dedupe + F (class group literal) | **keep**; dedupe → `firstVisit`; `fast` → manifest `speedGroup`. Add a test: `filterOrigin(cur, {hour: all 24})` recount equals shipped `flows` for every origin (today only `audit.rs` checks this relation, and only for the national file) | 1.3–2.2 ms **[measured]** | Low | New `filter.test.ts` recount-equals-shipped; existing `headingCount.test.tsx` |
-| 26 | `lib/filter.ts` and `Histograms.tsx` `0.621371` + bin maths | km→mi and binning | P/I | keep; one copy (`lib/format.ts`) | — | — | existing |
+| 26 | `lib/filter.ts` and `Histograms.tsx` `0.621371` + bin maths | km→mi and binning | P/I | keep; one copy (`lib/format.ts`) | n/a | n/a | existing |
 | 27 | `lib/ferry.ts:isFerrySection / isWaterCross / splitFerry` | Which sections cross the Qiongzhou Strait and where the water leg is, by **hard-coded lat/lon** | **F** | **move**: `ferry: u8` per section (router leg status `"ferry"`, `railway=ferry` ways) and split the water leg into its own section (or ship `waterRange` per ferry section) | ≈ 8 KB | Low; 2–3 sections | `ferry.test.ts` becomes "shipped flags select exactly today's sections"; golden `ferry_sections = N` |
-| 28 | `deck/layers/flows.ts:assemble` | Copies section vertices into per-pass buffers in paint order; ferry land/water substitution | I (paint order) | keep; with #27 the ferry substitution is a flag test | 0.25–0.33 ms **[measured, plan]** | — | `layers.test.ts` |
-| 29 | `deck/layers/flows.ts:blendOver` (D3), `flowColor`, `WIDTH_K`, `flowWidth`, `stationR`, `stationZoomK`, tail lengths, ring radii | Styling | P | keep | — | — | `palette.test.ts`, `layers.test.ts`, shots |
+| 28 | `deck/layers/flows.ts:assemble` | Copies section vertices into per-pass buffers in paint order; ferry land/water substitution | I (paint order) | keep; with #27 the ferry substitution is a flag test | 0.25–0.33 ms **[measured, plan]** | n/a | `layers.test.ts` |
+| 29 | `deck/layers/flows.ts:blendOver` (D3), `flowColor`, `WIDTH_K`, `flowWidth`, `stationR`, `stationZoomK`, tail lengths, ring radii | Styling | P | keep | n/a | n/a | `palette.test.ts`, `layers.test.ts`, shots |
 | 30 | `deck/layers/trains.ts:glowOf`, `tooltip.ts:122`, `mapModel.ts:348` | High-speed vs conventional by class letter | **F** → P | **shape**: colour by manifest `speedGroup`, not by letter | 0 | Low | `tooltip.golden.json`, shots |
-| 31 | `lib/labels.ts:placeLabels` | Candidate tiers by zoom, collision placement, terminus priority | I + P | keep | ≤ 60 labels | — | `labels.test.ts` |
+| 31 | `lib/labels.ts:placeLabels` | Candidate tiers by zoom, collision placement, terminus priority | I + P | keep | ≤ 60 labels | n/a | `labels.test.ts` |
 | 32 | `lib/labels.ts:86` label text `en · zh` | Bilingual label format | P with a China assumption | keep, but read the two name columns from the manifest-declared `nameFields` so another network can ship one name | 0 | Low | `labels.test.ts` |
 | 33 | `lib/tooltip.ts:tooltipHtml` | HTML strings; `isOrigin` by **name match** (`tooltip.ts:59`) | P + F (join by name) | keep; ship `originIdx` per city (−1 when not an origin) and drop the name join | ≈ 1 KB | Low | `tooltip.test.ts` golden |
-| 34 | `lib/pick.ts:pickPriority`, `interaction.ts:pickDeck` (`idxToSec`) | Hit priority, exact distances, index mapping | I | keep | 0.4–0.6 ms **[measured, plan]** | — | `pick.test.ts`, P1b.4 driver |
+| 34 | `lib/pick.ts:pickPriority`, `interaction.ts:pickDeck` (`idxToSec`) | Hit priority, exact distances, index mapping | I | keep | 0.4–0.6 ms **[measured, plan]** | n/a | `pick.test.ts`, P1b.4 driver |
 | 35 | `lib/camera.ts` (fit, clamps, `viewToViewState`) and `prepAtlas` extent padding (`decode.ts:137-140`) | Camera maths; data extent | I; extent is F | keep; extent → manifest | 0 | Low | `camera.test.ts` |
-| 36 | `hooks/useAtlasData.ts` staged merge (`Object.assign` into origins) | Merge four files by index into one origin object | D | **shape**: with columnar files, origins become `(origin index → column ranges)`; no merge | — | Medium (touches `RawOrigin` typing throughout) | typecheck; `decode.test.ts` |
-| 37 | `hooks/useAtlasData.ts:263` default origin `"广州"`; `App.tsx` | Default view | F (data default) | manifest `defaultOrigin` | 0 | Low | — |
-| 38 | `TrainScheduleModal.tsx` + `format.ts:formatScheduleStops` | Dwell minutes, day labels from schedule rows | P | keep (with #12's absolute minutes it loses the frame logic) | — | — | existing |
-| 39 | `Histograms.tsx` hour/dist/dur bins, `HeadCount`, `stationBreakdown` | Counts for the panels under filters | I/P | keep | — | — | `headingCount.test.tsx`, `stationBreakdown.test.ts` |
-| 40 | `data.ts:fetchData` (brotli sniff `0x7b`, JSON fallback) | Transport | D | shape: sniff by file kind; `.ta1` has a magic header | — | Low | `staleReload.test.ts` |
+| 36 | `hooks/useAtlasData.ts` staged merge (`Object.assign` into origins) | Merge four files by index into one origin object | D | **shape**: with columnar files, origins become `(origin index → column ranges)`; no merge | n/a | Medium (touches `RawOrigin` typing throughout) | typecheck; `decode.test.ts` |
+| 37 | `hooks/useAtlasData.ts:263` default origin `"广州"`; `App.tsx` | Default view | F (data default) | manifest `defaultOrigin` | 0 | Low | n/a |
+| 38 | `TrainScheduleModal.tsx` + `format.ts:formatScheduleStops` | Dwell minutes, day labels from schedule rows | P | keep (with #12's absolute minutes it loses the frame logic) | n/a | n/a | existing |
+| 39 | `Histograms.tsx` hour/dist/dur bins, `HeadCount`, `stationBreakdown` | Counts for the panels under filters | I/P | keep | n/a | n/a | `headingCount.test.tsx`, `stationBreakdown.test.ts` |
+| 40 | `data.ts:fetchData` (brotli sniff `0x7b`, JSON fallback) | Transport | D | shape: sniff by file kind; `.ta1` has a magic header | n/a | Low | `staleReload.test.ts` |
 
 **Pipeline outputs the client ignores or re-derives**
 
 | Output | Where | Client today | Note |
 |---|---|---|---|
 | `shared.build` provenance | `atlaspack` | ignored | fine; move into the manifest |
-| `atlas-v2-national.json` (P3.1) | staged, not shipped | not read (P3.2 pending; `feat/national-lib` has the loader) | — |
+| `atlas-v2-national.json` (P3.1) | staged, not shipped | not read (P3.2 pending; `feat/national-lib` has the loader) | n/a |
 | `calls[].sec_cnt` | always present since v2 | optional with fallback `deps[...].secs.length` (`origin.ts:165-170`, `312-317`) | drop the fallback once the type says non-optional |
 | `dests[].crow` / `rail` per city | out-map | used in tooltips; **per-row** `distKm` fallback recomputed with haversine (`origin.ts:104`, `249`) | ship per-row crow km (#5) |
 | `fully_tracked`, `outbound`, `inbound` counts | out-map | `outbound`/`inbound` in tooltip; `fully_tracked` unused | keep for the header or drop |
@@ -374,13 +374,13 @@ values re-baselines shots and goldens in its own PR with the diff explained.
 
 | Task | Depends on | Scope | Acceptance | Swap? |
 |---|---|---|---|---|
-| **T0 Bench in repo** | — | Commit `web/tools/bench/{parse,columnar}.mjs` from this audit's scratch scripts; `bun run bench` prints the §1.3 tables | Numbers reproduce within 20 % | No |
-| **T1 Manifest + pack id** (pipeline + client) | — | `atlaspack` writes `atlas-manifest.json` (pack id, fmt, files, counts, class table, extent, default origin, build); every file gains `pack`; client `requireFmt` → `requirePack`; `useAtlasData` loads the manifest first; `bundle.mjs` reads hashes from it | `audit --pack-only` checks `pack` equality across files (new hard check); client refuses a mixed pack (new `decode.test.ts`); shots 0 diff | **Yes** (adds a file). Batch with the P3.1/P2.2 national swap (R7) |
+| **T0 Bench in repo** | n/a | Commit `web/tools/bench/{parse,columnar}.mjs` from this audit's scratch scripts; `bun run bench` prints the §1.3 tables | Numbers reproduce within 20 % | No |
+| **T1 Manifest + pack id** (pipeline + client) | n/a | `atlaspack` writes `atlas-manifest.json` (pack id, fmt, files, counts, class table, extent, default origin, build); every file gains `pack`; client `requireFmt` → `requirePack`; `useAtlasData` loads the manifest first; `bundle.mjs` reads hashes from it | `audit --pack-only` checks `pack` equality across files (new hard check); client refuses a mixed pack (new `decode.test.ts`); shots 0 diff | **Yes** (adds a file). Batch with the P3.1/P2.2 national swap (R7) |
 | **T2 Facts out of the client** (pipeline additive fields, fmt 7) | T1 | `ferry` flag + water split (#27); class table consumed (#18, #25, #30); romanised names in data (#9); `secLenM`/`cumLen` (#10); `pStart`/`stopDist` per path incl. the national trains file (#11); absolute schedule minutes + `boardAbs` (#12, #24); `firstVisit` (#14, #19, #25); `originIdx`, per-row crow km (#5, #33) | Oracle tests on the committed pack: shipped `pStart` vs `prepTrainPath` ≤ 1e-6 km for all trains; shipped lengths vs `getSecGeometry` ≤ 1 %; `ferry` flags select exactly today's sections. Goldens: `ferry_sections`, `sec_len_sum_km`, `path_total_km_sum`, `stop_dist_regressions = 0`, `city_en_fixed = 0`. Shots: animation scenarios re-baselined (dot distance space changes by ≤ 1 %), all others 0 diff | **Yes** (fmt 7). One swap for all of T2 (R7) |
 | **T3 Client consumes T2** | T2 swapped | Delete `prepTrainPath` path maths, `getSecGeometry`, `ferry.ts` bbox rules, class literals, `enName`, the `rel()` frame shifts, the `unrolled` day search, the dedupe sets; `national.ts` reads the Rust trains file | `bun test` green with the oracle tests turned into equality tests; `grep` check from R1 = 0 hits; heap and timing within today's | No |
 | **T4 Binary columnar container (fmt 8)** | T1 (T2 recommended first so the fmt bump is once) | Rust TA1 writer; `audit` + `check_pack_roundtrip` reader; geometry as int16 deltas; tables as columns; `expandOutTables`/`expandInTables` deleted; `DepVM.secs/path` become `(off,len)` views; `vercel.json` content-type; `staleReload` pattern; `fetchData` magic sniff | Decoded typed arrays byte-identical to the fmt 7 JSON decode (new test over the whole pack); **heap after both directions ≤ 60 MB** (today ≈ 175 **[measured]**); parse per file ≤ 5 ms **[estimate]**; first-paint transfer ≤ today's 1.07 MB; shots 0 diff; M7 (time to first deck frame) not worse | **Yes** (fmt 8) |
 | **T5 12 k ingest** | T2 (+T4 strongly recommended) | The new timetable through router → atlas → atlaspack in the new format | goldens rebased deliberately (`--update-goldens`) with the P3.1 numbers re-derived; `?natSynth` retired; M1n/M2n/M4n/M5n on the real 12 k pack | **Yes** |
-| **T6 Optional later** | T4 | (a) TripsLayer keyframes from `pStart` + absolute minutes if D2 is ever turned on; (b) per-origin map files / single archive with ranges if first paint must shrink; (c) Arrow IPC export from TA1 if interop is wanted | — | — |
+| **T6 Optional later** | T4 | (a) TripsLayer keyframes from `pStart` + absolute minutes if D2 is ever turned on; (b) per-origin map files / single archive with ranges if first paint must shrink; (c) Arrow IPC export from TA1 if interop is wanted | n/a | n/a |
 
 **Sequencing against the deck plan and G-MAIN**
 
@@ -470,9 +470,9 @@ Columnar prototype: §1.3 (d). Scripts: `web/tools/bench/` (T0).
 - deck.gl 9.4 docs: binary attributes / `startIndices` (developer guide, performance), TripsLayer
   (`getTimestamps`, `currentTime`, `trailLength`), as already cited in `DECKGL_MIGRATION.md`.
 - PMTiles v3 (Protomaps): single immutable archive, HTTP range requests, 16 KB initial header,
-  Hilbert tile ids — `protomaps.com/blog/pmtiles-v3-whats-new`, `docs.protomaps.com/pmtiles/`.
+  Hilbert tile ids: `protomaps.com/blog/pmtiles-v3-whats-new`, `docs.protomaps.com/pmtiles/`.
 - GeoArrow: coordinates + offsets LineString layout; `@geoarrow/deck.gl-layers` renders Arrow
-  tables directly (the R package `deckglgeoarrow` 0.0.2, 2026-07, wraps it) — the layout we
+  tables directly (the R package `deckglgeoarrow` 0.0.2, 2026-07, wraps it); the layout we
   mirror in `DecodedSet`.
 - FlatGeobuf: streaming columnar features with an optional packed Hilbert R-tree; not needed
   while the whole network is always drawn.

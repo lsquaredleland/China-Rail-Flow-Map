@@ -1,4 +1,4 @@
-// chainfill — corridor inference for nonstop legs, as a post-pass over
+// chainfill: corridor inference for nonstop legs, as a post-pass over
 // pair_distances.json.
 //
 // A pair (A,B) that some train runs nonstop can be mis-routed by

@@ -80,7 +80,7 @@ interface Props {
 /* The trains section below the map, in four modes. Outbound with no
    destination selected it lists every train departing the origin city;
    with a destination selected (either clicked on the map or matched by
-   city name in the search box) it switches to calls mode — every train
+   city name in the search box) it switches to calls mode: every train
    that calls at that city. Inbound mirrors both: every train arriving
    in the selected city, or, with a source selected, every train
    arriving from that source with its boarding time there, duration, and

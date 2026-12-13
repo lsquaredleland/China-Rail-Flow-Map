@@ -2,7 +2,7 @@
    Labels are off by default; the origin's own name is always placed.
    When labels are on, the candidate set stays sparse: at the national
    view only the top ~22 destinations by trains/day, plus every
-   substantial route terminus (5+ trains ending there) — and the
+   substantial route terminus (5+ trains ending there), and the
    collision pass, not the candidate list, decides which of those
    actually appear, so the result is never a wall of names. Zooming
    in admits progressively smaller cities; every candidate still has
@@ -114,7 +114,7 @@ export function placeLabels(
     let offs: { dx: number; dy: number; align: "left" | "right" | "center" }[];
     if (style.far) {
       // Last-resort ring: labels for termini whose dot is a few pixels
-      // from a big neighbour's dot (Hong Kong beside Shenzhen) — the
+      // from a big neighbour's dot (Hong Kong beside Shenzhen), the
       // label steps ~30 px out into open space, still collision-checked.
       const R = 30;
       offs = [
@@ -165,7 +165,7 @@ export function placeLabels(
   const off = (t: { trains: number }, extra: number) =>
     radius(t.trains) * stationZoomK(radius(t.trains), sk) + extra;
 
-  // The origin first, so its label always wins a spot — and it is the
+  // The origin first, so its label always wins a spot, and it is the
   // only label drawn while destination labels are toggled off.
   const skip = opts.closeups?.skip;
   if (origin && !skip?.has(origin.zh)) place(origin, { fs: 13, weight: "700", pad: 5, off: 13, isBoxed: true });
@@ -188,7 +188,7 @@ export function placeLabels(
     for (j = 0; j < all.length && cands.length < 22; j++)
       cands.push(all[j]);
     // Every substantial terminus joins the candidates, however far
-    // down the trains list it sits — whether it is actually drawn is
+    // down the trains list it sits; whether it is actually drawn is
     // decided by the collision pass, not by a candidate cap, so a
     // terminus in open country (Beijing) is never crowded out by
     // candidates that were only ever going to collide near the origin.
@@ -242,7 +242,7 @@ export function placeLabels(
   }
   // Candidates that lost every spot at full size and end routes get
   // two last tries a touch smaller, the second stepped ~30 px out
-  // into open space — a terminus label matters more than its size.
+  // into open space: a terminus label matters more than its size.
   for (let k = 0; k < unplacedTermini.length; k++) {
     const u = unplacedTermini[k];
     if (!place(u, { fs: 10.5, weight: "600", pad: 1.2, off: off(u, 1.5) })) {

@@ -24,13 +24,13 @@ export interface LegendHandle {
   ) => void;
 }
 
-/* The legend card contains the three scales and nothing else — a 0–24h
+/* The legend card contains the three scales and nothing else: a 0–24h
    travel-time bar of three flat colour bands (always shown), a stepped
    width bar in the manner of the 1933 Hungarian freight legends: one
    ribbon on a shared baseline growing in discrete steps for 1, 10, 50,
    100 trains/day, each step's height exactly that value's stroke width
    on the map at the current zoom, with the value labels centred beneath
-   their steps — and a circle-size scale of sample dots at the map's own
+   their steps, and a circle-size scale of sample dots at the map's own
    dot sizes. The explanatory notes are the page's closing footnote,
    not part of the card.
 
@@ -57,8 +57,8 @@ interface LegendProps {
 const W = 196; // card content width in CSS px (matches the old canvas)
 const STEPS = [1, 10, 50, 100];
 // The time bar wears the dots' three bands (see TIME_BANDS in lib.ts):
-// gradient stops in minutes — each band flat, with the same ±30-minute
-// blend at the 4h / 12h joins — under three labels centred on their
+// gradient stops in minutes, each band flat, with the same ±30-minute
+// blend at the 4h / 12h joins, under three labels centred on their
 // blocks. BAR_H is tall enough to carry the labels inside the bar.
 const LIGHT = mapStyle(DEFAULT_SKIN, "light");
 const BAND_STOPS = [0, 210, 270, 690, 750, 1440];
@@ -175,7 +175,7 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
             rect.setAttribute("y", String(-h));
             rect.setAttribute("height", String(h));
             // Each step wears its ramp colour, normalised to the
-            // legend's own widest step — salmon for the thinnest,
+            // legend's own widest step: salmon for the thinnest,
             // deep crimson for the widest; both schemes have a flow ramp.
             rect.style.fill = speed
               ? "currentColor"
@@ -318,7 +318,7 @@ const Legend = forwardRef<LegendHandle, LegendProps>(function Legend(
             </linearGradient>
           </defs>
           {/* Travel-time band bar (hidden until an origin loads): three
-              flat blocks — 0–4h green, 4–12h amber, 12–24h purple — with
+              flat blocks (0–4h green, 4–12h amber, 12–24h purple) with
               the labels inside their blocks and only a slight blend
               where the blocks meet. */}
           <g ref={gradGroupRef}>

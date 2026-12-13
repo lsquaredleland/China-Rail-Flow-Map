@@ -19,7 +19,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 
 | Command | Does |
 |---|---|
-| `just check` | Everything CI's fast jobs run (Rust fmt, clippy, tests; web typecheck, lint, build, tests). **Run it before every push.** |
+| `just check` | Everything CI's fast jobs run (no em dashes; Rust fmt, clippy, tests; web typecheck, lint, build, tests). **Run it before every push.** |
 | `just serve` | Build and serve the site on http://localhost:8766 with the production headers. |
 | `just pack-rebuild <dir>` then `just pack-cmp <dir>` | Rebuild the pack from the local inputs and prove it byte-identical to the committed one. |
 | `just shots` / `just shots-cmp a b` | Screenshot scenarios and pixel-compare them (the visual gate). |
