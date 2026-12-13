@@ -1,3 +1,7 @@
+//! Builds the flow atlas (`china-flow-atlas-data.json`, or `ATLAS_OUT`) from
+//! the recipe's inputs. Thin wiring: the stages live in `analyze_rs::atlas`
+//! (see its module doc) and `main` runs them in order.
+
 use std::env;
 use std::fs;
 use std::path::PathBuf;
