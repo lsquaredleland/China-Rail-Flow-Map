@@ -52,6 +52,12 @@ Either host can show either skin with `?skin=paper` or `?skin=terminal` (see [UR
 
 ---
 
+## Contributing
+
+Read [`AGENTS.md`](AGENTS.md) first: the commands (`just check` before every push), how changes land, the rules and the gates. Docs index: [`docs/README.md`](docs/README.md); decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+---
+
 ## Repository Structure
 
 ```text
