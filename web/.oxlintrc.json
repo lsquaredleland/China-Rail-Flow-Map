@@ -1,27 +1,55 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "unicorn", "oxc"],
-  "categories": { "correctness": "error" },
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error", "suspicious": "error" },
   "rules": {
     // The pipeline owns domain types; the client keeps them typed end to end.
     "typescript/no-explicit-any": "error",
     "react-hooks/rules-of-hooks": "error",
-    // Each case is a judgement call (stale-closure risk vs. re-render cost).
+    // Each case is a judgement call (stale-closure risk vs. re-render cost);
+    // `bun run lint` denies warnings, so a new one must be fixed or justified inline.
     "react-hooks/exhaustive-deps": "warn",
+    // Module graph stays acyclic (checked on 2026-12-13: no cycles).
+    "import/no-cycle": "error",
+    // Size ratchet: the largest function is about 590 lines today. Lower this as the
+    // big components are split (TODO.md, wave 3).
+    "max-lines-per-function": ["error", { "max": 600, "skipBlankLines": true, "skipComments": true }],
+
     // `new Array(n).fill(0)` is the codebase's preallocation idiom.
     "unicorn/no-new-array": "off",
     // React Compiler rules: they flag the deliberate ref-based rendering
     // (deck.gl state in refs, read during render) this app uses for speed.
     "react/refs": "off",
     "react/set-state-in-effect": "off",
-    "react/immutability": "off"
+    "react/immutability": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "react/memo-dependencies": "off",
+
+    // suspicious rules that do not fit this codebase:
+    // the automatic JSX runtime (tsconfig "jsx": "react-jsx") needs no React in scope;
+    "react/react-in-jsx-scope": "off",
+    // window debug handles (__mapApi, ...) and unused-binding names start with _;
+    "no-underscore-dangle": "off",
+    // in-place sort of a fresh local array is the intent (and toSorted is not in the ES2020 lib);
+    "unicorn/no-array-sort": "off",
+    // small helpers defined next to their single caller read better than at module scope;
+    "unicorn/consistent-function-scoping": "off",
+    // loops guarded by an invariant (`t >= 0 && q < n`) are deliberate early exits;
+    "no-unmodified-loop-condition": "off",
+    // `export {}` is what makes a .d.ts a module (src/debug.d.ts).
+    "unicorn/require-module-specifiers": "off"
   },
   "overrides": [
     {
-      // Tests and tools read untyped fixtures and page handles; they are typed
-      // separately (tsconfig.test.json) and this override narrows as they are.
+      // Tests and tools read untyped fixtures and page handles and keep short-lived
+      // scratch names; they are typed by tsconfig.test.json, not linted for style.
       "files": ["tests/**", "tools/**"],
-      "rules": { "typescript/no-explicit-any": "off" }
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "no-shadow": "off",
+        "import/no-named-as-default-member": "off",
+        "max-lines-per-function": "off"
+      }
     }
   ],
   "ignorePatterns": ["dist/**", "public/**", "shots-out/**"]
