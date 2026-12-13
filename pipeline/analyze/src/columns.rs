@@ -331,11 +331,12 @@ pub fn decode_tables(bytes: &[u8]) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pack::DATA_FMT;
     use safetensors::SafeTensors;
 
     fn out_tables() -> Value {
         json!({
-            "fmt": 6,
+            "fmt": DATA_FMT,
             "paths": [[3, -4, 20053], [], [1]],
             "stop_pos": [[1, 3], [], [1]],
             "chords": [[0, [[1, 1, 2]]], [2, [[0, 0, 0], [3, 1, 1]]]],
@@ -357,7 +358,7 @@ mod tests {
     #[test]
     fn in_tables_round_trip() {
         let v = json!({
-            "fmt": 6, "paths": [[5, 6], [7]], "chords": [],
+            "fmt": DATA_FMT, "paths": [[5, 6], [7]], "chords": [],
             "origins": [{ "arrs": [[1, 0, 0, 0, 0, 0, 0, 0, 0]], "in_calls": [[[0, 1, 2, 0, 1, 3, 4]]], "arr_len": [1] }]
         });
         assert_eq!(decode_tables(&encode_tables(&v, "in-tables")).unwrap(), v);
@@ -365,7 +366,7 @@ mod tests {
 
     #[test]
     fn empty_tables_encode() {
-        let v = json!({ "fmt": 6, "paths": [], "chords": [], "origins": [] });
+        let v = json!({ "fmt": DATA_FMT, "paths": [], "chords": [], "origins": [] });
         assert_eq!(decode_tables(&encode_tables(&v, "in-tables")).unwrap(), v);
     }
 

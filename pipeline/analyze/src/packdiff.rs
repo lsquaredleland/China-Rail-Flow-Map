@@ -534,7 +534,7 @@ mod tests {
             })
             .collect();
         let mut shared = json!({
-            "fmt": 6, "sections": secs, "in_sections": [], "throats": [],
+            "fmt": pack::DATA_FMT, "sections": secs, "in_sections": [], "throats": [],
             "network": [], "station_table": [], "city_table": [],
             "train_table": [{"code": "G1", "class": "G"}],
         });
@@ -545,16 +545,19 @@ mod tests {
         files.insert(FILES[0].to_string(), file(shared));
         files.insert(
             FILES[1].to_string(),
-            file(json!({"fmt": 6, "origins": [{"zh": "甲", "flows": rows}]})),
+            file(json!({"fmt": pack::DATA_FMT, "origins": [{"zh": "甲", "flows": rows}]})),
         );
         files.insert(
             FILES[2].to_string(),
-            file(json!({"fmt": 6, "paths": [path], "origins": []})),
+            file(json!({"fmt": pack::DATA_FMT, "paths": [path], "origins": []})),
         );
-        files.insert(FILES[3].to_string(), file(json!({"fmt": 6, "origins": []})));
+        files.insert(
+            FILES[3].to_string(),
+            file(json!({"fmt": pack::DATA_FMT, "origins": []})),
+        );
         files.insert(
             FILES[4].to_string(),
-            file(json!({"fmt": 6, "paths": [[]], "origins": []})),
+            file(json!({"fmt": pack::DATA_FMT, "paths": [[]], "origins": []})),
         );
         files.insert(
             FILES[5].to_string(),
@@ -647,9 +650,14 @@ mod tests {
     fn a_format_change_skips_the_structural_diff() {
         let a = mini(&["x"], &[(0, 3)], Value::Null, &[0]);
         let mut b = mini(&["x"], &[(0, 3)], Value::Null, &[0]);
-        b.files.get_mut(FILES[0]).unwrap().json["fmt"] = json!(7);
+        b.files.get_mut(FILES[0]).unwrap().json["fmt"] = json!(pack::DATA_FMT + 1);
         let md = render(&a, &b, 5);
-        assert!(md.contains("Pack format differs (fmt 6 -> 7)"), "{md}");
+        let want = format!(
+            "Pack format differs (fmt {} -> {})",
+            pack::DATA_FMT,
+            pack::DATA_FMT + 1
+        );
+        assert!(md.contains(&want), "{md}");
         assert!(!md.contains("Outbound flows"), "{md}");
     }
 

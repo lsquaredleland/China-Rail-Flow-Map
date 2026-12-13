@@ -7,6 +7,10 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
+/// The pack format version. Every table and map file carries it as `fmt`, and
+/// the client refuses any other value.
+pub const DATA_FMT: i64 = 6;
+
 /// Decompress a Brotli stream.
 pub fn brotli_decode(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
