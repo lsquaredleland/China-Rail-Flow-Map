@@ -19,8 +19,11 @@
 //! - `pack`, `packdiff`: reading the v2 pack files and diffing two packs.
 //! - `provenance`: the build block (`shared.build`) recorded in the pack.
 //! - `model`: output row types.
+//! - `atlas`: the atlas build's shared front end (context, origin cities,
+//!   principal points, corridor graph, leg caches), used by `atlas` and `audit`.
 //! - `cn`: China-specific data (gazetteer, corrections, train classes).
 
+pub mod atlas;
 pub mod chains;
 pub mod cn;
 pub mod columns;

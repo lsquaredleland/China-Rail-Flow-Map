@@ -4,6 +4,8 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+use analyze_rs::atlas::corridor::{Corridor, LegCaches};
+use analyze_rs::atlas::ctx::{principal_points, select_cities, Ctx};
 use analyze_rs::chains;
 use analyze_rs::cn::*;
 use analyze_rs::flows;
@@ -322,302 +324,79 @@ struct InCityWork {
     train_leg_keys: Vec<TrainLegs>,
 }
 
-/// Read-only state every phase shares: the loaded inputs plus what is derived
-/// from them once (way classes, per-train cleaned names and cities).
-struct Ctx<'a> {
-    inp: &'a inputs::Inputs,
-    ways: osm::WayClasses,
-    train_names: Vec<Vec<String>>,
-    train_cities: Vec<Vec<String>>,
-}
+/// Whether a chain is high-speed: at least half its edges are HSR (highspeed=yes
+/// or maxspeed>=200 ways, or between two HSR nodes on no conventional way).
+fn chain_hsr(ways: &osm::WayClasses, chain: &[i64]) -> u8 {
+    let osm::WayClasses {
+        hsr_edges,
+        conv_edges,
+        hsr_nodes,
+        ..
+    } = ways;
 
-impl<'a> Ctx<'a> {
-    /// HSR edges & nodes from the OSM ways (highspeed=yes or maxspeed>=200),
-    /// and the per-train names/cities.
-    fn new(inp: &'a inputs::Inputs) -> Ctx<'a> {
-        let ways = osm::scan_ways(&inp.osm_data);
-        let trains = &inp.trains;
-
-        let train_names: Vec<Vec<String>> = trains
-            .iter()
-            .map(|t| t.stops.iter().map(|s| clean(&s.name)).collect())
-            .collect();
-        let train_cities: Vec<Vec<String>> = train_names
-            .iter()
-            .map(|ns| ns.iter().map(|n| city_of(n)).collect())
-            .collect();
-
-        Ctx {
-            inp,
-            ways,
-            train_names,
-            train_cities,
-        }
-    }
-
-    fn station_pt(&self, name: &str) -> Option<[f64; 2]> {
-        self.inp.stations.point(name)
-    }
-
-    fn seg_coords(&self, ids: &[i64]) -> Vec<[f64; 2]> {
-        ids.iter()
-            .filter_map(|id| self.inp.coords.get(id).copied())
-            .collect()
-    }
-
-    fn chain_hsr(&self, chain: &[i64]) -> u8 {
-        let osm::WayClasses {
-            hsr_edges,
-            conv_edges,
-            hsr_nodes,
-            ..
-        } = &self.ways;
-
-        let total = chain.len().saturating_sub(1);
-        let hsr_n = chain
-            .windows(2)
-            .filter(|w| {
-                let e = if w[0] < w[1] {
-                    (w[0], w[1])
-                } else {
-                    (w[1], w[0])
-                };
-                hsr_edges.contains(&e)
-                    || (!conv_edges.contains(&e)
-                        && hsr_nodes.contains(&w[0])
-                        && hsr_nodes.contains(&w[1]))
-            })
-            .count();
-        u8::from(total > 0 && hsr_n * 2 >= total)
-    }
-
-    /// The OSM lines (`WayClasses::lines` indices) a chain runs on, each
-    /// with at least `LINE_MIN_SHARE` of its named length, largest share
-    /// first. Unnamed edges count for no line.
-    fn chain_lines(&self, chain: &[i64]) -> Vec<u32> {
-        const LINE_MIN_SHARE: f64 = 0.2;
-        let coords = &self.inp.coords;
-        let mut km: HashMap<u32, f64> = HashMap::new();
-        for w in chain.windows(2) {
-            let Some(&li) = self.ways.edge_line.get(&osm::edge_key(w[0], w[1])) else {
-                continue;
+    let total = chain.len().saturating_sub(1);
+    let hsr_n = chain
+        .windows(2)
+        .filter(|w| {
+            let e = if w[0] < w[1] {
+                (w[0], w[1])
+            } else {
+                (w[1], w[0])
             };
-            if let (Some(&p), Some(&q)) = (coords.get(&w[0]), coords.get(&w[1])) {
-                *km.entry(li).or_insert(0.0) += hav_km_ll(p, q);
-            }
-        }
-        let total: f64 = km.values().sum();
-        let mut ls: Vec<(u32, f64)> = km
-            .into_iter()
-            .filter(|&(_, k)| total > 0.0 && k >= LINE_MIN_SHARE * total)
-            .collect();
-        ls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        ls.into_iter().map(|(li, _)| li).collect()
-    }
-
-    /// The chain's signed speed limit: the `maxspeed` covering the most of
-    /// its length (ties to the higher), or 0 when tags cover under half of it.
-    fn chain_speed(&self, chain: &[i64]) -> u16 {
-        let coords = &self.inp.coords;
-        let (mut total, mut tagged) = (0.0, 0.0);
-        let mut km: HashMap<u16, f64> = HashMap::new();
-        for w in chain.windows(2) {
-            let (Some(&p), Some(&q)) = (coords.get(&w[0]), coords.get(&w[1])) else {
-                continue;
-            };
-            let d = hav_km_ll(p, q);
-            total += d;
-            if let Some(&v) = self.ways.edge_speed.get(&osm::edge_key(w[0], w[1])) {
-                tagged += d;
-                *km.entry(v).or_insert(0.0) += d;
-            }
-        }
-        if total <= 0.0 || tagged * 2.0 < total {
-            return 0;
-        }
-        km.into_iter()
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-            .map_or(0, |(v, _)| v)
-    }
+            hsr_edges.contains(&e)
+                || (!conv_edges.contains(&e)
+                    && hsr_nodes.contains(&w[0])
+                    && hsr_nodes.contains(&w[1]))
+        })
+        .count();
+    u8::from(total > 0 && hsr_n * 2 >= total)
 }
 
-/// Rank cities by outbound trains and pick the top 100 plus the featured ones.
-fn select_cities(cx: &Ctx) -> Vec<String> {
-    let train_cities = &cx.train_cities;
-    let en = |c: &str| -> String { cx.inp.en(c) };
-
-    let mut outbound_count: HashMap<String, u64> = HashMap::new();
-    for cities in train_cities {
-        let mut seen: HashSet<&str> = HashSet::new();
-        for (i, c) in cities.iter().enumerate() {
-            if i + 1 < cities.len() && seen.insert(c.as_str()) {
-                *outbound_count.entry(c.clone()).or_insert(0) += 1;
-            }
+/// The OSM lines (`WayClasses::lines` indices) a chain runs on, each
+/// with at least `LINE_MIN_SHARE` of its named length, largest share
+/// first. Unnamed edges count for no line.
+fn chain_lines(ways: &osm::WayClasses, coords: &HashMap<i64, [f64; 2]>, chain: &[i64]) -> Vec<u32> {
+    const LINE_MIN_SHARE: f64 = 0.2;
+    let mut km: HashMap<u32, f64> = HashMap::new();
+    for w in chain.windows(2) {
+        let Some(&li) = ways.edge_line.get(&osm::edge_key(w[0], w[1])) else {
+            continue;
+        };
+        if let (Some(&p), Some(&q)) = (coords.get(&w[0]), coords.get(&w[1])) {
+            *km.entry(li).or_insert(0.0) += hav_km_ll(p, q);
         }
     }
-    let mut ranked: Vec<(String, u64)> = outbound_count.into_iter().collect();
-    ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    let top_n = 100usize;
-    let mut selected: Vec<String> = ranked.iter().take(top_n).map(|(c, _)| c.clone()).collect();
-    for (zh, en) in FEATURED_ORIGINS {
-        if !selected.iter().any(|c| c == zh) {
-            if let Some((_, n)) = ranked.iter().find(|(c, _)| c == zh) {
-                println!(
-                    "Adding {en} ({zh}) as a special featured origin city ({n} outbound trains)"
-                );
-                selected.push(zh.to_string());
-            }
-        }
-    }
-    for th in [300u64, 200, 150, 100, 75, 50, 25, 10] {
-        println!(
-            "TIER outbound >= {}: {} cities",
-            th,
-            ranked.iter().filter(|(_, n)| *n >= th).count()
-        );
-    }
-    println!("total cities with >= 1 outbound train: {}", ranked.len());
-    println!("TOP {top_n} CITIES BY OUTBOUND TRAINS:");
-    for (i, (c, n)) in ranked.iter().take(top_n).enumerate() {
-        println!("  {:>2}. {} {} - {}", i + 1, c, en(c), n);
-    }
-    selected
+    let total: f64 = km.values().sum();
+    let mut ls: Vec<(u32, f64)> = km
+        .into_iter()
+        .filter(|&(_, k)| total > 0.0 && k >= LINE_MIN_SHARE * total)
+        .collect();
+    ls.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ls.into_iter().map(|(li, _)| li).collect()
 }
 
-/// Global station stop counts per city -> principal points ([lat, lon]).
-fn principal_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
-    let trains = &cx.inp.trains;
-    let (train_names, train_cities) = (&cx.train_names, &cx.train_cities);
-    let station_pt = |name: &str| -> Option<[f64; 2]> { cx.station_pt(name) };
-
-    let mut city_stations: HashMap<String, HashMap<String, (u64, usize)>> = HashMap::new();
-    let mut cs_counter = 0usize;
-    for (ti, _) in trains.iter().enumerate() {
-        for (i, nm) in train_names[ti].iter().enumerate() {
-            let e = city_stations
-                .entry(train_cities[ti][i].clone())
-                .or_default()
-                .entry(nm.clone())
-                .or_insert_with(|| {
-                    let v = cs_counter;
-                    cs_counter += 1;
-                    (0, v)
-                });
-            e.0 += 1;
+/// The chain's signed speed limit: the `maxspeed` covering the most of
+/// its length (ties to the higher), or 0 when tags cover under half of it.
+fn chain_speed(ways: &osm::WayClasses, coords: &HashMap<i64, [f64; 2]>, chain: &[i64]) -> u16 {
+    let (mut total, mut tagged) = (0.0, 0.0);
+    let mut km: HashMap<u16, f64> = HashMap::new();
+    for w in chain.windows(2) {
+        let (Some(&p), Some(&q)) = (coords.get(&w[0]), coords.get(&w[1])) else {
+            continue;
+        };
+        let d = hav_km_ll(p, q);
+        total += d;
+        if let Some(&v) = ways.edge_speed.get(&osm::edge_key(w[0], w[1])) {
+            tagged += d;
+            *km.entry(v).or_insert(0.0) += d;
         }
     }
-    let mut city_pt: HashMap<String, [f64; 2]> = HashMap::new(); // [lat, lon]
-    for (cty, sts) in &city_stations {
-        let mut ordered: Vec<(&String, &(u64, usize))> = sts.iter().collect();
-        ordered.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.1 .1.cmp(&b.1 .1)));
-        for (nm, _) in ordered {
-            if let Some(p) = station_pt(nm) {
-                city_pt.insert(cty.clone(), p);
-                break;
-            }
-        }
-        if let Some(p) = city_point_override(cty) {
-            city_pt.insert(cty.clone(), p);
-        }
+    if total <= 0.0 || tagged * 2.0 < total {
+        return 0;
     }
-    city_pt
-}
-
-/// The corridor graph shared by all cities.
-struct Corridor {
-    pair_len: HashMap<(String, String), f64>,
-    adj_pure: CorridorAdj,
-    adj: CorridorAdj,
-}
-
-impl Corridor {
-    fn build(cx: &Ctx) -> Corridor {
-        let path_map = &cx.inp.path_map;
-        let station_pt = |name: &str| -> Option<[f64; 2]> { cx.station_pt(name) };
-
-        let pair_len: HashMap<(String, String), f64> = path_map
-            .iter()
-            .filter(|(_, (_, segs))| segs.iter().any(|s| s.len() >= 2))
-            .map(|(k, (_, segs))| {
-                let l: f64 = segs
-                    .iter()
-                    .map(|s| {
-                        let c = cx.seg_coords(s);
-                        c.windows(2).map(|w| hav_km_ll(w[0], w[1])).sum::<f64>()
-                    })
-                    .sum();
-                (k.clone(), l)
-            })
-            .collect();
-        let mut adj_pure: CorridorAdj = HashMap::new();
-        let mut adj: CorridorAdj = HashMap::new();
-        let mut pair_lens: Vec<(&(String, String), &f64)> = pair_len.iter().collect();
-        pair_lens.sort_by(|a, b| a.0.cmp(b.0));
-        for (k, l) in pair_lens {
-            adj_pure
-                .entry(k.0.clone())
-                .or_default()
-                .push((k.1.clone(), Some(k.clone()), *l));
-            adj_pure
-                .entry(k.1.clone())
-                .or_default()
-                .push((k.0.clone(), Some(k.clone()), *l));
-            adj.entry(k.0.clone())
-                .or_default()
-                .push((k.1.clone(), Some(k.clone()), *l));
-            adj.entry(k.1.clone())
-                .or_default()
-                .push((k.0.clone(), Some(k.clone()), *l));
-        }
-        {
-            let mut all_stations: HashSet<String> = HashSet::new();
-            for (a, b) in path_map.keys() {
-                all_stations.insert(a.clone());
-                all_stations.insert(b.clone());
-            }
-            let mut by_city: HashMap<String, Vec<String>> = HashMap::new();
-            for s in &all_stations {
-                by_city.entry(city_of(s)).or_default().push(s.clone());
-            }
-            let mut by_city: Vec<(String, Vec<String>)> = by_city.into_iter().collect();
-            by_city.sort();
-            for (_, sts) in &mut by_city {
-                sts.sort();
-                if sts.len() < 2 || sts.len() > 12 {
-                    continue;
-                }
-                for i in 0..sts.len() {
-                    for j in (i + 1)..sts.len() {
-                        if let (Some(p), Some(q)) = (station_pt(&sts[i]), station_pt(&sts[j])) {
-                            let w = hav_km_ll([p[1], p[0]], [q[1], q[0]]) * 2.0 + 2.0;
-                            if w > 60.0 {
-                                continue;
-                            }
-                            adj.entry(sts[i].clone())
-                                .or_default()
-                                .push((sts[j].clone(), None, w));
-                            adj.entry(sts[j].clone())
-                                .or_default()
-                                .push((sts[i].clone(), None, w));
-                        }
-                    }
-                }
-            }
-        }
-        Corridor {
-            pair_len,
-            adj_pure,
-            adj,
-        }
-    }
-}
-
-/// Leg resolution caches, filled while the per-city passes resolve legs.
-#[derive(Default)]
-struct LegCaches {
-    leg_cache: HashMap<(String, String), Option<Vec<Vec<i64>>>>,
-    variant_cache: VariantCache,
-    variant_stats: (u64, u64),
+    km.into_iter()
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        .map_or(0, |(v, _)| v)
 }
 
 /// Interning tables (filled during assembly).
@@ -1303,6 +1082,8 @@ fn section_station_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
 /// per-city passes and the leg walks are done.
 struct Model<'a> {
     cx: &'a Ctx<'a>,
+    /// OSM way classes (HSR, line names, speed limits) for the sections.
+    ways: osm::WayClasses,
     selected: Vec<String>,
     city_pt: HashMap<String, [f64; 2]>,
     corr: Corridor,
@@ -1376,6 +1157,7 @@ fn count_edges<'a>(
 /// stations) and the per-city packed flow rows.
 fn build_sections(
     cx: &Ctx,
+    ways: &osm::WayClasses,
     section_chains: &[(u32, Vec<i64>)],
     sig_list: &[chains::Sig],
     n_cities: usize,
@@ -1436,13 +1218,12 @@ fn build_sections(
             a: a_i,
             b: b_i,
             g: polyline_encode(&simp),
-            h: cx.chain_hsr(chain),
-            l: cx
-                .chain_lines(chain)
+            h: chain_hsr(ways, chain),
+            l: chain_lines(ways, coords, chain)
                 .into_iter()
-                .map(|li| it.line(li, &cx.ways.lines))
+                .map(|li| it.line(li, &ways.lines))
                 .collect(),
-            v: cx.chain_speed(chain),
+            v: chain_speed(ways, coords, chain),
         });
         for (ci, n, cls_counts) in &sig_list[*sid as usize] {
             flows_per_city[*ci].push(pack_flow_row(sec_idx, *n as usize, cls_counts));
@@ -1509,6 +1290,7 @@ fn sections<'a>(
     let section_chains = chains::build_section_chains(&edge_sig, &ec.trains, &cuts);
     let ss = build_sections(
         cx,
+        &m.ways,
         &section_chains,
         &sig_list,
         n_cities,
@@ -2880,8 +2662,9 @@ fn main() {
         |_| inp.paths.files.join("china-flow-atlas-data.json"),
         PathBuf::from,
     );
+    let ways = osm::scan_ways(&inp.osm_data);
     let cx = Ctx::new(&inp);
-    let selected = select_cities(&cx);
+    let selected = select_cities(&cx, true);
     let city_pt = principal_points(&cx);
     let corr = Corridor::build(&cx);
     let mut lc = LegCaches::default();
@@ -2895,6 +2678,7 @@ fn main() {
     let station_pts_all = section_station_points(&cx);
     let m = Model {
         cx: &cx,
+        ways,
         selected,
         city_pt,
         corr,
