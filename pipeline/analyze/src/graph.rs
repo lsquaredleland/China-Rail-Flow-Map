@@ -55,18 +55,18 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
         let mut refs: Vec<u64> = Vec::new();
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) if e.name().as_ref() == b"way" => {
+                Ok(Event::Start(e)) if e.name().as_ref() == "way" => {
                     in_way = true;
                     is_rail = false;
                     is_ferry = false;
                     refs = Vec::new();
                 }
-                Ok(Event::Empty(e)) if e.name().as_ref() == b"nd" && in_way => {
+                Ok(Event::Empty(e)) if e.name().as_ref() == "nd" && in_way => {
                     if let Ok(r) = attr(&e, "ref").parse::<u64>() {
                         refs.push(r);
                     }
                 }
-                Ok(Event::Empty(e)) if e.name().as_ref() == b"tag" && in_way => {
+                Ok(Event::Empty(e)) if e.name().as_ref() == "tag" && in_way => {
                     if attr(&e, "k") == "railway" {
                         match attr(&e, "v").as_str() {
                             "rail" => is_rail = true,
@@ -75,7 +75,7 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
                         }
                     }
                 }
-                Ok(Event::End(e)) if e.name().as_ref() == b"way" => {
+                Ok(Event::End(e)) if e.name().as_ref() == "way" => {
                     in_way = false;
                     if (is_rail || is_ferry) && refs.len() >= 2 {
                         for r in &refs {
@@ -97,7 +97,7 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
         let mut buf: Vec<u8> = Vec::with_capacity(1 << 16);
         loop {
             match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"node" => {
+                Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "node" => {
                     if let Ok(id) = attr(&e, "id").parse::<u64>() {
                         if needed.contains(&id) {
                             coord_map.insert(
@@ -321,9 +321,10 @@ pub fn astar_ferry(
 
 pub fn attr(e: &quick_xml::events::BytesStart, key: &str) -> String {
     for a in e.attributes().flatten() {
-        if a.key.as_ref() == key.as_bytes() {
-            return a
-                .unescape_value()
+        if a.key.as_ref() == key {
+            // Plain unescape, no attribute-value whitespace normalisation
+            // (what `unescape_value` did in quick-xml 0.38).
+            return quick_xml::escape::unescape(&a.value)
                 .map(std::borrow::Cow::into_owned)
                 .unwrap_or_default();
         }

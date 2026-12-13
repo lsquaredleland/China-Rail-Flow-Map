@@ -19,11 +19,12 @@ license = "MIT"
 serde = { version = "1.0", features = ["derive"] }
 # preserve_order: JSON objects keep insertion order, which the pack bytes rely on.
 serde_json = { version = "1.0", features = ["preserve_order"] }
-quick-xml = "0.38"
+quick-xml = "0.42"
 rayon = "1.12"
 osmpbf = "0.3"
-sha2 = "0.10"
-crfm-schedule = { path = "schedule" }
+sha2 = "0.11"
+# a version with the path, so cargo deny does not count it as a wildcard
+crfm-schedule = { path = "schedule", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
