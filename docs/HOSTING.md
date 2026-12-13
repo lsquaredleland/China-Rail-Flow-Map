@@ -1,6 +1,6 @@
 # Hosting: DNS, Cloudflare and Vercel
 
-**Status:** current (2026-10-27). Live at `https://minard.lsquared.cc`.
+**Status:** current (2026-12-13). Live at `https://minard.lsquared.cc` and `https://terminal.lsquared.cc` (the same deployment; the second opens in the terminal skin).
 
 How a request reaches the site, what each service is responsible for, and how
 to check or undo each piece.
@@ -16,9 +16,9 @@ visitor ──HTTPS──▶ Cloudflare edge ──HTTPS (Full strict)──▶ 
 |---|---|---|
 | Registrar | Cloudflare Registrar | Owns `lsquared.cc`; transfer lock, WHOIS privacy, auto-renew |
 | DNS | Cloudflare DNS | Answers for `lsquared.cc`, signed with DNSSEC |
-| Edge | Cloudflare proxy (orange cloud on `minard`) | TLS to visitors, HTTP → HTTPS, caches `/assets/*` |
+| Edge | Cloudflare proxy (orange cloud on `minard` and `terminal`) | TLS to visitors, HTTP → HTTPS, caches `/assets/*` |
 | Origin | Vercel project `cr-flow-map` (team `lsquareds-projects`) | Builds `web/` on pushes to `main`, serves the page and headers |
-| Analytics | Google Analytics 4, `G-Z5R7L1HYS1` | Loaded only on `minard.lsquared.cc` (`web/src/lib/analytics.ts`) |
+| Analytics | Google Analytics 4, `G-Z5R7L1HYS1` | Loaded only on the two production hosts (`PROD_HOSTS` in `web/src/lib/analytics.ts`) |
 
 Why Cloudflare is in front: the data pack is ~3–5 MB per visit and every pack
 file is content-hashed and `immutable`, so Cloudflare serves almost all bytes

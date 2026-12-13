@@ -179,8 +179,10 @@ if (!tpl.includes("__TERMINAL_CSS__")) {
 // Start from an empty dist/ so stale hashed files never accumulate.
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });
+// Dot entries (local tool state such as .omc) are never published.
 for (const f of readdirSync("public")) {
-  cpSync(`public/${f}`, `dist/${f}`, { recursive: true });
+  if (f.startsWith(".")) continue;
+  cpSync(`public/${f}`, `dist/${f}`, { recursive: true, filter: (src) => !/\/\.[^/]+$/.test(src) });
 }
 // Swap the unhashed packs the copy above brought along for hashed ones.
 for (const [f, hashed, bytes] of hashedAssets) {
