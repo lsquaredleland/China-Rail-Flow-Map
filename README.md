@@ -1,8 +1,25 @@
 # China Rail Flow Map · 中国铁路客流图
 
-An interactive, Minard-style animated flow map of trains departing and arriving across China's 102 busiest rail hubs — **11,248 scheduled passenger services** (running 23 Oct – 6 Nov 2026) over more than **50,000 km** of high-speed rail and even more conventional track, drawn with deck.gl (WebGL2); no map tile libraries and no API keys.
+An interactive, Minard-style animated flow map of trains departing and arriving across China's 102 busiest rail hubs: **11,248 scheduled passenger services** (running 23 Oct – 6 Nov 2026) over more than **50,000 km** of high-speed rail and even more conventional track, drawn with deck.gl (WebGL2); no map tile libraries and no API keys.
 
-**Live Demo:** [minard.lsquared.cc](https://minard.lsquared.cc/) · hosting (DNS, Cloudflare, Vercel): [`docs/HOSTING.md`](docs/HOSTING.md)
+## Live
+
+One build and one data pack, served on two hosts that differ only in the look a visit starts in:
+
+| URL | Opens in |
+|---|---|
+| **[minard.lsquared.cc](https://minard.lsquared.cc/)** | `paper`, the original look (light and dark) |
+| **[terminal.lsquared.cc](https://terminal.lsquared.cc/)** | `terminal`, a dark vector-terminal look with the CRT effect |
+
+Either host can show either skin with `?skin=paper` or `?skin=terminal` (see [URL parameters](#url-parameters)). Hosting (DNS, Cloudflare, Vercel) and why it is one build: [`docs/HOSTING.md`](docs/HOSTING.md). Skins: [`docs/SKINS.md`](docs/SKINS.md).
+
+| Paper: Guangzhou's outbound trains | Paper: national view |
+|---|---|
+| ![Paper skin, origin view of Guangzhou](docs/screenshots/paper-origin.jpg) | ![Paper skin, national view](docs/screenshots/paper-national.jpg) |
+| **Terminal: a selected city** | **Terminal: national view, lines by speed limit** |
+| ![Terminal skin, Shenzhen selected from Guangzhou](docs/screenshots/terminal-origin.jpg) | ![Terminal skin, national view](docs/screenshots/terminal-national.jpg) |
+| **Terminal: octilinear schematic (`?geom=octi`)** | |
+| ![Terminal skin on the octilinear schematic](docs/screenshots/terminal-schematic.jpg) | |
 
 ---
 
@@ -14,7 +31,24 @@ An interactive, Minard-style animated flow map of trains departing and arriving 
 - **8-Class Dynamic Filtering (`G, D, C, S, Z, T, K, 普`)**: Filter both the map and timetables by any combination of train classes; unavailable classes for the active origin or city pair are automatically disabled.
 - **2-Color HSR vs. Conventional Infrastructure Overlay**: Superimposes high-speed rail (`highspeed=yes` / `maxspeed >= 200 km/h`) and conventional rail centrelines over the proportional traffic bands.
 - **Three Interactive Histograms**: Filter the departures/arrivals table by **hour of day**, **journey distance**, or **journey duration**, with hover count readouts and class-filter highlight overlays.
+- **Skins over one data model**: the look is a swappable skin (`web/src/lib/skin`, one file per skin) and never changes the facts. `paper` draws lines coloured by volume and cities by fastest travel time; `terminal` colours lines by posted speed limit, draws box cities and angular chained lines with a faint glow, monospace capitals, and its own panel styling, which loads only for that skin.
+- **CRT look** (terminal default, `?fx=off` to turn off): a filmed-vector-display effect, red and green ghosts on every glyph and frame, bloom, scanlines and grain, with a GPU pass over the map.
+- **Octilinear schematic** (`?geom=octi`, or the Real / Schematic toggle in the terminal skin): the whole network redrawn at 0, 45 and 90 degrees like a metro map, built offline with LOOM's `octi` ([`docs/OCTI.md`](docs/OCTI.md)); trains, flows and tables run on it unchanged.
+- **Keyboard control**: arrows or W/A/S/D pan, + / - zoom (smooth, combinable), Shift+arrows scrub the 24h timeline.
 - **Staged Progressive Brotli Loading**: First paint transfers only the shared track geometry (`605 KB`) and active outbound map aggregates (`549 KB`) plus the lazily loaded deck.gl chunk (`233 KB`), streaming per-train tables, schedules and inbound flows in the background; the four national files (`1.8 MB`) load only on entering national mode.
+
+---
+
+## URL parameters
+
+| Parameter | Effect |
+|---|---|
+| `?skin=paper` / `?skin=terminal` | The skin (kept for the browser tab). Without it, the host decides: `terminal.lsquared.cc` starts in `terminal`, every other host in `paper`. |
+| `?theme=light` / `?theme=dark` | Day or night (paper only; terminal is dark only). |
+| `?fx=off` | Turns off the terminal skin's CRT look. |
+| `?geom=octi` | Draws the octilinear schematic instead of real track. |
+| `?national=1` | Opens the national view (every train on one 24h clock). |
+| `?city=Shenzhen&lat=…&lon=…&z=…` | Origin city and camera (kept in step with the map as you move). |
 
 ---
 
@@ -23,7 +57,9 @@ An interactive, Minard-style animated flow map of trains departing and arriving 
 ```text
 China-Rail-Flow-Map/
 ├── web/                  # React 19 + TypeScript + deck.gl 9.4 frontend (bundled with esbuild via node bundle.mjs)
-│   ├── src/              # Application, deck.gl renderer (components/map/deck), pure lib/, histograms, timetable views
+│   ├── src/              # Application, deck.gl renderer (components/map/deck), pure lib/, histograms, timetable views;
+│   │                     # lib/skin (the skins: paper, terminal), lib/geom (real vs schematic geometry),
+│   │                     # styles/skins/terminal (the terminal stylesheet, loaded only for that skin)
 │   ├── public/assets/    # the pre-built Brotli data pack (atlas-v2-*.json.br / .safetensors.br + china-outline.json.br)
 │   ├── tests/            # bun test (runs on the committed pack and samples)
 │   ├── tools/            # dev tooling: static server, screenshot diff, perf drivers, headless smoke (CI)
@@ -33,8 +69,10 @@ China-Rail-Flow-Map/
 │   ├── router/           # Corridor-v3 candidate path selector & speed/infrastructure scorer
 │   ├── filter/           # Fast PBF -> railway-only OSM XML extractor
 │   └── outline/          # National boundary polyline generator
+├── scripts/              # rebuild_pack.sh (one-command pack rebuild); octi/ (the offline schematic build, build.sh)
 ├── data/                 # Station gazetteers (ZH/EN), OSM station coordinates & corridor overrides
 └── docs/                 # PIPELINE.md (reproduction), PACK_FORMAT.md (tables container), HOSTING.md,
+                          # SKINS.md (skins decision record), OCTI.md (the schematic), screenshots/,
                           # THIN_CLIENT.md (pipeline/client split, partly built), research/ (routing evidence),
                           # history/ (finished plans, audits, reviews; DECKGL_MIGRATION.md holds the renderer
                           # decisions that code comments cite as C19, C23, D3, ...)
@@ -85,9 +123,9 @@ See [`docs/PIPELINE.md`](docs/PIPELINE.md) for the complete end-to-end data pipe
 
 The live site loads Google Analytics 4 and sends a few interaction events (`mode_switch`,
 `origin_select`, `direction_switch`, `animation_play`, `class_filter`, `train_open`,
-`train_isolate`, `ui_toggle`). It does so only on the production hostname, so local builds,
-tests and preview deployments load and send nothing; the ID and the host are at the top of
-`web/src/lib/analytics.ts`.
+`train_isolate`, `ui_toggle`). It does so only on the two production hostnames (one GA stream;
+reports can split by hostname), so local builds, tests and preview deployments load and send
+nothing; the ID and the hosts are at the top of `web/src/lib/analytics.ts`.
 
 ---
 
