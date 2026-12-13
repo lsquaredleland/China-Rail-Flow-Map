@@ -1,0 +1,64 @@
+/* Terminal skin: tokens. A dark vector-terminal look for data-skin="terminal"
+   (dark only): near-black ground, "cells" on 1px blue hairlines, a second
+   green hairline on outer frames, capitals in a monospace face (Noto Sans SC
+   for Chinese), soft blue labels over glowing amber values, amber fill for
+   pressed controls. The --t-* tokens are the skin's own; the rest re-point
+   the page tokens the paper rules read.
+
+   The files in this folder are concatenated in order (bundle.mjs
+   TERMINAL_CSS) into one stylesheet that loads only for this skin, after
+   paper's. Every rule is scoped to :root[data-skin="terminal"], so paper
+   never matches one (a test checks). Share Tech Mono is declared in the
+   page's Google Fonts link: a browser fetches a face only when text uses it,
+   so paper never downloads it. */
+:root[data-skin="terminal"] {
+  color-scheme: dark;
+  --t-ground: #04060C;
+  --t-cell: #070D1F;
+  --t-alt: #0A1228;
+  --t-hover: #0F1B3A;
+  --t-edge: #2A5CFF;
+  --t-frame: #8CD24A;
+  --t-ink: #FF8F40;
+  --t-soft: #8DA2CC;
+  --t-bright: #EAF2FF;
+  --t-active: #FFC21A;
+  --t-active-ink: #2A0E00;
+  --t-dim: #3A4A6E;
+  --t-dim-edge: #1C2A4E;
+  --t-cyan: #3FE6FF;
+  --t-yellow: #FFD43B;
+  --t-green: #7CF04A;
+  --t-glow: 0 0 6px rgba(255, 143, 64, 0.45);
+  --t-glow-bright: 0 0 8px rgba(234, 242, 255, 0.35);
+  --t-font: "Share Tech Mono", "Noto Sans SC", ui-monospace, monospace;
+  --t-ticks: repeating-linear-gradient(to right, var(--t-ink) 0 2px, transparent 2px 5px);
+  --t-ticks-dim: repeating-linear-gradient(to right, var(--t-dim) 0 2px, transparent 2px 5px);
+  /* the page tokens the paper rules read */
+  --paper: var(--t-ground);
+  --paper-deep: var(--t-cell);
+  --ink: var(--t-ink);
+  --ink-soft: var(--t-soft);
+  --rust: var(--t-ink);
+  --rust-dark: #C2410C;
+  --indigo: #7A5CFF;
+  --teal: var(--t-green);
+  --saffron: var(--t-yellow);
+  --rule: var(--t-dim-edge);
+  --context-grey: var(--t-dim-edge);
+  --panel: var(--t-cell);
+  --panel-edge: var(--t-edge);
+  --btn-bg: transparent;
+  --btn-on: var(--t-active);
+  --btn-on-ink: var(--t-active-ink);
+  --field: var(--t-ground);
+  --row-alt: var(--t-alt);
+  --row-hover: var(--t-hover);
+  --tooltip-bg: var(--t-ground);
+  --tooltip-ink: var(--t-bright);
+  --shadow-panel: none;
+  --shadow-pop: 0 0 0 1px var(--t-ground), 0 8px 24px rgba(0, 0, 0, 0.6);
+  --card-frame: var(--t-edge);
+  --card-time: var(--t-yellow);
+  --card-live: var(--t-cyan);
+}

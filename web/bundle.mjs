@@ -150,18 +150,31 @@ const CSS_ORDER = [
   "cards.css",
   "responsive.css",
 ];
+// A skin's own stylesheet: src/styles/skins/<skin>/*.css in this order, built
+// into one hashed dist/assets/<skin>.<hash8>.css that the pre-paint script
+// loads only for that skin (index.template.html, the __TERMINAL_CSS__ name).
+const TERMINAL_CSS = ["tokens.css", "base.css", "chrome.css", "panel.css", "timeline.css", "departures.css", "phone.css"];
 const cssOnDisk = readdirSync("src/styles").filter((f) => f.endsWith(".css"));
 const unlisted = cssOnDisk.filter((f) => !CSS_ORDER.includes(f));
 if (unlisted.length) {
   console.error("src/styles has files missing from CSS_ORDER in bundle.mjs:", unlisted.join(", "));
   process.exit(1);
 }
-const css = (
-  await esbuild.transform(
-    CSS_ORDER.map((f) => readFileSync(`src/styles/${f}`, "utf8")).join("\n"),
-    { loader: "css", minify: true },
-  )
-).code.trimEnd();
+const termOnDisk = readdirSync("src/styles/skins/terminal").filter((f) => f.endsWith(".css"));
+const termUnlisted = termOnDisk.filter((f) => !TERMINAL_CSS.includes(f));
+if (termUnlisted.length) {
+  console.error("src/styles/skins/terminal has files missing from TERMINAL_CSS in bundle.mjs:", termUnlisted.join(", "));
+  process.exit(1);
+}
+const minCss = async (files) =>
+  (await esbuild.transform(files.map((f) => readFileSync(f, "utf8")).join("\n"), { loader: "css", minify: true })).code.trimEnd();
+const css = await minCss(CSS_ORDER.map((f) => `src/styles/${f}`));
+const terminalCss = await minCss(TERMINAL_CSS.map((f) => `src/styles/skins/terminal/${f}`));
+const terminalCssName = `assets/terminal.${createHash("sha256").update(terminalCss).digest("hex").slice(0, 8)}.css`;
+if (!tpl.includes("__TERMINAL_CSS__")) {
+  console.error("template is missing the __TERMINAL_CSS__ stylesheet name");
+  process.exit(1);
+}
 
 // Start from an empty dist/ so stale hashed files never accumulate.
 rmSync("dist", { recursive: true, force: true });
@@ -178,12 +191,16 @@ for (const f of TOOLS_ONLY) rmSync(`dist/assets/${f}`, { force: true });
 // Hashed lazy chunks (deck.gl etc.).
 mkdirSync("dist/assets", { recursive: true });
 for (const o of chunkOuts) writeFileSync(`dist/${o.rel}`, o.contents);
+writeFileSync(`dist/${terminalCssName}`, terminalCss);
 // Content Security Policy as a <meta> tag: the two inline scripts (theme
 // bootstrap, the entry bundle) are allowed by their SHA-256 hashes, so no other
 // inline script can run. deck.gl's loaders start workers from blob: URLs. The
 // Google hosts are the ones GA4 documents. frame-ancestors only works as a
 // header, so it is in vercel.json.
-let html = tpl.replace("/*__CSS__*/", () => css).replace("/*__BUNDLE__*/", () => js);
+let html = tpl
+  .replace("/*__CSS__*/", () => css)
+  .replace("__TERMINAL_CSS__", () => terminalCssName)
+  .replace("/*__BUNDLE__*/", () => js);
 const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 if (inlineScripts.length !== 2) {
   console.error(`expected 2 inline scripts for the CSP hashes, found ${inlineScripts.length}`);

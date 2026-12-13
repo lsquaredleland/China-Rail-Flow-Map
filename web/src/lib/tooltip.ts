@@ -2,6 +2,7 @@
 import type {
   AtlasData,
   CityPointVM,
+  DecodedAtlas,
   DestVM,
   Direction,
   DistUnit,
@@ -15,8 +16,9 @@ import {
   sourceRows,
   stationRows,
 } from "./format";
-import { palette, rampColor } from "./palette";
+import { rampColor } from "./palette";
 import { stationLabel } from "./geo";
+import type { MapStyle } from "./skin";
 
 interface TooltipInput {
   data: AtlasData;
@@ -24,27 +26,30 @@ interface TooltipInput {
   direction: Direction;
   distUnit: DistUnit;
   panelDest: CityPointVM | null;
-  dark: boolean;
+  /** The resolved map style (skin × mode). */
+  style: MapStyle;
   /** The hovered section is the Qiongzhou Strait ferry corridor. */
   ferry: boolean;
   /** The hovered section's OSM line names `[name, name:en]`. */
   lines?: [string, string][];
-  /** The hovered section's signed speed limit, km/h. */
+  /** The hovered section's posted speed limit, km/h. */
   speed?: number;
 }
 
-/** Flow section `s`'s OSM line names and speed limit: national flows and
-    the outbound view index `sections`, the inbound view `in_sections`. */
+/** Flow section `s`'s OSM line names and posted speed limit (undefined when
+    untagged): national flows and the outbound view index `sections` / `sec`,
+    the inbound view `in_sections` / `inSec`. */
 export function sectionInfo(
-  data: AtlasData,
+  atlas: Pick<DecodedAtlas, "data" | "sec" | "inSec">,
   view: { national?: boolean; direction: Direction },
   s: number,
 ): { lines: [string, string][]; speed?: number } {
-  const sec = (view.national || view.direction === "out" ? data.sections : data.in_sections)[s];
-  const names = data.lines ?? [];
+  const out = view.national || view.direction === "out";
+  const sec = (out ? atlas.data.sections : atlas.data.in_sections)[s];
+  const names = atlas.data.lines ?? [];
   return {
     lines: (sec?.l ?? []).map((i) => names[i]).filter((n) => n !== undefined),
-    speed: sec?.v,
+    speed: (out ? atlas.sec : atlas.inSec).speed[s] || undefined,
   };
 }
 
@@ -108,7 +113,7 @@ function cityCardHtml(c: CityPointVM, t: TooltipInput): string {
   const fastest = (c as DestVM | SrcVM).fastest;
   const swatch =
     fastest > 0
-      ? "<i class='cc-swatch' style='background:" + rampColor(fastest, palette(t.dark)) + "'></i>"
+      ? "<i class='cc-swatch' style='background:" + rampColor(fastest, t.style.pal) + "'></i>"
       : "";
   return (
     cityTitleHtml(c) +
@@ -198,8 +203,9 @@ export function tooltipHtml(hit: Hit, t: TooltipInput): string {
     html = natCityCardHtml(data.city_table[hit.idx], hit.dep, hit.arr);
   } else if (hit.kind === "train") {
     const tr = hit.train;
+    const ink = t.style.ink;
     const isHighSpeed = tr.cls === "G" || tr.cls === "D" || tr.cls === "C";
-    const badgeColor = isHighSpeed ? "#F59E0B" : "#0284C7";
+    const badgeColor = isHighSpeed ? ink.badgeHs.css : ink.badgeConv.css;
     const fromDisplay =
       tr.fromStationEn && tr.fromStationEn !== tr.fromStation
         ? `${esc(tr.fromStation)} <span style='font-size:11px;font-weight:400;opacity:0.8;'>(${esc(tr.fromStationEn)})</span>`
@@ -215,18 +221,18 @@ export function tooltipHtml(hit: Hit, t: TooltipInput): string {
 
     html =
       "<div class='t-title' style='display:flex;align-items:center;gap:6px;margin-bottom:6px;'>" +
-      `<span style='background:${badgeColor};color:#fff;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;font-family:monospace;'>${esc(tr.code)}</span>` +
+      `<span style='background:${badgeColor};color:${ink.badgeText.css};padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;font-family:monospace;'>${esc(tr.code)}</span>` +
       `<span style='font-size:13px;font-weight:600;'>${fromDisplay} &rarr; ${toDisplay}</span>` +
       "</div>" +
       (tr.isDwelling
         ? (tr.dwellStatus === "origin"
-          ? `<div style='font-size:12px;color:#F59E0B;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName} &middot; ${esc(tr.dwellDetail || "")}</div>`
+          ? `<div style='font-size:12px;color:${ink.statusDwell.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName} &middot; ${esc(tr.dwellDetail || "")}</div>`
           : tr.dwellStatus === "dest"
-            ? `<div style='font-size:12px;color:#10B981;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🏁</span> Arrived at ${dwellName} &middot; Final Stop</div>`
-            : `<div style='font-size:12px;color:#F59E0B;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName}${tr.dwellDetail ? ` &middot; ${esc(tr.dwellDetail)}` : ""}</div>`)
+            ? `<div style='font-size:12px;color:${ink.statusArrived.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🏁</span> Arrived at ${dwellName} &middot; Final Stop</div>`
+            : `<div style='font-size:12px;color:${ink.statusDwell.css};font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:4px;'><span>🛑</span> Boarding at ${dwellName}${tr.dwellDetail ? ` &middot; ${esc(tr.dwellDetail)}` : ""}</div>`)
         : "") +
       (tr.onChord
-        ? "<div style='font-size:12px;color:#9CA3AF;margin-bottom:6px;'>No track geometry on this leg (straight-line stand-in)</div>"
+        ? `<div style='font-size:12px;color:${ink.statusMuted.css};margin-bottom:6px;'>No track geometry on this leg (straight-line stand-in)</div>`
         : "") +
       "<table style='width:100%;margin-bottom:4px;'>" +
       `<tr><td>Departure</td><td style='text-align:right'><b>${esc(tr.depTime)}</b></td></tr>` +

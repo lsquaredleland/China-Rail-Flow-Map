@@ -1,0 +1,164 @@
+/* Terminal skin: the city panel (title cell, headline, 2-column cell grid). */
+:root[data-skin="terminal"] #destPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0;
+  border: 1px solid var(--t-edge);
+  outline: 1px solid var(--t-frame);
+  outline-offset: 2px;
+  background: var(--t-cell);
+  box-shadow: none;
+}
+:root[data-skin="terminal"] .map-cards #destPanel { margin: 3px; }
+:root[data-skin="terminal"] #destBody { display: contents; }
+:root[data-skin="terminal"] .dp-actions {
+  position: static;
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  gap: 0;
+}
+:root[data-skin="terminal"] #destMin,
+:root[data-skin="terminal"] #destClose {
+  width: 34px;
+  height: auto;
+  align-self: stretch;
+  border: 0;
+  border-left: 1px solid var(--t-edge);
+  background: transparent;
+  color: var(--t-ink);
+  font-size: 16px;
+}
+:root[data-skin="terminal"] #destMin:hover,
+:root[data-skin="terminal"] #destClose:hover { background: var(--t-hover); color: var(--t-active); }
+:root[data-skin="terminal"] #destPanel .dp-badge {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  padding: 8px 12px 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--t-soft);
+}
+:root[data-skin="terminal"] #destPanel .dp-title {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 2px 12px 0;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: var(--t-bright);
+  text-shadow: var(--t-glow-bright);
+}
+:root[data-skin="terminal"] #destPanel .dp-sub {
+  grid-column: 1;
+  grid-row: 3;
+  margin: 0;
+  padding: 2px 12px 8px;
+  font-size: 12px;
+  color: var(--t-ink);
+}
+:root[data-skin="terminal"] #destBody > :not(.dp-badge, .dp-title, .dp-sub) {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] #destPanel .dp-title:last-of-type { padding-bottom: 8px; }
+:root[data-skin="terminal"] .dp-term { display: block; }
+:root[data-skin="terminal"] .dp-k { font-size: 11px; letter-spacing: 0.04em; color: var(--t-soft); }
+:root[data-skin="terminal"] .dp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] .dp-head-n { display: flex; flex-direction: column; gap: 2px; }
+:root[data-skin="terminal"] .dp-big {
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--t-ink);
+  text-shadow: 0 0 10px rgba(255, 143, 64, 0.5);
+}
+:root[data-skin="terminal"] .dp-head-split {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--t-ink);
+}
+:root[data-skin="terminal"] .dp-bar {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  margin: 8px 12px;
+  padding: 2px;
+  border: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] .dp-bar > span { flex-basis: 0; min-width: 0; }
+:root[data-skin="terminal"] .dp-bar-fast { background: var(--t-ticks); }
+:root[data-skin="terminal"] .dp-bar-conv { background: var(--t-ticks-dim); }
+:root[data-skin="terminal"] .dp-end { padding: 8px 12px; }
+:root[data-skin="terminal"] .dp-end-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--t-ink);
+}
+:root[data-skin="terminal"] .dp-bar.is-thin { display: block; height: 8px; margin: 4px 0 0; padding: 1px; }
+:root[data-skin="terminal"] .dp-bar-end {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(to right, var(--t-green) 0 2px, transparent 2px 5px);
+}
+:root[data-skin="terminal"] #destPanel table { display: block; width: auto; margin: 0; overflow: hidden; }
+:root[data-skin="terminal"] #destPanel tbody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 -1px -1px 0;
+}
+:root[data-skin="terminal"] #destPanel tr {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 12px;
+  border-right: 1px solid var(--t-edge);
+  border-bottom: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] #destPanel td,
+:root[data-skin="terminal"] #destPanel td:last-child {
+  padding: 0;
+  border: 0;
+  text-align: left;
+  font-size: 11px;
+  color: var(--t-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-skin="terminal"] #destPanel td:last-child {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--t-ink);
+  text-shadow: 0 0 6px rgba(255, 143, 64, 0.35);
+}
+:root[data-skin="terminal"] #destPanel td.accent-val { color: var(--t-yellow); }
+:root[data-skin="terminal"] #destPanel table.dp-has-head tr.dp-in-head { display: none; }
+:root[data-skin="terminal"] #destPanel .dp-link-row { margin: 0; padding: 0; }
+:root[data-skin="terminal"] #destPanel .dp-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  background: var(--t-active);
+  color: var(--t-active-ink);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+:root[data-skin="terminal"] #destPanel .dp-link:hover { background: var(--t-yellow); }
+:root[data-skin="terminal"] #destPanel .dp-link:focus-visible { outline: 1px solid var(--t-active-ink); outline-offset: -5px; }

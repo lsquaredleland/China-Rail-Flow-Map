@@ -5,7 +5,6 @@ import {
   isFerrySection,
   isTrainShown as modelIsTrainShown,
   natTrainVM,
-  stationR,
   stationZoomK,
   tooltipHtml,
   pickableChords,
@@ -50,6 +49,7 @@ function stationCandidates(M: MapCtx, px: number, py: number, cands: PickCandida
   const pd = P.current.panelDest;
   // A split city answers at each of its station dots (lib/closeups), still as the city.
   const cu = closeupOf(M);
+  const size = P.current.style.enc.nodeSize;
   for (let i = 0; i < pts.length; i++) {
     const c = pts[i];
     if (pd && c.idx !== pd.idx) continue;
@@ -58,7 +58,7 @@ function stationCandidates(M: MapCtx, px: number, py: number, cands: PickCandida
       const x = X(p.pos[0]),
         y = Y(p.pos[1]);
       if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
-      const radius = p.f >= 1 ? 14 * stationZoomK(stationR(c.trains), sk) : Math.max(8, splitRadius(14 * stationZoomK(stationR(c.trains), sk), p.f));
+      const radius = p.f >= 1 ? 14 * stationZoomK(size.radius(c.trains), sk) : Math.max(8, splitRadius(14 * stationZoomK(size.radius(c.trains), sk), p.f));
       const dx = px - x,
         dy = py - y;
       if (dx * dx + dy * dy > radius * radius) continue;
@@ -160,7 +160,7 @@ function pickNationalTrain(M: MapCtx, px: number, py: number): Hit | null {
   const o = i * 6;
   return {
     kind: "train",
-    train: natTrainVM(f.tl, atlas.data, data.schedules, q, a, f.buf[o], f.buf[o + 1], f.buf[o + 2], f.buf[o + 3]),
+    train: natTrainVM(f.tl, atlas, data.schedules, q, a, f.buf[o], f.buf[o + 1], f.buf[o + 2], f.buf[o + 3]),
   };
 }
 
@@ -242,9 +242,9 @@ export function showTooltip(M: MapCtx, hit: Hit, px: number, py: number) {
     direction: P.current.direction,
     distUnit: P.current.distUnit,
     panelDest: P.current.panelDest,
-    dark: P.current.dark,
+    style: P.current.style,
     ferry: hit.kind === "seg" && !!set && isFerrySection(set.bb, hit.s),
-    ...(hit.kind === "seg" ? sectionInfo(atlas.data, P.current, hit.s) : {}),
+    ...(hit.kind === "seg" ? sectionInfo(atlas, P.current, hit.s) : {}),
   });
   tooltip.innerHTML = html;
   // the section and city cards (lib/tooltip) open with a count row or a city title

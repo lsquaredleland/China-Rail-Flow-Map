@@ -101,6 +101,11 @@ const SQRT_KNEE = Math.sqrt(WIDTH_KNEE);
 export function flowUnits(n: number): number {
   return n <= WIDTH_KNEE ? n : WIDTH_KNEE + 2 * SQRT_KNEE * (Math.sqrt(n) - SQRT_KNEE);
 }
+/** A flow's width in common (map) units at the fit scale `fitScale`, times
+    `k` (the glow underlay's widthScale). */
+export function flowCommonWidth(n: number, fitScale: number, k = 1): number {
+  return (flowUnits(n) * WIDTH_K * k) / fitScale;
+}
 export function flowWidth(n: number, scale: number, fitScale: number): number {
   return Math.max(0.5, flowUnits(n) * WIDTH_K * (scale / fitScale));
 }
@@ -109,12 +114,12 @@ function rgbStr(c: [number, number, number]): string {
   return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
 }
 
-// Flow colour ramp (light scheme only): a section's stroke runs pale
-// salmon → mid red → deep crimson as t = sqrt(n / N) goes 0 → 1, where
-// N is the widest section of the origin currently on show — so the
-// busiest corridors read hottest and the ramp re-normalises on every
-// origin / direction switch. The dark scheme carries no stops and keeps
-// its single flat flow colour.
+// Flow colour ramp: a section's stroke follows the palette's flowStops as
+// t = sqrt(n / N) goes 0 → 1 (light: pale salmon → deep crimson; dark: deep
+// red → luminous red), where N is the widest section of the pass on show,
+// so the busiest corridors read hottest and the ramp re-normalises on every
+// origin / direction switch. A palette with no stops (or N = 0) draws the
+// flat `flow` colour.
 export function flowColor(n: number, maxN: number, pal: Palette): string {
   const stops = pal.flowStops;
   if (!stops.length || maxN <= 0) return pal.flow;
@@ -216,30 +221,4 @@ export function rgba(css: string, alpha = 1): RGBA {
   const out: RGBA = [r, g, b, Math.round(255 * a * alpha)];
   rgbaCache.set(key, out);
   return out;
-}
-
-/** The palette's CSS colours as RGBA tuples (the same values, one parse). */
-export function paletteRGBA(dark: boolean) {
-  const p = palette(dark);
-  return {
-    paper: rgba(p.paper),
-    network: rgba(p.network),
-    graticule: rgba(p.graticule),
-    flow: rgba(p.flow),
-    flowHi: rgba(p.flowHi),
-    chord: rgba(p.chord),
-    infraLine: rgba(p.infraLine),
-    infraHsr: rgba(p.infraHsr),
-    infraConv: rgba(p.infraConv),
-    dot: rgba(p.dot),
-    dotEdge: rgba(p.dotEdge),
-    label: rgba(p.label),
-    labelHalo: rgba(p.labelHalo),
-    origin: rgba(p.origin),
-    outline: rgba(p.outline),
-    dashLine: rgba(p.dashLine),
-    landFill: rgba(p.landFill),
-    /** Dashed Qiongzhou ferry crossing (hard-coded in the Canvas network layer). */
-    ferry: rgba(dark ? "#38BDF8" : "#0284C7"),
-  };
 }

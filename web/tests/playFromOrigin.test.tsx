@@ -5,6 +5,9 @@ import { buildTrainBuffers } from "../src/components/map/deck/layers/trains";
 import { nationalRings } from "../src/components/map/deck/layers/national";
 import type { ActiveTrainVM } from "../src/types";
 
+import { mapStyle } from "../src/lib";
+const PAPER = mapStyle("paper", "light");
+
 describe("play from origin", () => {
   test("enables the animation, sets the clock to the departure, then plays", () => {
     const calls: string[] = [];
@@ -31,7 +34,7 @@ describe("isolated train dwelling at a station", () => {
     }) as ActiveTrainVM;
 
   test("the stop rings are above the faded isolation ring and larger than it", () => {
-    const rings = buildTrainBuffers([train(true)], 100, "G1", null, null).rings;
+    const rings = buildTrainBuffers([train(true)], 100, "G1", null, null, PAPER).rings;
     expect(rings).toHaveLength(3);
     const [iso, inner, outer] = rings;
     expect(iso.col[3]).toBeLessThan(255); // the isolation ring steps back
@@ -40,7 +43,7 @@ describe("isolated train dwelling at a station", () => {
     expect(inner.col[3]).toBe(255);
   });
   test("moving, the isolation ring is as before", () => {
-    const rings = buildTrainBuffers([train(false)], 100, "G1", null, null).rings;
+    const rings = buildTrainBuffers([train(false)], 100, "G1", null, null, PAPER).rings;
     expect(rings).toHaveLength(1);
     expect(rings[0].r).toBe(9);
     expect(rings[0].col[3]).toBe(255);
@@ -53,7 +56,7 @@ describe("isolated train dwelling at a station", () => {
     } as never;
     const tl = { tIdx: Int32Array.of(0), cls: Uint8Array.of(0) } as never;
     const atlas = { data: { train_table: [{ code: "G1" }] } } as never;
-    const [layer] = nationalRings(f, tl, atlas, { hover: null, selected: null, isolated: "G1" });
+    const [layer] = nationalRings(f, tl, atlas, { hover: null, selected: null, isolated: "G1" }, PAPER);
     expect((layer.props.data as unknown[]).length).toBe(3);
   });
 });
