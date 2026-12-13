@@ -23,7 +23,8 @@ quick-xml = "0.42"
 rayon = "1.12"
 osmpbf = "0.3"
 sha2 = "0.11"
-crfm-schedule = { path = "schedule" }
+# a version with the path, so cargo deny does not count it as a wildcard
+crfm-schedule = { path = "schedule", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
