@@ -152,44 +152,58 @@ const CSS_ORDER = [
   "cards.css",
   "responsive.css",
 ];
-// A skin's own stylesheet: src/styles/skins/<skin>/*.css in this order, built
-// into one hashed dist/assets/<skin>.<hash8>.css that the pre-paint script
-// loads only for that skin (index.template.html, the __TERMINAL_CSS__ name).
-const TERMINAL_CSS = [
-  "tokens.css",
-  "base.css",
-  "chrome.css",
-  "panel.css",
-  "timeline.css",
-  "departures.css",
-  "phone.css",
-  "crt.css",
-];
+// The skin manifest (src/lib/skin/manifest.ts) and the pre-paint table
+// writer (prepaint.ts), bundled for Node and imported here.
+const skinMod = await esbuild.build({
+  stdin: {
+    contents: 'export { SKIN_MANIFEST } from "./manifest"; export { fillSkinTables } from "./prepaint";',
+    resolveDir: "src/lib/skin",
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+});
+const { SKIN_MANIFEST, fillSkinTables } = await import(
+  "data:text/javascript;base64," + Buffer.from(skinMod.outputFiles[0].text).toString("base64")
+);
 const cssOnDisk = readdirSync("src/styles").filter((f) => f.endsWith(".css"));
 const unlisted = cssOnDisk.filter((f) => !CSS_ORDER.includes(f));
 if (unlisted.length) {
   console.error("src/styles has files missing from CSS_ORDER in bundle.mjs:", unlisted.join(", "));
   process.exit(1);
 }
-const termOnDisk = readdirSync("src/styles/skins/terminal").filter((f) => f.endsWith(".css"));
-const termUnlisted = termOnDisk.filter((f) => !TERMINAL_CSS.includes(f));
-if (termUnlisted.length) {
-  console.error(
-    "src/styles/skins/terminal has files missing from TERMINAL_CSS in bundle.mjs:",
-    termUnlisted.join(", "),
-  );
-  process.exit(1);
+// A skin's own stylesheet: src/styles/skins/<id>/*.css in the manifest's
+// `css` order, built into one hashed dist/assets/<id>.<hash8>.css that the
+// pre-paint script loads only for that skin. Every folder must belong to a
+// skin with `css`, and every .css file in it must be listed.
+for (const d of readdirSync("src/styles/skins", { withFileTypes: true })) {
+  if (d.isDirectory() && !SKIN_MANIFEST[d.name]?.css) {
+    console.error(`src/styles/skins/${d.name} is not the css folder of a skin in src/lib/skin/manifest.ts`);
+    process.exit(1);
+  }
 }
 const minCss = async (files) =>
   (
     await esbuild.transform(files.map((f) => readFileSync(f, "utf8")).join("\n"), { loader: "css", minify: true })
   ).code.trimEnd();
 const css = await minCss(CSS_ORDER.map((f) => `src/styles/${f}`));
-const terminalCss = await minCss(TERMINAL_CSS.map((f) => `src/styles/skins/terminal/${f}`));
-const terminalCssName = `assets/terminal.${createHash("sha256").update(terminalCss).digest("hex").slice(0, 8)}.css`;
-if (!tpl.includes("__TERMINAL_CSS__")) {
-  console.error("template is missing the __TERMINAL_CSS__ stylesheet name");
-  process.exit(1);
+const skinCss = {};
+for (const [id, { css: files }] of Object.entries(SKIN_MANIFEST)) {
+  if (!files) continue;
+  const dir = `src/styles/skins/${id}`;
+  const onDisk = readdirSync(dir).filter((f) => f.endsWith(".css"));
+  const missing = onDisk.filter((f) => !files.includes(f));
+  const absent = files.filter((f) => !onDisk.includes(f));
+  if (missing.length || absent.length) {
+    if (missing.length)
+      console.error(`${dir} has files missing from its css list in the manifest:`, missing.join(", "));
+    if (absent.length) console.error(`the manifest lists files ${dir} does not have:`, absent.join(", "));
+    process.exit(1);
+  }
+  const text = await minCss(files.map((f) => `${dir}/${f}`));
+  skinCss[id] = { name: `assets/${id}.${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`, text };
 }
 
 // Start from an empty dist/ so stale hashed files never accumulate.
@@ -209,15 +223,16 @@ for (const f of TOOLS_ONLY) rmSync(`dist/assets/${f}`, { force: true });
 // Hashed lazy chunks (deck.gl etc.).
 mkdirSync("dist/assets", { recursive: true });
 for (const o of chunkOuts) writeFileSync(`dist/${o.rel}`, o.contents);
-writeFileSync(`dist/${terminalCssName}`, terminalCss);
+for (const { name, text } of Object.values(skinCss)) writeFileSync(`dist/${name}`, text);
 // Content Security Policy as a <meta> tag: the two inline scripts (theme
-// bootstrap, the entry bundle) are allowed by their SHA-256 hashes, so no other
+// bootstrap, the entry bundle) are allowed by their SHA-256 hashes, taken
+// after every substitution above, so no other
 // inline script can run. deck.gl's loaders start workers from blob: URLs. The
 // Google hosts are the ones GA4 documents. frame-ancestors only works as a
 // header, so it is in vercel.json.
-let html = tpl
+// The pre-paint skin tables first, while the template is still only itself.
+let html = fillSkinTables(tpl, (id) => skinCss[id].name)
   .replace("/*__CSS__*/", () => css)
-  .replace("__TERMINAL_CSS__", () => terminalCssName)
   .replace("/*__BUNDLE__*/", () => js);
 const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 if (inlineScripts.length !== 2) {

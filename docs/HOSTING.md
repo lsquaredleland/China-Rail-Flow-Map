@@ -112,9 +112,9 @@ the default skin.** Not a second branch or a second Vercel project.
   files and always agree on the numbers. Every merge to `main` ships both, and
   a data rebuild updates both at once.
 - `terminal.lsquared.cc` is a second domain on the same Vercel project and
-  serves the same deployment. `HOST_SKINS` in `web/src/lib/skin/registry.ts`
-  (mirrored by the pre-paint script in `web/index.template.html`, tested
-  against it) makes `terminal` its default skin. `?skin=` and the skin kept for
+  serves the same deployment. Its entry in the terminal skin's `hosts` in
+  `web/src/lib/skin/manifest.ts` (read by `HOST_SKINS` in the app and written
+  into the pre-paint script by the build) makes `terminal` its default skin. `?skin=` and the skin kept for
   the tab still win, so `?skin=paper` works there too.
 - The terminal stylesheet and the CRT effect load only when that skin is
   active, so paper visitors don't download them.
@@ -162,8 +162,8 @@ bandwidth cost stays about the same.
 ## If the domain or host changes
 
 1. `PROD_HOSTS` in `web/src/lib/analytics.ts` (otherwise analytics stops), and
-   `HOST_SKINS` in `web/src/lib/skin/registry.ts` plus `HOSTS` in the pre-paint
-   script for the terminal host.
+   the terminal skin's `hosts` in `web/src/lib/skin/manifest.ts` for the
+   terminal host.
 2. `og:url`, `og:image`, `twitter:*` in `web/index.template.html`.
 3. The redirect in `web/vercel.json`, the README link and the GitHub repo
    homepage.

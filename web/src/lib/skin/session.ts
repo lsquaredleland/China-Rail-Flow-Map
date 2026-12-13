@@ -1,9 +1,11 @@
 /* Who this page load is: its skin, screen effect and geometry, fixed for the
    page's life, and the mode it starts in. Pure functions of the URL query,
    the stored choices and the hostname; useUrlState calls them with the real window and
-   storage. The pre-paint script in index.template.html mirrors them so the
-   first paint already has the right data-skin, data-theme and data-fx (a test
-   runs both on the same inputs). */
+   storage. The skins' modes, effects and hosts come from the manifest
+   (manifest.ts, via registry.ts). The pre-paint script in index.template.html
+   mirrors these functions, with its skin tables generated from the same
+   manifest (prepaint.ts), so the first paint already has the right data-skin,
+   data-theme and data-fx (a test runs both on the same inputs). */
 import { SKINS, hostSkin, parseSkin } from "./registry";
 import type { Fx, Geom, Mode, SkinId } from "./types";
 

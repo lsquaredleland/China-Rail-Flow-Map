@@ -27,6 +27,8 @@ import {
   stationR,
 } from "../src/lib";
 import type { Mode, SkinId } from "../src/lib";
+import { SKIN_MANIFEST } from "../src/lib/skin/manifest";
+import { fillSkinTables } from "../src/lib/skin/prepaint";
 import { HOST_SKINS, SKINS, hostSkin } from "../src/lib/skin/registry";
 
 const MODES: Mode[] = ["light", "dark"];
@@ -219,10 +221,12 @@ describe("session", () => {
     expect(requestedMode("?theme=bogus", "bogus", false)).toBe("light");
   });
 
-  /* The pre-paint script in index.template.html, run on a fake window: it must
+  /* The pre-paint script in index.template.html, with its skin tables filled
+     in from the manifest as bundle.mjs does, run on a fake window: it must
      pick the same skin, mode and effect as resolveSession + requestedMode +
      resolveMode. */
-  const html = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
+  const cssHref = (id: SkinId) => `assets/${id}.css`;
+  const html = fillSkinTables(readFileSync(new URL("../index.template.html", import.meta.url), "utf8"), cssHref);
   const body = /<script>\s*([\s\S]*?)<\/script>/.exec(html)![1];
   const prePaint = (search: string, store: Record<string, string>, prefersDark: boolean, hostname = "") => {
     const attrs: Record<string, string> = {};
@@ -242,8 +246,8 @@ describe("session", () => {
       "data-skin": skin,
       "data-theme": mode,
       ...(fx ? { "data-fx": fx } : {}),
-      // the skin's own stylesheet (bundle.mjs writes its hashed name)
-      ...(skin === "terminal" ? { written: '<link rel="stylesheet" href="__TERMINAL_CSS__" />' } : {}),
+      // the skin's own stylesheet (bundle.mjs passes its hashed name)
+      ...(SKIN_MANIFEST[skin].css ? { written: `<link rel="stylesheet" href="${cssHref(skin)}" />` } : {}),
     };
   };
   const searches = [
