@@ -6,6 +6,7 @@
 import type { InMapData, OutMapData, SharedData } from "../../types";
 import { requireFmt } from "../decode";
 import type { Columns } from "../decode";
+import { FLOW_CLASSES } from "../origin";
 import { CALL, DEP, IN_CALL } from "./columns";
 
 type Obj = Record<string, unknown>;
@@ -49,10 +50,23 @@ const SHARED_TABLES = [
   "throats",
 ] as const;
 
-/** Throw a FmtError unless `d` is an atlas-v2-shared.json: every table present. */
+/** Throw a FmtError unless `d` is an atlas-v2-shared.json: every table
+    present, track lengths for every section and throat, the ferry facts,
+    and the class buckets in the order the client labels them. */
 export function requireShared(d: unknown, url: string): asserts d is SharedData {
   const o = header(d, url);
   if (!arrays(o, SHARED_TABLES)) fail(url, `shared pack needs ${SHARED_TABLES.join(", ")}`);
+  const len = (k: string) => (o[k] as unknown[]).length;
+  const ferry = o["ferry"];
+  const lengthsOk =
+    arrays(o, ["sec_cum", "thr_cum"]) && len("sec_cum") === len("sections") && len("thr_cum") === len("throats");
+  if (!lengthsOk) fail(url, "shared pack needs sec_cum and thr_cum, one per section and throat");
+  if (!isObj(ferry) || !arrays(ferry, ["sections", "in_sections", "network"])) {
+    fail(url, "shared pack needs ferry {sections, in_sections, network}");
+  }
+  if (JSON.stringify(o["class_buckets"]) !== JSON.stringify(FLOW_CLASSES)) {
+    fail(url, `shared pack class_buckets must be ${FLOW_CLASSES.join(" ")}`);
+  }
 }
 
 /** `origins`: a non-empty array of objects that each carry `keys` as arrays. */
@@ -64,12 +78,12 @@ function requireOrigins(o: Obj, keys: readonly string[], url: string): void {
 
 /** Throw a FmtError unless `d` is an atlas-v2-out-map.json. */
 export function requireOutMap(d: unknown, url: string): asserts d is OutMapData {
-  requireOrigins(header(d, url), ["dests", "flows", "chords"], url);
+  requireOrigins(header(d, url), ["dests", "flows", "chords", "crow_km"], url);
 }
 
 /** Throw a FmtError unless `d` is an atlas-v2-in-map.json. */
 export function requireInMap(d: unknown, url: string): asserts d is InMapData {
-  requireOrigins(header(d, url), ["srcs", "in_flows"], url);
+  requireOrigins(header(d, url), ["srcs", "in_flows", "in_crow_km"], url);
 }
 
 /** Throw a FmtError unless `t` is the `pack` tables file ("out-tables" or

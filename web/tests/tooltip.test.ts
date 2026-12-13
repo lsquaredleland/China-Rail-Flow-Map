@@ -12,7 +12,7 @@ const gold = golden as Record<string, string>;
 
 for (const c of cases()) {
   test(`tooltip: ${c.name}`, () => {
-    const ferry = c.hit.kind === "seg" && !!c.set && isFerrySection(c.set.bb, c.hit.s);
+    const ferry = c.hit.kind === "seg" && !!c.set && isFerrySection(c.set, c.hit.s);
     const html = tooltipHtml(c.hit, {
       data: pack().atlas.data,
       cur: c.cur,

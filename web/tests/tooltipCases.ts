@@ -36,7 +36,7 @@ export function cases(): Case[] {
   const sec = atlas.sec;
   let ferry = -1;
   for (let s = 0; s < sec.len.length; s++)
-    if (isFerrySection(sec.bb, s)) {
+    if (isFerrySection(sec, s)) {
       ferry = s;
       break;
     }

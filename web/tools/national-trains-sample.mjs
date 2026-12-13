@@ -3,8 +3,9 @@
 // so `bun test` runs without the full file (it is staged, not in
 // public/assets, until the owner swaps it in). Kept: every 10th train, every
 // train whose path uses an `extra` piece, every train with chord legs; the
-// other trains' paths and stop lists become [] (= not national). `extra` and
-// the file header are kept whole, `on_sec` only for the kept pieces' trains.
+// other trains' paths and stop lists become [] (= not national). `extra`, its
+// `extra_cum` and the file header are kept whole, `on_sec` only for the kept
+// pieces' trains.
 // usage: node tools/national-trains-sample.mjs <atlas-v2-national-trains.json.br>
 import fs from "node:fs";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
@@ -28,6 +29,7 @@ const out = {
   chords: d.chords.filter((c) => keep(c[0])),
   extra: d.extra,
   on_sec: d.on_sec,
+  extra_cum: d.extra_cum,
 };
 const dst = new URL("../tests/fixtures/national-trains-sample.json.br", import.meta.url);
 fs.mkdirSync(new URL(".", dst), { recursive: true });

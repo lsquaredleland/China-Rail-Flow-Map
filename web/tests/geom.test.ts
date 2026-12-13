@@ -55,6 +55,9 @@ function tiny(): { shared: SharedData; octi: OctiPack } {
     network: ["N1", "N2"],
     throats: ["T"],
     extra: ["X"],
+    sec_cum: [[0]],
+    thr_cum: [[0]],
+    extra_cum: [[0]],
     station_pt: [[100.5, 30.5], null],
     city_pt: [[100.4, 30.4]],
     origin_pt: [[100.4, 30.4]],
@@ -107,12 +110,15 @@ describe("geomOcti", () => {
     expect(s.in_sections[0].g).toBe("I");
     expect(s.network).toEqual(["N1", "N2"]);
     expect(s.throats).toEqual(["T"]);
+    expect([s.sec_cum, s.thr_cum]).toEqual([[[0]], [[0]]]); // the schematic's own lengths
+    expect(s.ferry).toEqual({ sections: [], in_sections: [], network: [] }); // no water leg
     expect(s.station_table[0].pt).toEqual([100.5, 30.5]);
     expect(s.station_table[1]).toBe(shared.station_table[1]); // null: kept
     expect(s.city_table[0]).toEqual({ ...shared.city_table[0], pt: [100.4, 30.4] });
     expect(shared.sections[0].g).toBe("_seK_gsR"); // input untouched
     const t = applyOctiTrains({ extra: ["x"] } as NationalTrainsPack, octi);
     expect(t.extra).toEqual(["X"]);
+    expect(t.extra_cum).toEqual([[0]]);
   });
 
   test("applyOctiOrigins: origin i takes origin_pt[i]", () => {
@@ -127,6 +133,7 @@ describe("geomOcti", () => {
     const { shared, octi } = tiny();
     expect(() => requireOcti({ ...octi, build: { a: 2 } }, shared)).toThrow(/does not match/);
     expect(() => requireOcti({ ...octi, n_sec: 2 }, shared)).toThrow(/does not match/);
+    expect(() => requireOcti({ ...octi, sec_cum: [] }, shared)).toThrow(/does not match/);
     expect(() => applyOctiTrains({ extra: [] } as unknown as NationalTrainsPack, octi)).toThrow(/national trains/);
   });
 

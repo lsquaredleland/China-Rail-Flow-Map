@@ -9,7 +9,8 @@ import { getSecGeometry, prepTrainPath, trainSpeedFrac } from "./timeline";
 
 /** Throw a FmtError unless `d` is a national trains file for a shared pack
     with `nSec` sections, `nThr` throats and `nTrains` train_table rows: same
-    `fmt`, same id bases, one path and stop list per train. */
+    `fmt`, same id bases, one path and stop list per train, track lengths
+    for every extra piece. */
 export function requireNationalTrains(
   d: NationalTrainsPack,
   nSec: number,
@@ -26,7 +27,9 @@ export function requireNationalTrains(
     Array.isArray(d.stop_pos) &&
     d.stop_pos.length === nTrains &&
     Array.isArray(d.chords) &&
-    Array.isArray(d.extra);
+    Array.isArray(d.extra) &&
+    Array.isArray(d.extra_cum) &&
+    d.extra_cum.length === d.extra.length;
   if (ok) return;
   const msg = `${url}: national trains do not match the shared pack (${nSec} sections, ${nThr} throats, ${nTrains} trains); rebuild the data pack`;
   const err = new Error(msg);
@@ -35,16 +38,20 @@ export function requireNationalTrains(
 }
 
 /** `out` is the national trains pack; only its `paths`, `stop_pos`, `chords`
-    and (optional) `extra` are read. */
+    and (optional) `extra` with its `extra_cum` are read. */
 export function buildNational(
   atlas: DecodedAtlas,
-  out: Pick<NationalTrainsPack, "paths" | "stop_pos" | "chords"> & { extra?: string[] },
+  out: Pick<NationalTrainsPack, "paths" | "stop_pos" | "chords"> & { extra?: string[]; extra_cum?: number[][] },
   sched: SchedulesData["schedules"] | undefined = atlas.schedules,
 ): NationalTimeline {
   const trainTable = atlas.data.train_table;
   const chordMap = new Map(out.chords);
   // Ids past the shared throats are the file's extra pieces: one throat set.
-  const thr = out.extra?.length ? decodeSet([...(atlas.data.throats || []), ...out.extra]) : atlas.thr;
+  const thr = out.extra?.length
+    ? decodeSet([...(atlas.data.throats || []), ...out.extra], undefined, undefined, {
+        cum: [...atlas.data.thr_cum, ...(out.extra_cum ?? [])],
+      })
+    : atlas.thr;
   const geo = { sec: atlas.sec, thr };
   const nT = out.paths.length;
   const skipped = { emptyPath: 0, noStops: 0, schedMismatch: 0, badTime: 0 };

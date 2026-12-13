@@ -7,7 +7,7 @@ Start with [`../AGENTS.md`](../AGENTS.md) (how to work here) and [`DECISIONS.md`
 | Doc | What it covers |
 |---|---|
 | [`PIPELINE.md`](PIPELINE.md) | Reproducing the data pack end to end: OSM extraction, corridor routing, atlas, atlaspack, the audit. |
-| [`PACK_FORMAT.md`](PACK_FORMAT.md) | The safetensors tables container in the pack. |
+| [`PACK_FORMAT.md`](PACK_FORMAT.md) | The safetensors tables container in the pack, the shared tables and the geometry facts the client reads (track lengths, ferry, row distances). |
 | [`HOSTING.md`](HOSTING.md) | DNS, Cloudflare and Vercel for both hosts; checks and undo steps. |
 | [`SKINS.md`](SKINS.md) | Skins (paper, terminal): rules, URL parameters, CSS loading. |
 | [`OCTI.md`](OCTI.md) | The octilinear schematic and its offline build. |

@@ -60,12 +60,27 @@ describe("pack guards", () => {
     fmtError(() => requireShared(rest, "x"), /shared pack needs/);
   });
 
+  test("shared: rejects a stale pack without the geometry facts or the class order", () => {
+    const sh = pack().shared;
+    const { sec_cum: _, ...noCum } = sh;
+    fmtError(() => requireShared(noCum, "x"), /sec_cum and thr_cum/);
+    fmtError(() => requireShared({ ...sh, thr_cum: sh.thr_cum.slice(1) }, "x"), /sec_cum and thr_cum/);
+    const { ferry: __, ...noFerry } = sh;
+    fmtError(() => requireShared(noFerry, "x"), /ferry/);
+    fmtError(() => requireShared({ ...sh, class_buckets: ["D", "G"] }, "x"), /class_buckets/);
+  });
+
   test("maps: reject missing or empty origins and a missing origin field", () => {
     fmtError(() => requireOutMap({ fmt: 6 }, "x"), /every origin needs/);
     fmtError(() => requireOutMap({ fmt: 6, origins: [] }, "x"), /every origin needs/);
     fmtError(() => requireOutMap({ fmt: 6, origins: [{ dests: [], flows: [] }] }, "x"), /every origin needs/);
     fmtError(() => requireInMap({ fmt: 6, origins: [{ srcs: [] }] }, "x"), /every origin needs/);
-    expect(() => requireInMap({ fmt: 6, origins: [{ srcs: [], in_flows: [] }] }, "x")).not.toThrow();
+    fmtError(
+      () => requireOutMap({ fmt: 6, origins: [{ dests: [], flows: [], chords: [] }] }, "x"),
+      /every origin needs dests, flows, chords, crow_km/,
+    );
+    fmtError(() => requireInMap({ fmt: 6, origins: [{ srcs: [], in_flows: [] }] }, "x"), /in_crow_km/);
+    expect(() => requireInMap({ fmt: 6, origins: [{ srcs: [], in_flows: [], in_crow_km: [] }] }, "x")).not.toThrow();
   });
 
   test("tables: reject the other direction, a missing column and a short column", () => {

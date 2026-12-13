@@ -34,6 +34,12 @@ export interface OctiPack {
   network: string[];
   throats: string[];
   extra: string[];
+  /** Cumulative track km at each point of each schematic section, throat and
+      extra piece (as the shared pack's `sec_cum`), measured on the schematic
+      points: the animation's distance space on this geometry. */
+  sec_cum: number[][];
+  thr_cum: number[][];
+  extra_cum: number[][];
   station_pt: ([number, number] | null)[];
   city_pt: [number, number][];
   /** One point per out-map origin (same order): its city's schematic point. */
@@ -67,6 +73,12 @@ export function requireOcti(o: OctiPack, shared: SharedData, url: string = OCTI_
     o.n_thr === shared.throats.length &&
     o.throats.length === o.n_thr &&
     o.extra.length === o.n_extra &&
+    Array.isArray(o.sec_cum) &&
+    o.sec_cum.length === o.n_sec &&
+    Array.isArray(o.thr_cum) &&
+    o.thr_cum.length === o.n_thr &&
+    Array.isArray(o.extra_cum) &&
+    o.extra_cum.length === o.n_extra &&
     o.n_station === shared.station_table.length &&
     o.station_pt.length === o.n_station &&
     o.n_city === shared.city_table.length &&
@@ -78,8 +90,9 @@ export function requireOcti(o: OctiPack, shared: SharedData, url: string = OCTI_
 }
 
 /** A copy of `shared` drawn on the schematic: section, in-section, network
-    and throat geometry, station and city points swapped; everything else
-    (ids, lines, speeds, tables) shared with the original. */
+    and throat geometry with their track lengths, station and city points
+    swapped; everything else (ids, lines, speeds, tables) shared with the
+    original. The schematic has no water leg (no ferry polylines). */
 export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
   return {
     ...shared,
@@ -87,6 +100,9 @@ export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
     in_sections: shared.in_sections.map((s, i) => ({ ...s, g: o.in_sections[i] })),
     network: o.network,
     throats: o.throats,
+    sec_cum: o.sec_cum,
+    thr_cum: o.thr_cum,
+    ferry: { sections: [], in_sections: [], network: [] },
     station_table: shared.station_table.map((t, i) => {
       const p = o.station_pt[i];
       return p ? { ...t, pt: p } : t;
@@ -105,7 +121,7 @@ export function applyOctiTrains(t: NationalTrainsPack, o: OctiPack, url: string 
     err.name = "FmtError";
     throw err;
   }
-  return { ...t, extra: o.extra };
+  return { ...t, extra: o.extra, extra_cum: o.extra_cum };
 }
 
 /** The origins (out-map) on the schematic, in place: origin i takes

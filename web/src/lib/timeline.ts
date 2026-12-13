@@ -23,32 +23,22 @@ interface SecGeometryCache {
 
 const secGeometryCache = new WeakMap<DecodedSet, SecGeometryCache>();
 
+/** The set's section lengths and cumulative km per point, from the pack's
+    `sec_cum` / `thr_cum` / `extra_cum` (the pipeline measures them on the
+    points as decoded here). A set without them is a stale pack. */
 export function getSecGeometry(secSet: DecodedSet): SecGeometryCache {
   const cached = secGeometryCache.get(secSet);
   if (cached) return cached;
-  const numSections = secSet.len.length;
-  const secLengths = new Float64Array(numSections);
-  const secCumLens: Float64Array[] = new Array(numSections);
-  for (let s = 0; s < numSections; s++) {
-    const off = secSet.off[s];
-    const cnt = secSet.len[s];
-    if (cnt <= 1) {
-      secLengths[s] = 0;
-      secCumLens[s] = new Float64Array(cnt);
-      continue;
-    }
-    const cum = new Float64Array(cnt);
-    let sum = 0;
-    for (let k = 0; k < cnt - 1; k++) {
-      const p0x = secSet.pts[off + k * 2];
-      const p0y = secSet.pts[off + k * 2 + 1];
-      const p1x = secSet.pts[off + (k + 1) * 2];
-      const p1y = secSet.pts[off + (k + 1) * 2 + 1];
-      sum += haversineKm([p0x, p0y], [p1x, p1y]);
-      cum[k + 1] = sum;
-    }
-    secLengths[s] = sum;
-    secCumLens[s] = cum;
+  const secCumLens = secSet.cum;
+  if (!secCumLens || secCumLens.length !== secSet.len.length) {
+    const err = new Error("track lengths missing or out of step with the geometry; rebuild the data pack");
+    err.name = "FmtError";
+    throw err;
+  }
+  const secLengths = new Float64Array(secCumLens.length);
+  for (let s = 0; s < secCumLens.length; s++) {
+    const cum = secCumLens[s];
+    secLengths[s] = cum.length > 1 ? cum[cum.length - 1] : 0;
   }
   const result: SecGeometryCache = { secLengths, secCumLens };
   secGeometryCache.set(secSet, result);

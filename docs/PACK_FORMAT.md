@@ -1,4 +1,4 @@
-# Pack format: the per-train tables files
+# Pack format: the per-train tables files and the geometry facts
 
 **Status:** current. Layout `crfm-tables-1` on pack `fmt` 6; the client has loaded the tables from these files since PR #140.
 
@@ -101,6 +101,44 @@ time an origin's fields are read.
 `atlas-v2-shared.json` holds tables referenced by the per-train tables and the client:
 - `train_table`: array of train objects `{code, class, ci, ...}` indexed by train index `t`.
   - `ci`: bucket index into `FLOW_CLASSES` (0..=7: `G`, `D`, `C`, `S`, `Z`, `T`, `K`, else `plain` = 7), emitted by the pipeline so the client does not duplicate classification rules.
+- `class_buckets`: the bucket names in index order (`["G", "D", "C", "S", "Z", "T", "K", "plain"]`,
+  `cn::classes::CLASS_BUCKETS`): the order of `ci` and of the flow rows' class columns. The client
+  refuses a pack whose order differs from its `FLOW_CLASSES` labels.
+
+## Geometry facts (2026-12-13, T2)
+
+Facts about the geometry that the client used to derive and now only reads
+(`docs/THIN_CLIENT.md`). All are additive fields on `fmt` 6; a file without
+them fails its load guard with "rebuild the data pack". Written by
+`atlaspack` (`pipeline/analyze/src/facts.rs`, the strait in `cn::ferry`).
+
+| Field | File | Shape | Meaning |
+|---|---|---|---|
+| `sec_cum` | shared | `[n_sec][points]` f64 | Per section, the cumulative track km at each of its points (the first 0). The animation's distance space; a section's length is its last value. |
+| `thr_cum` | shared | `[n_thr][points]` f64 | The same per throat. |
+| `extra_cum` | national trains | `[n_extra][points]` f64 | The same per extra piece. |
+| `ferry` | shared | `{sections, in_sections, network}`, each `[[index, k...]]` | The polylines of each list that are the Qiongzhou Strait ferry corridor, ascending; step `k` (point `k - 1` to point `k`) is the water leg. A corridor polyline without a water step has no `k`. |
+| `crow_km` | out-map, per origin | `[[city, km]]` f64 km, ascending by city | For each city with a departure row whose `km` is not positive (unknown), the crow-flies km from the origin's `pt` to the city's `pt`: that row's distance for the distance filter and histogram. Usually empty. |
+| `in_crow_km` | in-map, per origin | `[[city, km]]` | The same for source cities of arrival rows, measured from the city to the origin. |
+
+Lengths are measured on the points exactly as the client decodes them (the
+1e4 polyline integers divided by 1e4, rounded to f32 as in its
+`Float32Array`) with the client's haversine (R = 6371 km) in the same
+operation order, summed point by point. The pipeline uses the `libm` crate
+so the values are the same on every platform; they agree with any browser's
+own `Math` to within 1e-15 relative (engines already differ from each other
+by one ulp, `docs/DECISIONS.md`). JSON numbers are the shortest round-trip
+form, so the client reads back the exact f64. `web/tests/packFacts.test.ts`
+compares every value with the client's former derivation over the whole pack.
+
+The octi schematic asset ships its own `sec_cum` / `thr_cum` / `extra_cum`
+measured the same way on its schematic points (`docs/OCTI.md`); the client's
+octi adapter swaps them in with the geometry, and empty `ferry` facts.
+
+**No `fmt` bump.** Every field is new and optional to older readers (no
+existing field changes meaning, no id or row moves), and a client that needs
+them checks for them at load, so a stale pack fails loudly instead of
+drawing wrong. `DATA_FMT` stays 6.
 
 ## Changing the layout
 

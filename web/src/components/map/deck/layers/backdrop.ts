@@ -65,7 +65,7 @@ function networkGeom(net: DecodedSet): NetworkGeom {
   g = {
     // The ferry sections are drawn as their overland pieces; the water leg is its own dashed layer.
     land: binaryPaths(net, {
-      include: (i) => !isFerrySection(net.bb, i),
+      include: (i) => !isFerrySection(net, i),
       extra: landPieces.map((p) => p.pts),
     }),
     water: pathsFromPieces(waterPieces.map((p) => p.pts)),

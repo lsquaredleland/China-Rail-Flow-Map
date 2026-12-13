@@ -1,13 +1,13 @@
-// lib/ferry: the Qiongzhou Strait ferry corridor on the committed pack.
+// lib/ferry: the pack's ferry corridor polylines and their water legs.
 import { expect, test } from "bun:test";
-import { isFerrySection, splitFerry } from "../src/lib";
+import { decodeSet, isFerrySection, splitFerry } from "../src/lib";
 import { pack } from "./fixture";
 
 for (const key of ["sec", "inSec", "net"] as const) {
   test(`${key}: ferry sections split into exactly one water piece each; others untouched`, () => {
     const set = pack().atlas[key];
     const ferry: number[] = [];
-    for (let s = 0; s < set.len.length; s++) if (isFerrySection(set.bb, s)) ferry.push(s);
+    for (let s = 0; s < set.len.length; s++) if (isFerrySection(set, s)) ferry.push(s);
     const { landPieces, waterPieces } = splitFerry(set);
     // every ferry section has exactly one water piece, and no other section has pieces
     expect(waterPieces.map((p) => p.s).sort((a, b) => a - b)).toEqual(ferry);
@@ -25,24 +25,20 @@ for (const key of ["sec", "inSec", "net"] as const) {
 test("the pack has at least one ferry section", () => {
   const set = pack().atlas.net;
   let n = 0;
-  for (let s = 0; s < set.len.length; s++) if (isFerrySection(set.bb, s)) n++;
+  for (let s = 0; s < set.len.length; s++) if (isFerrySection(set, s)) n++;
   expect(n).toBeGreaterThan(0);
 });
 
-test("isFerrySection needs the bbox to span the strait", () => {
-  const bb = new Float32Array([
-    110.1,
-    20.0,
-    110.2,
-    20.4, // spans
-    110.1,
-    20.0,
-    110.2,
-    20.1, // north end too far south
-    109.0,
-    20.0,
-    110.2,
-    20.4, // west end beyond 110.0
+test("splitFerry cuts a ferry polyline at its shipped water steps only", () => {
+  // polyline 0: 4 points, water step 2 (point 1 -> 2); polyline 1: not a ferry
+  const set = decodeSet(["_seK_gsR_seK_gsR_seK_gsR_seK_gsR", "_seK_gsR_seK_gsR"], undefined, undefined, {
+    ferry: [[0, 2]],
+  });
+  expect([isFerrySection(set, 0), isFerrySection(set, 1)]).toEqual([true, false]);
+  const { landPieces, waterPieces } = splitFerry(set);
+  expect(waterPieces.map((p) => p.s)).toEqual([0]);
+  expect(landPieces.map((p) => [p.s, p.pts.length / 2])).toEqual([
+    [0, 2],
+    [0, 2],
   ]);
-  expect([0, 1, 2].map((s) => isFerrySection(bb, s))).toEqual([true, false, false]);
 });

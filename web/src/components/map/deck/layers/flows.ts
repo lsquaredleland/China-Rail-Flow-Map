@@ -90,9 +90,9 @@ function ferryOf(set: DecodedSet): FerrySplit {
     replaces a ferry section by its overland pieces (the water leg is dashed
     separately), 'whole' keeps the section as is. */
 function assemble(set: DecodedSet, secs: ArrayLike<number>, ferry: "land" | "whole") {
-  const { pts, off, len, bb } = set;
+  const { pts, off, len } = set;
   const fs = ferry === "land" ? ferryOf(set) : null;
-  const landOf = (s: number) => (fs && isFerrySection(bb, s) ? fs.land.get(s) : undefined);
+  const landOf = (s: number) => (fs && isFerrySection(set, s) ? fs.land.get(s) : undefined);
   let paths = 0;
   let verts = 0;
   for (let k = 0; k < secs.length; k++) {
@@ -213,7 +213,7 @@ export function buildPassData(
   const fs = ferryOf(set);
   const ferry: DashPiece[] = [];
   for (let k = 0; k < secs.length; k++) {
-    const w = isFerrySection(set.bb, secs[k]) ? fs.water.get(secs[k]) : undefined;
+    const w = isFerrySection(set, secs[k]) ? fs.water.get(secs[k]) : undefined;
     if (w) for (const path of w) ferry.push({ path, n: ns[k], s: secs[k] });
   }
   const pd: PassData = { id: newDrawId(), set, data: a.data, n, rgba: col, idxToSec: a.idxToSec, ferry };
@@ -471,7 +471,7 @@ function infraGeom(set: DecodedSet, pass: InfraPass): InfraGeom {
   const ferry: DashPiece[] = [];
   for (const f of pass.sections) {
     (set.hsr[f.s] ? hsr : conv).push(f.s);
-    const w = isFerrySection(set.bb, f.s) ? fs.water.get(f.s) : undefined;
+    const w = isFerrySection(set, f.s) ? fs.water.get(f.s) : undefined;
     if (w) for (const path of w) ferry.push({ path, n: 1 });
   }
   const g = {
@@ -701,7 +701,7 @@ function highlightLayers(inp: FlowLayersInput): Layer[] {
       ...style.line,
       updateTriggers: { getWidth: hw },
     } as object);
-  if (!isFerrySection(set.bb, hover.s)) return [solid([wholePath(set, hover.s, false)])];
+  if (!isFerrySection(set, hover.s)) return [solid([wholePath(set, hover.s, false)])];
   // Overland part in flowHi, the open-water crossing in luminous water blue.
   const fs = ferryOf(set);
   const land = fs.land.get(hover.s) ?? [];
