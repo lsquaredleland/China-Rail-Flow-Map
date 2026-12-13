@@ -195,7 +195,7 @@ R=$PWD/../staging/swap-11k/run1/router
 # with `[schedule] source = "timetables"` (drop `export` / `supplements`),
 # `--files ../staging/inputs/output`, and CRFM_SCHEDULE /
 # CRFM_SCHEDULE_SUPPLEMENTS unset; its goldens are
-# pipeline/goldens-12306fix.proposed.json.
+# docs/history/goldens-12306fix.reference.json.
 # pair_path_fixes.json goes FIRST (first record per pair wins): pairs whose
 # station snapped to a homonym (禹州, 郏县; 恩平/江门–阳江, which the router
 # leaves bridged). Regenerate with scripts/o9_fix_paths.py (header has the
@@ -260,9 +260,9 @@ unset), and a timetables build is unchanged byte for byte.
 - **Goldens:** `pipeline/goldens.json` is the export pack's baseline since
   the swap (regenerated with `audit --update-goldens` from the shipped
   build). The 12306 pack's baseline is kept as a reference in
-  `pipeline/goldens-12306fix.proposed.json` (not gated in CI).
+  `docs/history/goldens-12306fix.reference.json` (not gated in CI).
 
-**Pack format `fmt: 6`** (every one of shared / out-map / in-map /
+**Pack format `fmt: 6`** (`pack::DATA_FMT` in `pipeline/analyze/src/pack.rs`; every one of shared / out-map / in-map /
 out-tables / in-tables carries `fmt: 6`; the client refuses anything else.
 Documented in the `atlaspack.rs` header; 5 = 4 plus renumbered sections, delta
 map flows and per-train paths, O15 + O6; 6 = 5 plus station throats in the
@@ -467,7 +467,7 @@ their own frame; the join is deliberately unchanged.
 Rebase deliberately with `audit --update-goldens`. Dropped chains / flow lost
 are enforced only in the full audit, not `--pack-only`. Current key values
 (the 11k train-export pack, since 2026-10-25; the 12306 pack's are in
-`pipeline/goldens-12306fix.proposed.json`):
+`docs/history/goldens-12306fix.reference.json`):
 - 102 origins (incl. 香港); 11,248 national trains over 9,105 sections
   (in_sections 9,054); Chengdu outbound 801 trains / widest 176 / 801
   fully tracked; Chengdu inbound 784 / widest 148
