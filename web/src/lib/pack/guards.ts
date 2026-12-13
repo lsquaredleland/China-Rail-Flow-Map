@@ -56,7 +56,10 @@ const SHARED_TABLES = [
 export function requireShared(d: unknown, url: string): asserts d is SharedData {
   const o = header(d, url);
   if (!arrays(o, SHARED_TABLES)) fail(url, `shared pack needs ${SHARED_TABLES.join(", ")}`);
-  const len = (k: string) => (o[k] as unknown[]).length;
+  const len = (k: string) => {
+    const v = o[k];
+    return Array.isArray(v) ? v.length : -1;
+  };
   const ferry = o["ferry"];
   const lengthsOk =
     arrays(o, ["sec_cum", "thr_cum"]) && len("sec_cum") === len("sections") && len("thr_cum") === len("throats");
