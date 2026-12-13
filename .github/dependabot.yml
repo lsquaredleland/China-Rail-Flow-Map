@@ -1,0 +1,19 @@
+# Monthly, grouped update PRs. Pack-affecting crates (brotli, serde_json, quick-xml)
+# need a byte compare before merging (AGENTS.md): Dependabot only proposes.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: cargo
+    directory: /pipeline
+    schedule: { interval: monthly }
+    groups:
+      cargo: { patterns: ["*"] }
+  - package-ecosystem: bun
+    directory: /web
+    schedule: { interval: monthly }
+    groups:
+      web: { patterns: ["*"] }

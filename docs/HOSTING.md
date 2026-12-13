@@ -86,9 +86,9 @@ renewal reaches Vercel.
   `/(.*)` because Vercel's `/:path*` does not match the bare `/`).
 - Certificate: Let's Encrypt for `minard.lsquared.cc`, issued and renewed by
   Vercel (`vercel certs ls --scope lsquareds-projects`).
-- Deploys: `main` builds when `web/` changes; `deckgl` previews build only on
-  `[deploy]` commits (`ignoreCommand` in `web/vercel.json`). Preview URLs
-  require a Vercel login.
+- Deploys: `main` builds when the head commit changes `web/` (`ignoreCommand`
+  in `web/vercel.json`); no other branch deploys. Preview URLs require a Vercel
+  login.
 - Headers set in `web/vercel.json`: HSTS (Vercel), `X-Content-Type-Options`,
   `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'self'`,
   `X-Frame-Options`, `Cross-Origin-Opener-Policy`, cache and `Content-Encoding`

@@ -2,19 +2,24 @@ name: CI
 
 on:
   push:
-    branches: [main, deckgl]
+    branches: [main]
   pull_request:
-    branches: [main, deckgl]
+    branches: [main]
 
-# Superseded runs on the same PR cancel; pushes to main/deckgl always finish.
+# Superseded runs on the same PR cancel; pushes to main always finish.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Read-only by default; a job that needs more asks for it (pack-diff comments).
+permissions:
+  contents: read
 
 jobs:
   # Which parts of the repo changed. On push everything runs (cheap insurance);
   # on a PR, jobs whose inputs are untouched are skipped (reported green).
   changes:
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -23,22 +28,27 @@ jobs:
       web: ${{ github.event_name != 'pull_request' || steps.f.outputs.web == 'true' }}
       pipeline: ${{ github.event_name != 'pull_request' || steps.f.outputs.pipeline == 'true' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3.0.2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
         id: f
         if: github.event_name == 'pull_request'
         with:
           filters: |
             web:
               - 'web/**'
+              - 'justfile'
               - '.github/workflows/**'
+              - '.github/actions/**'
             pipeline:
               - 'pipeline/**'
               - 'web/public/assets/**'
               - 'rust-toolchain.toml'
+              - 'justfile'
               - '.github/workflows/**'
+              - '.github/actions/**'
 
   web:
+    timeout-minutes: 15
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
@@ -46,23 +56,12 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: web/package.json
-
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run lint
-      - run: bun run build
-      - run: bun test
+      - uses: ./.github/actions/web-setup
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+      # typecheck, lint, build (with its budget checks), tests: the same recipe as locally
+      - run: just check-web
 
   # Headless WebGL smoke: with the Canvas renderer gone, nothing else boots the
   # lazy deck chunk. SwiftShader software GL on the runner's preinstalled Chrome
@@ -79,19 +78,9 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: web/package.json
-
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/web-setup
       - run: bun run build
       - name: Boot dist in headless Chrome (SwiftShader)
         env:
@@ -112,19 +101,9 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: web/package.json
-
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/web-setup
       - run: bun run build
       - name: Check cards layout in headless Chrome
         env:
@@ -136,16 +115,17 @@ jobs:
   # dropped_chains / flow_lost are not gated here: they need the OSM extract
   # (see audit_pack in audit.rs).
   pack-audit:
+    timeout-minutes: 20
     needs: changes
     if: needs.changes.outputs.pipeline == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # rust-toolchain.toml pins the version
       - run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: pipeline
 
@@ -161,13 +141,14 @@ jobs:
   # pack files are unchanged. Fork PRs get a read-only token: the summary goes
   # to the job summary only.
   pack-diff:
+    timeout-minutes: 20
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -193,7 +174,7 @@ jobs:
       - run: rustup toolchain install
         if: steps.changed.outputs.changed == 'true'
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: steps.changed.outputs.changed == 'true'
         with:
           workspaces: pipeline
@@ -216,7 +197,7 @@ jobs:
         if: >-
           steps.changed.outputs.changed == 'true' &&
           github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -235,6 +216,7 @@ jobs:
             }
 
   pipeline:
+    timeout-minutes: 20
     needs: changes
     if: needs.changes.outputs.pipeline == 'true'
     runs-on: ubuntu-latest
@@ -242,15 +224,15 @@ jobs:
       run:
         working-directory: pipeline
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # rust-toolchain.toml pins the version and components
       - run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: pipeline
 
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo test --locked --workspace
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+      # fmt check, clippy -D warnings, tests: the same recipe as locally
+      - run: just check-pipeline
