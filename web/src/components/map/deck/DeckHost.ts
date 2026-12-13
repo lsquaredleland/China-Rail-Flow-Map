@@ -12,15 +12,9 @@
 import { crtEffect } from "./fx/crtEffect";
 import { Deck, OrthographicView } from "@deck.gl/core";
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import {
-  dotPlaces,
-  getSelCache,
-  isTrainShown,
-  originIsolatedCities,
-  stationStates,
-  stationT,
-  viewToViewState,
-} from "../../../lib";
+import { stationT, viewToViewState } from "../../../lib/camera";
+import { dotPlaces } from "../../../lib/closeups";
+import { getSelCache, isTrainShown, originIsolatedCities, stationStates } from "../../../lib/mapModel";
 import { closeupOf, stepCloseup } from "../closeup";
 import type { MapCtx } from "../context";
 import { drawLabelsOverlay } from "./labelsOverlay";

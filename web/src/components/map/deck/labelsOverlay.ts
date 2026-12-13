@@ -3,17 +3,14 @@
    the former Canvas renderer, so placement is unchanged;
    glyph anti-aliasing is softer on a transparent canvas (C21). The canvas
    also stays the pointer-capturing element (D17). */
-import {
-  dotPlaces,
-  isTrainShown,
-  natMotion,
-  natState,
-  placeLabels,
-  splitRadius,
-  stationT,
-  stationZoomK,
-} from "../../../lib";
-import type { CloseupLabel, LabelPoint, MapStyle } from "../../../lib";
+import { stationT } from "../../../lib/camera";
+import { dotPlaces, splitRadius } from "../../../lib/closeups";
+import { placeLabels } from "../../../lib/labels";
+import { isTrainShown } from "../../../lib/mapModel";
+import { natMotion, natState } from "../../../lib/national";
+import { stationZoomK } from "../../../lib/palette";
+import type { CloseupLabel, LabelPoint } from "../../../lib/labels";
+import type { MapStyle } from "../../../lib/skin";
 import { closeupOf } from "../closeup";
 import { fillText } from "./fx/canvasText";
 import type { Closeup } from "../closeup";

@@ -14,7 +14,8 @@
 import type { Layer } from "@deck.gl/core";
 import { markerLayer } from "../BoxLayer";
 import type { ActiveTrainVM } from "../../../../types";
-import type { MapStyle, RGBA } from "../../../../lib";
+import type { RGBA } from "../../../../lib/palette";
+import type { MapStyle } from "../../../../lib/skin";
 import { TailLayer } from "../TailLayer";
 
 /** The train's glow colour in `style` (paper: high-speed amber, conventional

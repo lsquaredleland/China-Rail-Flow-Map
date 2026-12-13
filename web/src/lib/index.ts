@@ -103,7 +103,6 @@ export type { HistRow, NatRow, NatSortKey } from "./natTable";
 export { runRank, runDays } from "./runDays";
 
 export {
-  natFilterKey,
   natFlowCounts,
   natCityCounts,
   natCityEvents,
@@ -111,7 +110,6 @@ export {
   natHistogram,
   natIndexActive,
   natSelect,
-  natTrainEnds,
   requireNationalIndex,
 } from "./nationalIndex";
 export type { NatFilter, NatCityEvents } from "./nationalIndex";
@@ -147,13 +145,10 @@ export { isFerrySection, splitFerry } from "./ferry";
 export { sectionInfo, tooltipHtml } from "./tooltip";
 
 export {
-  activeTimeline,
-  animStep,
   chordPlan,
   chordVisible,
   flowPasses,
   getDestSectionCounts,
-  highlightSegN,
   infraPasses,
   isFilteredView,
   isoFlowAlpha,
@@ -163,7 +158,7 @@ export {
   pickableFlows,
 } from "./mapModel";
 export type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "./mapModel";
-export { getSelCache, isTrainShown, isolatedCityIdxs, originIsolatedCities, stationStates } from "./mapModel";
+export { getSelCache, isTrainShown, stationStates } from "./mapModel";
 export type { SelCache, SelInput, StationInput, StationState } from "./mapModel";
 export { CLOSEUP_Z, cityStations, dotPlaces, retarget, scaleOfZoom, splitK, splitRadius } from "./closeups";
 export type { CloseupStation, DotPlace, SplitAnim } from "./closeups";

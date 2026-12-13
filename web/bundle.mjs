@@ -102,6 +102,8 @@ if (leaked.length) {
   console.error(`@deck.gl/@luma.gl inputs leaked into the inlined entry (${leaked.length}), e.g. ${leaked[0]}`);
   process.exit(1);
 }
+// Opt-in: META=1 writes the esbuild metafiles to dist/meta-*.json (after dist/ is recreated below).
+const metaOut = process.env.META ? { lazy: lazy.metafile, entry: app.metafile } : null;
 const DECK_BROTLI_BUDGET = 300 * 1024;
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 let totalBr = 0;
@@ -243,4 +245,5 @@ if (!html.includes(charset)) {
 }
 html = html.replace(charset, () => `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`);
 writeFileSync("dist/index.html", html);
+if (metaOut) for (const [k, m] of Object.entries(metaOut)) writeFileSync(`dist/meta-${k}.json`, JSON.stringify(m));
 console.log("dist/index.html written, bundle bytes:", js.length);

@@ -7,8 +7,8 @@
    unchanged. Size it with markerRadius (a square of the circle's area).
    Used by layers/stations.ts and layers/national/cities.ts. */
 import { ScatterplotLayer } from "@deck.gl/layers";
-import { boxSide } from "../../../lib";
-import type { MapStyle } from "../../../lib";
+import { boxSide } from "../../../lib/skin";
+import type { MapStyle } from "../../../lib/skin";
 
 /** The circle distance in the ScatterplotLayer fragment shader (deck.gl 9.4),
     and its square replacement. */
