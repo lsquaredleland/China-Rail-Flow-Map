@@ -1,9 +1,17 @@
 //! The atlas file's serialized shape: `AtlasOut` and the rows it holds
 //! (sections, chords, origins with their dep / arr rows, national trains,
-//! schedules). The stages fill these; `bin/atlas.rs` writes `AtlasOut` as JSON.
+//! schedules), plus the fields read straight off the inputs: the network
+//! backdrop (`network_backdrop`) and the `about` sentence with the date
+//! window (`about_and_calendar`). The stages fill these; `bin/atlas.rs`
+//! writes `AtlasOut` as JSON.
 
+use std::collections::HashSet;
+
+use super::ctx::Ctx;
 use crate::flows;
+use crate::geo::*;
 use crate::model::*;
+use crate::polyline::*;
 
 /// One schedule row: [station idx, arrive mins, depart mins (-1 = none),
 /// day offset of the call from the train's origin day, leg km from the
@@ -161,4 +169,55 @@ pub struct NationalTrains {
     /// `(path id, section)` for the geometry-only entries that lie on a flow
     /// section a head covers only part of (a train counts on that section).
     pub on_sec: Vec<(usize, usize)>,
+}
+
+/// Network backdrop (shared, polyline-encoded).
+pub fn network_backdrop(cx: &Ctx) -> Vec<String> {
+    let path_map = &cx.inp.path_map;
+
+    let mut network: Vec<String> = Vec::new();
+    {
+        let mut seen: HashSet<(String, String)> = HashSet::new();
+        let mut keys: Vec<&(String, String)> = path_map.keys().collect();
+        keys.sort();
+        for key in keys {
+            let segs = &path_map[key].1;
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            for s in segs {
+                let c = cx.seg_coords(s);
+                if c.len() >= 2 {
+                    let simp = dp_keep(&c, 0.008);
+                    let simp: Vec<[f64; 2]> = simp.iter().map(|p| round_pt(*p, 3)).collect();
+                    if simp.len() >= 2 {
+                        network.push(polyline_encode(&simp));
+                    }
+                }
+            }
+        }
+    }
+    println!("network polylines: {}", network.len());
+    network
+}
+
+/// The `about` sentence and, for train-export builds, the date window.
+pub fn about_and_calendar(cx: &Ctx) -> (String, Option<Vec<String>>) {
+    let inp = cx.inp;
+    let trains = &inp.trains;
+
+    let mut about = "China Rail Flow Atlas - Minard-style outbound flow maps for China's top 100 rail cities. Shared national track-section atlas (each section = a stretch of track with constant per-city train counts); every origin city is a sparse index (section, trains/day) into it, plus destination stats and departures. Track geometry: OpenStreetMap. Timetables: 12306 timetables Wed 2026-10-21 (5,043 trains, trunk) and Wed 2026-10-28 (2,210 intercity C/S trains). Flow width = trains/day summed over each shared track section. Dashed chords = legs with no track routing. Geometry strings are Google-polyline-encoded at 1e5 precision, [lat, lon] order.".to_string();
+    let calendar = inp.calendar.as_ref().map(|(_, window)| window.clone());
+    if let Some(w) = &calendar {
+        about = about.replace(
+            "Timetables: 12306 timetables Wed 2026-10-21 (5,043 trains, trunk) and Wed 2026-10-28 (2,210 intercity C/S trains). Flow width = trains/day",
+            &format!(
+                "Timetables: train export, every train that runs on any date of {} .. {} counted once ({} trains). Flow width = trains",
+                w.first().map_or("?", |d| d.as_str()),
+                w.last().map_or("?", |d| d.as_str()),
+                trains.len()
+            ),
+        );
+    }
+    (about, calendar)
 }

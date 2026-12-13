@@ -5,6 +5,7 @@
 //! graph; what the audit re-derives on its own is listed in its module doc.
 
 pub mod assemble;
+pub mod closeup;
 pub mod corridor;
 pub mod ctx;
 pub mod interner;
