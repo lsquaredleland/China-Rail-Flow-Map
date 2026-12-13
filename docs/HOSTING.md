@@ -32,6 +32,7 @@ traffic spike inside the Vercel Hobby bandwidth allowance.
 | Type | Name | Value | Proxy | Purpose |
 |---|---|---|---|---|
 | CNAME | `minard` | `c5841a8151df2015.vercel-dns-017.com` | **Proxied** | the site (target given by Vercel) |
+| CNAME | `terminal` | `c5841a8151df2015.vercel-dns-017.com` | **Proxied** | the same site, terminal skin by default (2026-12-12) |
 | TXT | `@` | `v=spf1 -all` | | no mail is sent from this domain |
 | TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` | | reject spoofed mail |
 | TXT | `*._domainkey` | `v=DKIM1; p=` | | no DKIM keys, so any signature fails |
@@ -66,7 +67,7 @@ only, so any injected or rewritten script is blocked (see "Checks" below).
 
 Caching → Cache Rules, one rule:
 
-- **If** `http.host eq "minard.lsquared.cc" and starts_with(http.request.uri.path, "/assets/")`
+- **If** `http.host in {"minard.lsquared.cc" "terminal.lsquared.cc"} and starts_with(http.request.uri.path, "/assets/")`
 - **Then** eligible for cache; edge TTL and browser TTL: respect origin
   (Vercel sends `public, max-age=31536000, immutable` for `/assets/*`).
 
@@ -79,7 +80,7 @@ renewal reaches Vercel.
 
 - Project `cr-flow-map`, root `web/`, config `web/vercel.json` (build command,
   headers, deploy rules).
-- Domains: `minard.lsquared.cc` (production). The old
+- Domains: `minard.lsquared.cc` and `terminal.lsquared.cc` (production, the same deployment). The old
   `china-rail-flow-map-web.vercel.app` redirects there permanently
   (`redirects` in `web/vercel.json`, path and query kept; the source is
   `/(.*)` because Vercel's `/:path*` does not match the bare `/`).
@@ -99,8 +100,8 @@ renewal reaches Vercel.
 
 ## The terminal skin on `terminal.lsquared.cc` (2026-12-12)
 
-**Status:** code merged with this section; the domain goes live once the
-Vercel domain and the Cloudflare record below exist. The owner wanted a second
+**Status:** live since 2026-12-12 (Vercel domain, Cloudflare record and cache
+rule set up; checks below pass on both hosts). The owner wanted a second
 UI (the terminal skin: its own interface, look and line style) on a subdomain
 beside the original, with both using the same data.
 
@@ -134,7 +135,7 @@ the default skin.** Not a second branch or a second Vercel project.
   host (a small per-host rewrite at Vercel; nothing at Cloudflare may rewrite
   the HTML).
 
-**Setup** (owner, once):
+**Setup** (done 2026-12-12; the steps, for reference):
 
 1. Vercel: project `cr-flow-map` → Settings → Domains → add
    `terminal.lsquared.cc` (or `vercel domains add terminal.lsquared.cc
