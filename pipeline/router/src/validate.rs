@@ -6,7 +6,7 @@ use crate::classes::{class_group, class_index, CLASS_NAMES, NCLASS};
 use crate::config::{DecideConfig, EvidenceConfig};
 use crate::decide::is_decisive;
 use crate::evidence::SvcCounts;
-use crate::graph::{hav, Graph};
+use crate::graph::{hav, Graph, LatLon};
 use crate::legs::{pair_key, Key, PairInfo};
 use crate::model::{self, Calibration, Cand, Shape};
 use crate::output::r1;
@@ -20,7 +20,7 @@ use std::collections::HashMap;
 fn dist_to_path(g: &Graph, k: &Cand, pt: [f64; 2]) -> f64 {
     k.nodes
         .iter()
-        .map(|&n| hav(pt, g.coords[n as usize]))
+        .map(|&n| hav(LatLon(pt), LatLon(g.coords[n as usize])))
         .fold(f64::INFINITY, f64::min)
 }
 

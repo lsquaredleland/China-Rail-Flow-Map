@@ -1,8 +1,11 @@
+pub use crfm_core::geo::LatLon;
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use std::collections::HashMap;
 
-pub fn hav(a: [f64; 2], b: [f64; 2]) -> f64 {
+/// Great-circle distance in km between two points (haversine, R = 6371).
+pub fn hav(a: LatLon, b: LatLon) -> f64 {
+    let (LatLon(a), LatLon(b)) = (a, b);
     let p1 = a[0].to_radians();
     let p2 = b[0].to_radians();
     let dp = p2 - p1;
@@ -134,7 +137,7 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
                 if a == b {
                     continue;
                 }
-                let d = hav(coords[a as usize], coords[b as usize]) as f32;
+                let d = hav(LatLon(coords[a as usize]), LatLon(coords[b as usize])) as f32;
                 if d > 0.0 {
                     adj[a as usize].push((b, d));
                     adj[b as usize].push((a, d));
@@ -190,7 +193,7 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
                         if cv == cu {
                             continue;
                         }
-                        let d = hav(pt, coords[v as usize]);
+                        let d = hav(LatLon(pt), LatLon(coords[v as usize]));
                         if d <= 0.25 {
                             let key = (cu.min(cv), cu.max(cv));
                             let e = stitch_best.entry(key).or_insert((f64::INFINITY, 0, 0));
@@ -247,7 +250,7 @@ pub fn astar(
     stamp[src as usize] = run;
     gscore[src as usize] = 0.0;
     heap.push(Reverse((
-        hav(g.coords[src as usize], target).to_bits(),
+        hav(LatLon(g.coords[src as usize]), LatLon(target)).to_bits(),
         src,
     )));
     while let Some(Reverse((_, u))) = heap.pop() {
@@ -263,7 +266,7 @@ pub fn astar(
             if stamp[v as usize] != run || ng < gscore[v as usize] {
                 stamp[v as usize] = run;
                 gscore[v as usize] = ng;
-                let f = ng + hav(g.coords[v as usize], target);
+                let f = ng + hav(LatLon(g.coords[v as usize]), LatLon(target));
                 heap.push(Reverse((f.to_bits(), v)));
             }
         }
@@ -296,7 +299,7 @@ pub fn astar_ferry(
     gscore[src as usize] = 0.0;
     ferry_flag[src as usize] = false;
     heap.push(Reverse((
-        hav(g.coords[src as usize], target).to_bits(),
+        hav(LatLon(g.coords[src as usize]), LatLon(target)).to_bits(),
         src,
     )));
     while let Some(Reverse((_, u))) = heap.pop() {
@@ -311,7 +314,7 @@ pub fn astar_ferry(
                 stamp[v as usize] = run;
                 gscore[v as usize] = ng;
                 ferry_flag[v as usize] = fu || g.is_ferry_edge(u, v);
-                let f = ng + hav(g.coords[v as usize], target);
+                let f = ng + hav(LatLon(g.coords[v as usize]), LatLon(target));
                 heap.push(Reverse((f.to_bits(), v)));
             }
         }
@@ -393,7 +396,7 @@ pub fn astar_path(
     gscore[src as usize] = 0.0;
     parent[src as usize] = src;
     heap.push(Reverse((
-        hav(g.coords[src as usize], target).to_bits(),
+        hav(LatLon(g.coords[src as usize]), LatLon(target)).to_bits(),
         src,
     )));
     while let Some(Reverse((_, u))) = heap.pop() {
@@ -414,7 +417,7 @@ pub fn astar_path(
                 stamp[v as usize] = run;
                 gscore[v as usize] = ng;
                 parent[v as usize] = u;
-                let f = ng + hav(g.coords[v as usize], target);
+                let f = ng + hav(LatLon(g.coords[v as usize]), LatLon(target));
                 heap.push(Reverse((f.to_bits(), v)));
             }
         }

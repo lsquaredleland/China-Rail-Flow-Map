@@ -14,7 +14,7 @@
 //! are linked by a reversal penalty (a train cannot turn back through a
 //! station with a short dwell) and forward-backward gives each leg's
 //! posterior over its candidates.
-use crate::graph::{bearing, hav, Graph, F_FERRY, F_HSR};
+use crate::graph::{bearing, hav, Graph, LatLon, F_FERRY, F_HSR};
 
 pub use crate::classes::{class_group, class_index, class_metric, CLASS_NAMES, NCLASS, NGROUP};
 use crate::classes::{CAP, CONVENTIONAL};
@@ -93,7 +93,13 @@ impl Cand {
             .windows(2)
             .map(|w| match g.edge(w[0], w[1]) {
                 Some(e) => (f64::from(e.km), Some(e)),
-                None => (hav(g.coords[w[0] as usize], g.coords[w[1] as usize]), None),
+                None => (
+                    hav(
+                        LatLon(g.coords[w[0] as usize]),
+                        LatLon(g.coords[w[1] as usize]),
+                    ),
+                    None,
+                ),
             })
             .collect();
         let km: f64 = steps.iter().map(|s| s.0).sum();
@@ -201,7 +207,7 @@ pub fn inner_reversals(
     }
     let mut cum = vec![0.0f64; n];
     for i in 1..n {
-        cum[i] = cum[i - 1] + hav(pts[i - 1], pts[i]);
+        cum[i] = cum[i - 1] + hav(LatLon(pts[i - 1]), LatLon(pts[i]));
     }
     // gaps before step i, so a window a..b crosses one iff the counts differ
     let mut gaps_before = vec![0usize; n];
@@ -223,8 +229,9 @@ pub fn inner_reversals(
             && cum[ahead] - cum[i] >= win_km
             && gaps_before[back] == gaps_before[ahead]
             && {
-                let d =
-                    (bearing(pts[back], pts[i]) - bearing(pts[i], pts[ahead])).rem_euclid(360.0);
+                let d = (bearing(LatLon(pts[back]), LatLon(pts[i]))
+                    - bearing(LatLon(pts[i]), LatLon(pts[ahead])))
+                .rem_euclid(360.0);
                 d.min(360.0 - d) > 150.0
             };
         if turn
@@ -258,14 +265,17 @@ fn end_bearings(g: &Graph, nodes: &[u32]) -> (f64, f64) {
         return (0.0, 0.0);
     }
     let mut i = 1;
-    while i < n - 1 && hav(pt(0), pt(i)) < 1.5 {
+    while i < n - 1 && hav(LatLon(pt(0)), LatLon(pt(i))) < 1.5 {
         i += 1;
     }
     let mut j = n - 2;
-    while j > 0 && hav(pt(j), pt(n - 1)) < 1.5 {
+    while j > 0 && hav(LatLon(pt(j)), LatLon(pt(n - 1))) < 1.5 {
         j -= 1;
     }
-    (bearing(pt(0), pt(i)), bearing(pt(j), pt(n - 1)))
+    (
+        bearing(LatLon(pt(0)), LatLon(pt(i))),
+        bearing(LatLon(pt(j)), LatLon(pt(n - 1))),
+    )
 }
 
 /// Geometric footprint of a path: points every ~0.3 km plus a grid of
@@ -289,7 +299,7 @@ impl Shape {
         for &n in &k.nodes {
             let p = g.coords[n as usize];
             if let Some(q) = prev {
-                since += hav(q, p);
+                since += hav(LatLon(q), LatLon(p));
             }
             if since >= SHAPE_STEP_KM {
                 samples.push(p);
@@ -311,7 +321,7 @@ impl Shape {
             (-r..=r).any(|dy| {
                 self.grid
                     .get(&(cx + dx, cy + dy))
-                    .is_some_and(|v| v.iter().any(|q| hav(p, *q) <= km))
+                    .is_some_and(|v| v.iter().any(|q| hav(LatLon(p), LatLon(*q)) <= km))
             })
         })
     }
@@ -332,10 +342,10 @@ impl Shape {
                 let (cx, cy) = ((p[0] * SHAPE_CELL) as i32, (p[1] * SHAPE_CELL) as i32);
                 (-1..=1).any(|dx| {
                     (-1..=1).any(|dy| {
-                        other
-                            .grid
-                            .get(&(cx + dx, cy + dy))
-                            .is_some_and(|v| v.iter().any(|q| hav(**p, *q) <= SHAPE_NEAR_KM))
+                        other.grid.get(&(cx + dx, cy + dy)).is_some_and(|v| {
+                            v.iter()
+                                .any(|q| hav(LatLon(**p), LatLon(*q)) <= SHAPE_NEAR_KM)
+                        })
                     })
                 })
             })

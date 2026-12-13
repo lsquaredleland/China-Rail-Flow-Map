@@ -1,7 +1,9 @@
 //! Shared library for the analyze pipeline binaries (`atlas`, `audit`, ...).
 //!
 //! Layout, generic first:
-//! - `names`, `geo`, `polyline`: text, geometry and codec helpers.
+//! - `names`, `geo`, `polyline`: text, geometry and codec helpers (`polyline`
+//!   and the `geo` coordinate types come from `crfm_core`, the `names::clean`
+//!   key from `crfm_schedule`).
 //! - `timetable`: the timetable shape and clock arithmetic (the
 //!   `crfm-schedule` crate, which also loads the schedule sources).
 //! - `legs`: pair paths / router leg paths / overrides -> leg geometry.
@@ -39,7 +41,7 @@ pub mod names;
 pub mod osm;
 pub mod pack;
 pub mod packdiff;
-pub mod polyline;
+pub use crfm_core::polyline;
 pub mod provenance;
 pub mod timetable;
 pub mod trainpath;

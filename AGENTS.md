@@ -8,7 +8,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 |---|---|
 | `web/` | The site: React + deck.gl, bundled by `web/bundle.mjs` (esbuild), tested with `bun test`. |
 | `web/public/assets/` | The committed data pack (`atlas-v2-*.br`). **Generated**: never edit by hand. |
-| `pipeline/` | Rust workspace that builds the pack: `router` (OSM corridor routing), `schedule` (the schedule loaders the router and analyze share), `analyze` (atlas, atlaspack, audit), `filter`, `outline`. |
+| `pipeline/` | Rust workspace that builds the pack: `core` (shared helpers: polyline codec, coordinate types), `router` (OSM corridor routing), `schedule` (the schedule loaders the router and analyze share), `analyze` (atlas, atlaspack, audit), `filter`, `outline`. |
 | `scripts/` | `rebuild_pack.sh` (rebuild and audit the pack), `cmp_pack.mjs` (byte compare), `octi/` (offline schematic build). |
 | `data/` | Hand-curated inputs: gazetteers, station coordinates, overrides. |
 | `docs/` | Reference docs, decisions, history. |

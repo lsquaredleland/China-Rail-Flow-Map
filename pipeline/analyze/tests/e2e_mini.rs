@@ -30,6 +30,7 @@
 //! not build it for this test; the test builds it with the same cargo,
 //! profile and target directory first.
 
+use analyze_rs::polyline::decode_latlon;
 use analyze_rs::provenance::sha256_hex;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -175,30 +176,6 @@ fn read_json(p: &Path) -> Value {
     serde_json::from_str(&fs::read_to_string(p).unwrap()).unwrap()
 }
 
-/// Decode a v2 pack polyline (Google encoding at 1e4, atlaspack.rs) into
-/// `[lat, lon]` points.
-fn polyline(s: &str) -> Vec<[f64; 2]> {
-    let (mut pts, mut acc, mut i) = (Vec::new(), [0i64; 2], 0usize);
-    let b = s.as_bytes();
-    while i < b.len() {
-        for a in &mut acc {
-            let (mut shift, mut v) = (0, 0i64);
-            loop {
-                let c = i64::from(b[i]) - 63;
-                i += 1;
-                v |= (c & 0x1f) << shift;
-                shift += 5;
-                if c < 0x20 {
-                    break;
-                }
-            }
-            *a += if v & 1 == 1 { !(v >> 1) } else { v >> 1 };
-        }
-        pts.push([acc[0] as f64 / 1e4, acc[1] as f64 / 1e4]);
-    }
-    pts
-}
-
 /// Fixture layout (README): the double track 甲城-乙城 runs between the
 /// switches 2 and 3 on two ways, the north track (high speed, nodes 10..=13)
 /// and the south track (nodes 20..=23), 50 to 100 m apart. The branch to
@@ -276,7 +253,7 @@ fn owner_rules(dir: &Path) {
     let sections = shared["sections"].as_array().unwrap();
     let (mut double, mut branch) = (Vec::new(), Vec::new());
     for (i, s) in sections.iter().enumerate() {
-        let pts = polyline(s["g"].as_str().unwrap());
+        let pts = decode_latlon(s["g"].as_str().unwrap(), 1e4);
         let n = pts.len() as f64;
         let lat = pts.iter().map(|p| p[0]).sum::<f64>() / n;
         let lon = pts.iter().map(|p| p[1]).sum::<f64>() / n;

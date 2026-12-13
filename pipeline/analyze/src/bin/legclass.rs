@@ -62,6 +62,8 @@
 // Usage: legclass [--d1 <path>] [--d2 <path>] [--pairs <path>]
 //                 [--pairs2 <path>] [--stations <path>]
 //                 [--out <path>] [--report <path>] [--dump-pair "A B"]
+use analyze_rs::geo::LatLon;
+use analyze_rs::names::clean;
 use analyze_rs::timetable::{travel_time, Train};
 use crfm_schedule::read_deliverable;
 use serde::{Deserialize, Serialize};
@@ -86,11 +88,9 @@ fn argval(flag: &str) -> Option<String> {
     a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
 }
 
-fn clean(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
-}
-
-fn hav_km(a: [f64; 2], b: [f64; 2]) -> f64 {
+/// Great-circle distance in km (haversine, R = 6371).
+fn hav_km(a: LatLon, b: LatLon) -> f64 {
+    let (LatLon(a), LatLon(b)) = (a, b);
     let (la1, lo1) = (a[0].to_radians(), a[1].to_radians());
     let (la2, lo2) = (b[0].to_radians(), b[1].to_radians());
     let h = ((la2 - la1) / 2.0).sin().powi(2)
@@ -320,22 +320,22 @@ fn main() {
         let (Some(pa), Some(pb)) = (station_pt(a), station_pt(b)) else {
             return false;
         };
-        let ab = hav_km(pa, pb);
+        let ab = hav_km(LatLon(pa), LatLon(pb));
         let mut prev_d = ab;
         for s in chain {
             let Some(ps) = station_pt(s) else {
                 return false;
             };
-            let d = hav_km(ps, pb);
+            let d = hav_km(LatLon(ps), LatLon(pb));
             if d > prev_d + PROGRESS_TOL_KM {
                 return false;
             }
             // overshoot: no station sits far past either endpoint, and
             // the chord detour via the station stays bounded.
-            if hav_km(pa, ps) > ab + OVERSHOOT_TOL_KM || d > ab + OVERSHOOT_TOL_KM {
+            if hav_km(LatLon(pa), LatLon(ps)) > ab + OVERSHOOT_TOL_KM || d > ab + OVERSHOOT_TOL_KM {
                 return false;
             }
-            if hav_km(pa, ps) + d > 1.45 * ab + 15.0 {
+            if hav_km(LatLon(pa), LatLon(ps)) + d > 1.45 * ab + 15.0 {
                 return false;
             }
             prev_d = d;
@@ -700,7 +700,9 @@ fn main() {
                 let len_diff_ok =
                     drawn_len.is_none_or(|dl| (fam.len_km - dl).abs() / dl > SAME_CORRIDOR_FRAC);
                 let chord_ok = match (station_pt(a), station_pt(b)) {
-                    (Some(pa), Some(pb)) => fam.len_km <= 2.0 * hav_km(pa, pb) + 10.0,
+                    (Some(pa), Some(pb)) => {
+                        fam.len_km <= 2.0 * hav_km(LatLon(pa), LatLon(pb)) + 10.0
+                    }
                     _ => true,
                 };
                 let speed = fam.len_km / (m as f64) * 60.0;

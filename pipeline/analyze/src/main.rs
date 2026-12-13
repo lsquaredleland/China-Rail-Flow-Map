@@ -25,6 +25,7 @@
 //   china-rail-timetables-2026-10-21.json). --only-class: keep only trains
 //   whose code starts with the given class prefix (e.g. C). All defaults
 //   reproduce the trunk run exactly.
+use analyze_rs::names::clean;
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde::Deserialize;
@@ -38,7 +39,7 @@ use std::path::PathBuf;
     reason = "shared routing module (src/graph.rs): each bin uses a different subset"
 )]
 mod graph;
-use graph::{astar_ferry, attr, build_graph, hav};
+use graph::{astar_ferry, attr, build_graph, hav, LatLon};
 
 const CLUSTER_KM: f64 = 3.0;
 
@@ -76,12 +77,8 @@ struct Cand {
     train: String,
 }
 
-fn strip_ws(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
-}
-
 fn name_variants(name: &str) -> Vec<String> {
-    let n = strip_ws(name);
+    let n = clean(name);
     let mut v = vec![n.clone(), format!("{}站", n)];
     if let Some(rest) = n.strip_prefix("香港") {
         v.push(rest.to_string());
@@ -132,7 +129,7 @@ fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     }
     for i in 0..n {
         for j in i + 1..n {
-            if hav(pts[i], pts[j]) <= CLUSTER_KM {
+            if hav(LatLon(pts[i]), LatLon(pts[j])) <= CLUSTER_KM {
                 let pi = find(&mut parent, i);
                 let pj = find(&mut parent, j);
                 if pi != pj {
@@ -204,7 +201,7 @@ fn resolve_train(
             let mut best_i = 0;
             let mut best_v = f64::INFINITY;
             for (i, pp) in prev.iter().enumerate() {
-                let v = dp[i] + hav(*pp, *cp);
+                let v = dp[i] + hav(LatLon(*pp), LatLon(*cp));
                 if v < best_v {
                     best_v = v;
                     best_i = i;
@@ -611,7 +608,7 @@ fn main() {
                     }
                     if let Some(nodes) = snap_grid.get(&(cx + dx, cy + dy)) {
                         for &n in nodes {
-                            let d = hav(pt, graph.coords[n as usize]);
+                            let d = hav(LatLon(pt), LatLon(graph.coords[n as usize]));
                             if best.is_none_or(|(bd, _)| d < bd) {
                                 best = Some((d, n));
                             }
@@ -676,8 +673,8 @@ fn main() {
             }
             track_map
                 .entry((
-                    strip_ws(p["from"].as_str().unwrap()),
-                    strip_ws(p["to"].as_str().unwrap()),
+                    clean(p["from"].as_str().unwrap()),
+                    clean(p["to"].as_str().unwrap()),
                 ))
                 .or_default()
                 .push(TrackEntry {
@@ -756,14 +753,19 @@ fn main() {
         }
         let seq_pts: Vec<[f64; 2]> = pts.iter().flatten().copied().collect();
         let od = match (pts.first(), pts.last()) {
-            (Some(Some(a)), Some(Some(b))) => Some(hav(*a, *b)),
+            (Some(Some(a)), Some(Some(b))) => Some(hav(LatLon(*a), LatLon(*b))),
             _ => None,
         };
         if od.is_none() {
             od_missing += 1;
         }
         let route = if seq_pts.len() >= 2 {
-            Some(seq_pts.windows(2).map(|w| hav(w[0], w[1])).sum::<f64>())
+            Some(
+                seq_pts
+                    .windows(2)
+                    .map(|w| hav(LatLon(w[0]), LatLon(w[1])))
+                    .sum::<f64>(),
+            )
         } else {
             None
         };
@@ -778,12 +780,12 @@ fn main() {
         if fill_track {
             for i in 1..stop_names.len() {
                 if let (Some(a), Some(b)) = (pts[i - 1], pts[i]) {
-                    let ch = hav(a, b);
-                    // strip_ws: a handful of 12306 stop lists typeset station
+                    let ch = hav(LatLon(a), LatLon(b));
+                    // clean: a handful of 12306 stop lists typeset station
                     // names with internal spaces ("青  岛北") while the pair
                     // file carries the clean form (same station), and the
                     // chord check below still guards the match geographically.
-                    let key = (strip_ws(&stop_names[i - 1]), strip_ws(&stop_names[i]));
+                    let key = (clean(&stop_names[i - 1]), clean(&stop_names[i]));
                     if let Some(entries) = track_map.get(&key) {
                         let best = entries
                             .iter()
@@ -844,7 +846,7 @@ fn main() {
                     if mins > 0 {
                         leg_mins[idx - 1] = Some(mins);
                         leg_total += 1;
-                        let speed = hav(pp, cp) / (mins as f64 / 60.0);
+                        let speed = hav(LatLon(pp), LatLon(cp)) / (mins as f64 / 60.0);
                         speeds.push(speed);
                         if speed > 400.0 {
                             leg_flags += 1;
@@ -1111,7 +1113,7 @@ fn main() {
                         to: names[i].clone(),
                         pa: a,
                         pb: b,
-                        chord: hav(a, b),
+                        chord: hav(LatLon(a), LatLon(b)),
                         ..Default::default()
                     });
                     e.classes.insert(class.clone());
@@ -1367,7 +1369,8 @@ fn main() {
                                                 continue;
                                             }
                                         }
-                                        let gap = hav(cu, graph_b.coords[v as usize]);
+                                        let gap =
+                                            hav(LatLon(cu), LatLon(graph_b.coords[v as usize]));
                                         if gap <= 10.0 {
                                             let total = du + gap + dv;
                                             if best.is_none_or(|(bt, _)| total < bt) {

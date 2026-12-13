@@ -7,7 +7,9 @@ timetable, and how to check a rebuild. The maintained parts are **§3 (the
 recipe, especially step 5)** and **§7 (the goldens)**. Binaries:
 `pipeline/analyze/src/bin/{atlas,atlaspack,audit,chainfill,legclass,osm_export,paths,secdiff}.rs`
 plus `analyze-rs` (main), `pipeline/filter` (main, `probe`), `pipeline/router`
-(main, `cordcheck`, `splitcheck`) and `pipeline/outline` (main).
+(main, `cordcheck`, `splitcheck`) and `pipeline/outline` (main), over
+`pipeline/core` (`crfm-core`: the polyline codec and the `LatLon` / `LonLat`
+coordinate types they share).
 
 Engineering rules:
 

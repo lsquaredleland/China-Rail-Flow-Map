@@ -20,7 +20,7 @@ use crate::geo::*;
 /// city (its own point or its city's is wrong), so it never splits from it.
 pub fn station_places(cx: &Ctx, city_pt: &HashMap<String, [f64; 2]>, it: &mut Interner) {
     const CLOSEUP_FAR_KM: f64 = 60.0;
-    let ll = |p: [f64; 2]| [p[1], p[0]];
+    let ll = |p: [f64; 2]| LatLon(p).to_lonlat();
     let (mut moved, mut far) = (0usize, 0usize);
     for i in 0..it.station_table.len() {
         let zh = it.station_table[i].zh.clone();
@@ -28,20 +28,20 @@ pub fn station_places(cx: &Ctx, city_pt: &HashMap<String, [f64; 2]>, it: &mut In
         let mut pt = cx.station_pt(&zh);
         let mut in_city = true;
         if let (Some(p), Some(c)) = (pt, city_pt.get(&city)) {
-            if hav_km_ll(ll(p), ll(*c)) > CLOSEUP_FAR_KM {
+            if equirect_km_china(ll(p), ll(*c)) > CLOSEUP_FAR_KM {
                 if let Some(q) = cx.inp.stations.point_near(&zh, *c) {
-                    if hav_km_ll(ll(q), ll(*c)) < hav_km_ll(ll(p), ll(*c)) {
+                    if equirect_km_china(ll(q), ll(*c)) < equirect_km_china(ll(p), ll(*c)) {
                         pt = Some(q);
                         moved += 1;
                     }
                 }
-                if pt.is_some_and(|q| hav_km_ll(ll(q), ll(*c)) > CLOSEUP_FAR_KM) {
+                if pt.is_some_and(|q| equirect_km_china(ll(q), ll(*c)) > CLOSEUP_FAR_KM) {
                     far += 1;
                     in_city = false;
                 }
             }
         }
-        it.station_table[i].pt = pt.map(ll);
+        it.station_table[i].pt = pt.map(|p| ll(p).0);
         it.station_table[i].city = if in_city {
             it.city_idx.get(&city).copied()
         } else {

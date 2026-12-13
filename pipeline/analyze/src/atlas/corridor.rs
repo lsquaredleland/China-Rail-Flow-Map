@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::ctx::Ctx;
 use crate::cn::city_of;
-use crate::geo::hav_km_ll;
+use crate::geo::{equirect_km_china, LatLon, LonLat};
 use crate::legs::{CorridorAdj, VariantCache};
 
 /// The corridor graph shared by all cities.
@@ -30,7 +30,9 @@ impl Corridor {
                     .iter()
                     .map(|s| {
                         let c = cx.seg_coords(s);
-                        c.windows(2).map(|w| hav_km_ll(w[0], w[1])).sum::<f64>()
+                        c.windows(2)
+                            .map(|w| equirect_km_china(LonLat(w[0]), LonLat(w[1])))
+                            .sum::<f64>()
                     })
                     .sum();
                 (k.clone(), l)
@@ -76,7 +78,9 @@ impl Corridor {
                 for i in 0..sts.len() {
                     for j in (i + 1)..sts.len() {
                         if let (Some(p), Some(q)) = (station_pt(&sts[i]), station_pt(&sts[j])) {
-                            let w = hav_km_ll([p[1], p[0]], [q[1], q[0]]) * 2.0 + 2.0;
+                            let w = equirect_km_china(LatLon(p).to_lonlat(), LatLon(q).to_lonlat())
+                                * 2.0
+                                + 2.0;
                             if w > 60.0 {
                                 continue;
                             }

@@ -144,7 +144,7 @@ fn assemble_outbound(
         };
         // crow-flies km (origin pt -> destination city pt) and rail km
         // (median over direct trains of summed track leg lengths)
-        let crow = hav_km_ll(w.home_pt, [dp[1], dp[0]]).round() as i64;
+        let crow = equirect_km_china(LonLat(w.home_pt), LatLon(dp).to_lonlat()).round() as i64;
         let mut rail = st.rail.clone();
         rail.sort_by(f64::total_cmp);
         let rail_v = if rail.is_empty() {
@@ -310,7 +310,7 @@ fn assemble_inbound(
         } else {
             times[times.len() / 2]
         };
-        let crow = hav_km_ll(iw.home_pt, [dp[1], dp[0]]).round() as i64;
+        let crow = equirect_km_china(LonLat(iw.home_pt), LatLon(dp).to_lonlat()).round() as i64;
         let mut rail = st.rail.clone();
         rail.sort_by(f64::total_cmp);
         let rail_v = if rail.is_empty() {
@@ -506,7 +506,10 @@ pub fn throat_geometry(
         .iter()
         .map(|chain| {
             let raw: Vec<[f64; 2]> = chain.iter().map(|id| coords[id]).collect();
-            extra_km += raw.windows(2).map(|w| hav_km_ll(w[0], w[1])).sum::<f64>();
+            extra_km += raw
+                .windows(2)
+                .map(|w| equirect_km_china(LonLat(w[0]), LonLat(w[1])))
+                .sum::<f64>();
             let simp: Vec<[f64; 2]> = dp_keep(&raw, 0.00035)
                 .iter()
                 .map(|p| round_pt(*p, 4))

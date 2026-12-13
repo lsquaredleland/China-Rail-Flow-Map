@@ -1,6 +1,8 @@
 // Extract China, Taiwan, Hainan, and South China Sea boundary geometry from the OSM PBF.
 // Chains member ways into closed rings + open lines, Douglas-Peucker simplifies at ~1 km (0.009 deg),
 // and writes Google-polyline-encoded geometry at 1e4 precision to china-outline.json.
+use crfm_core::geo::LonLat;
+use crfm_core::polyline::encode_lonlat;
 use osmpbf::{Element, ElementReader, RelMemberType};
 use std::collections::{HashMap, HashSet};
 
@@ -61,27 +63,9 @@ fn simplify(pts: &[[f64; 2]], eps: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
-fn polyline_encode(pts: &[[f64; 2]]) -> String {
-    // Encodes [lat, lon] per Google algorithm at 1e4 precision (~11 m)
-    let mut out = String::new();
-    let mut last = [0i64; 2];
-    for p in pts {
-        let cur = [(p[1] * 1e4).round() as i64, (p[0] * 1e4).round() as i64];
-        for i in 0..2 {
-            let mut v = cur[i] - last[i];
-            v = if v < 0 { !(v << 1) } else { v << 1 };
-            while v >= 0x20 {
-                out.push((((0x20 | (v & 0x1f)) + 63) as u8) as char);
-                v >>= 5;
-            }
-            out.push(((v + 63) as u8) as char);
-        }
-        last = cur;
-    }
-    out
-}
-
-fn hav_km(a: [f64; 2], b: [f64; 2]) -> f64 {
+/// Great-circle distance in km (haversine, diameter 12742).
+fn hav_km(a: LonLat, b: LonLat) -> f64 {
+    let (LonLat(a), LonLat(b)) = (a, b);
     let p = std::f64::consts::PI / 180.0;
     let h = ((b[1] - a[1]) * p / 2.0).sin().powi(2)
         + (a[1] * p).cos() * (b[1] * p).cos() * ((b[0] - a[0]) * p / 2.0).sin().powi(2);
@@ -99,7 +83,7 @@ fn snap_chains(chains: Chains, tol_km: f64) -> (Chains, Chains) {
         if c.len() < 2 {
             continue;
         }
-        if hav_km(c[0], *c.last().unwrap()) < 0.1 {
+        if hav_km(LonLat(c[0]), LonLat(*c.last().unwrap())) < 0.1 {
             let start = c[0];
             *c.last_mut().unwrap() = start;
             rings.push(c);
@@ -127,7 +111,7 @@ fn snap_chains(chains: Chains, tol_km: f64) -> (Chains, Chains) {
                         } else {
                             *pool[j].last().unwrap()
                         };
-                        let d = hav_km(a, b);
+                        let d = hav_km(LonLat(a), LonLat(b));
                         if best.is_none_or(|(bd, _, _, _, _)| d < bd) {
                             best = Some((d, i, ei, j, ej));
                         }
@@ -170,7 +154,7 @@ fn snap_chains(chains: Chains, tol_km: f64) -> (Chains, Chains) {
     }
     let mut lines: Vec<Vec<[f64; 2]>> = Vec::new();
     for c in pool {
-        if c.len() > 3 && hav_km(c[0], *c.last().unwrap()) < 0.01 {
+        if c.len() > 3 && hav_km(LonLat(c[0]), LonLat(*c.last().unwrap())) < 0.01 {
             rings.push(c);
         } else {
             lines.push(c);
@@ -487,8 +471,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let out = serde_json::json!({
         "about": "China national boundary outline + Taiwan + Hainan + territorial islands + Nine-dash line, Douglas-Peucker simplified at 1 km (0.009 deg), Google-polyline-encoded at 1e4 precision [lat, lon] order.",
-        "rings": keep_rings.iter().map(|r| polyline_encode(r)).collect::<Vec<_>>(),
-        "lines": keep_lines.iter().map(|l| polyline_encode(l)).collect::<Vec<_>>(),
+        "rings": keep_rings.iter().map(|r| encode_lonlat(r, 1e4)).collect::<Vec<_>>(),
+        "lines": keep_lines.iter().map(|l| encode_lonlat(l, 1e4)).collect::<Vec<_>>(),
         "stats": { "rings": keep_rings.len(), "ring_points": ring_pts, "lines": keep_lines.len(), "line_points": line_pts }
     });
 

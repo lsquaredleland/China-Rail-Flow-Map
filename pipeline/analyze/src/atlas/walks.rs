@@ -79,7 +79,7 @@ pub fn orient_legs(
                 .chunks(2)
                 .collect::<Vec<_>>()
                 .windows(2)
-                .map(|w| hav_km_ll(w[0][1], w[1][0]))
+                .map(|w| equirect_km_china(LonLat(w[0][1]), LonLat(w[1][0])))
                 .chain(seqs.iter().map(|s| seg_hole(s, coords)))
                 .fold(0.0, f64::max);
             LegWalk {
@@ -147,7 +147,7 @@ pub fn near_station(station_grid: &StationGrid, pt: &[f64; 2]) -> bool {
         for dy in -1..=1 {
             if let Some(cell) = station_grid.get(&(gx + dx, gy + dy)) {
                 for c in cell {
-                    if hav_km_ll(*pt, *c) < 1.3 {
+                    if equirect_km_china(LonLat(*pt), LonLat(*c)) < 1.3 {
                         return true;
                     }
                 }

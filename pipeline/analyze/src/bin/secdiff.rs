@@ -14,41 +14,11 @@ use std::env;
 use std::fs;
 
 use analyze_rs::packdiff;
+use analyze_rs::polyline::decode_latlon;
 
 fn argval(flag: &str) -> Option<String> {
     let a: Vec<String> = env::args().collect();
     a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
-}
-
-fn decode_polyline(s: &str) -> Vec<[f64; 2]> {
-    let mut pts: Vec<[f64; 2]> = Vec::new();
-    let (mut lat, mut lng) = (0i64, 0i64);
-    let bytes = s.as_bytes();
-    let mut i = 0usize;
-    let read = |i: &mut usize| -> i64 {
-        let mut result = 0i64;
-        let mut shift = 0;
-        loop {
-            let b = i64::from(bytes[*i]) - 63;
-            *i += 1;
-            result |= (b & 0x1f) << shift;
-            shift += 5;
-            if b < 0x20 {
-                break;
-            }
-        }
-        if result & 1 != 0 {
-            !(result >> 1)
-        } else {
-            result >> 1
-        }
-    };
-    while i < bytes.len() {
-        lat += read(&mut i);
-        lng += read(&mut i);
-        pts.push([lat as f64 / 1e5, lng as f64 / 1e5]);
-    }
-    pts
 }
 
 fn station_name(table: &[Value], idx: i64) -> String {
@@ -74,7 +44,7 @@ fn section_key(table: &[Value], sec: &Value) -> (String, [f64; 2]) {
         .and_then(serde_json::Value::as_i64)
         .unwrap_or(-1);
     let g = sec.get("g").and_then(|v| v.as_str()).unwrap_or("");
-    let pts = decode_polyline(g);
+    let pts = decode_latlon(g, 1e5);
     // atlas encodes [lon, lat] pairs as (lat, lon) per the Google format;
     // decoded pairs come back [lat, lon]
     let mid = if pts.is_empty() {
@@ -171,7 +141,7 @@ fn edge_flows(sections: &[Value], o: &Value, field: &str) -> HashMap<EdgeKey, Ed
                 .get("g")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let pts = decode_polyline(g);
+            let pts = decode_latlon(g, 1e5);
             for w in pts.windows(2) {
                 let p = (
                     (w[0][0] * 1e5).round() as i64,

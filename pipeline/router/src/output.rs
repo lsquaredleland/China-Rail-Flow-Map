@@ -13,7 +13,7 @@
 //! part of the contract (the gate `cmp`s them against the committed run).
 use crate::baseline::BasePaths;
 use crate::classes::{CLASS_NAMES, NCLASS};
-use crate::graph::{self, hav, Graph};
+use crate::graph::{self, hav, Graph, LatLon};
 use crate::infer::LegDecision;
 use crate::legs::{Key, Leg, PairInfo};
 use crate::model::{Calibration, Cand};
@@ -36,7 +36,10 @@ pub fn osm_segments(g: &Graph, k: &Cand) -> Vec<Vec<u64>> {
     for (i, &n) in k.nodes.iter().enumerate() {
         segs.last_mut().unwrap().push(g.ids[n as usize]);
         if k.gaps_at.contains(&i) {
-            let jump = hav(g.coords[n as usize], g.coords[k.nodes[i + 1] as usize]);
+            let jump = hav(
+                LatLon(g.coords[n as usize]),
+                LatLon(g.coords[k.nodes[i + 1] as usize]),
+            );
             if jump > graph::HOP_KM + 1e-9 {
                 segs.push(Vec::new());
             }

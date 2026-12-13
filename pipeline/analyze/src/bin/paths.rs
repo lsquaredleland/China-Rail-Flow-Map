@@ -16,7 +16,7 @@
     reason = "shared routing module (src/graph.rs): each bin uses a different subset"
 )]
 mod graph;
-use graph::{astar_path, build_graph, dijkstra_parents, hav, reconstruct, Graph};
+use graph::{astar_path, build_graph, dijkstra_parents, hav, reconstruct, Graph, LatLon};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::env;
@@ -55,7 +55,7 @@ fn snap_fn<'a>(
                     }
                     if let Some(nodes) = grid.get(&(cx + dx, cy + dy)) {
                         for &n in nodes {
-                            let d = hav(pt, g.coords[n as usize]);
+                            let d = hav(LatLon(pt), LatLon(g.coords[n as usize]));
                             if best.is_none_or(|(bd, _)| d < bd) {
                                 best = Some((d, n));
                             }
@@ -132,7 +132,7 @@ fn main() {
         }
         for i in 0..n {
             for j in i + 1..n {
-                if hav(pts[i], pts[j]) <= 3.0 {
+                if hav(LatLon(pts[i]), LatLon(pts[j])) <= 3.0 {
                     let (pi, pj) = (find(&mut parent, i), find(&mut parent, j));
                     if pi != pj {
                         parent[pi] = pj;
@@ -225,7 +225,7 @@ fn main() {
         let mut best_snapping: Option<(f64, [f64; 2], [f64; 2])> = None;
         for &a in ca {
             for &b in cb {
-                let err = (hav(a, b) - chord).abs();
+                let err = (hav(LatLon(a), LatLon(b)) - chord).abs();
                 if best.is_none_or(|(e, _, _)| err < e) {
                     best = Some((err, a, b));
                 }
@@ -354,7 +354,7 @@ fn main() {
                                         continue;
                                     }
                                 }
-                                let gap = hav(cu, g.coords[v as usize]);
+                                let gap = hav(LatLon(cu), LatLon(g.coords[v as usize]));
                                 if gap <= 10.0 {
                                     let total = du + gap + dv;
                                     if best.is_none_or(|(bt, _, _, _)| total < bt) {
@@ -432,7 +432,7 @@ fn main() {
             let mut best: Option<usize> = None;
             let mut best_d = f64::INFINITY;
             for &ci in cands {
-                let d = hav(cur_end, pairs[ci].pa);
+                let d = hav(LatLon(cur_end), LatLon(pairs[ci].pa));
                 if d < best_d {
                     best_d = d;
                     best = Some(ci);
@@ -516,7 +516,10 @@ fn main() {
             for seg in segs {
                 total_nodes += seg.len();
                 for w in seg.windows(2) {
-                    drawn += hav(g.coords[w[0] as usize], g.coords[w[1] as usize]);
+                    drawn += hav(
+                        LatLon(g.coords[w[0] as usize]),
+                        LatLon(g.coords[w[1] as usize]),
+                    );
                 }
                 seg_ids.push(seg.iter().map(|&x| g.ids[x as usize]).collect());
             }

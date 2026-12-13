@@ -76,7 +76,7 @@ fn chain_lines(ways: &osm::WayClasses, coords: &HashMap<i64, [f64; 2]>, chain: &
             continue;
         };
         if let (Some(&p), Some(&q)) = (coords.get(&w[0]), coords.get(&w[1])) {
-            *km.entry(li).or_insert(0.0) += hav_km_ll(p, q);
+            *km.entry(li).or_insert(0.0) += equirect_km_china(LonLat(p), LonLat(q));
         }
     }
     let total: f64 = km.values().sum();
@@ -97,7 +97,7 @@ fn chain_speed(ways: &osm::WayClasses, coords: &HashMap<i64, [f64; 2]>, chain: &
         let (Some(&p), Some(&q)) = (coords.get(&w[0]), coords.get(&w[1])) else {
             continue;
         };
-        let d = hav_km_ll(p, q);
+        let d = equirect_km_china(LonLat(p), LonLat(q));
         total += d;
         if let Some(&v) = ways.edge_speed.get(&osm::edge_key(w[0], w[1])) {
             tagged += d;
@@ -185,7 +185,7 @@ fn build_sections(
     let nearest_station = |pt: [f64; 2]| -> String {
         let mut best: Option<(&String, f64)> = None;
         for (nm, sp) in station_pts_all {
-            let d = hav_km_ll(pt, *sp);
+            let d = equirect_km_china(LonLat(pt), LonLat(*sp));
             if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {
                 best = Some((nm, d));
             }

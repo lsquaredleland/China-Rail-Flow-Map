@@ -218,6 +218,7 @@
 use analyze_rs::columns;
 use analyze_rs::entries;
 use analyze_rs::pack::DATA_FMT;
+use analyze_rs::polyline::{decode_ints, encode_ints};
 use analyze_rs::provenance;
 use serde_json::{json, Map, Value};
 use std::io::Write;
@@ -232,63 +233,15 @@ fn hhmm(mins: i64) -> String {
     format!("{:02}:{:02}", mins / 60, mins % 60)
 }
 
-/// Decode a Google polyline (1e5 scale) into (lat, lon) integer pairs.
-fn polyline_decode(s: &str) -> Vec<[i64; 2]> {
-    let bytes = s.as_bytes();
-    let mut pts = Vec::new();
-    let (mut lat, mut lon) = (0i64, 0i64);
-    let mut i = 0usize;
-    while i < bytes.len() {
-        let mut vals = [0i64; 2];
-        for v in &mut vals {
-            let mut shift = 0u32;
-            let mut acc = 0i64;
-            loop {
-                let b = i64::from(bytes[i] - 63);
-                i += 1;
-                acc |= (b & 0x1f) << shift;
-                shift += 5;
-                if b < 0x20 {
-                    break;
-                }
-            }
-            *v = if acc & 1 != 0 { !(acc >> 1) } else { acc >> 1 };
-        }
-        lat += vals[0];
-        lon += vals[1];
-        pts.push([lat, lon]);
-    }
-    pts
-}
-
-/// Encode (lat, lon) integer pairs at the given scale's own units.
-fn polyline_encode(pts: &[[i64; 2]]) -> String {
-    let mut out = String::new();
-    let mut last = [0i64; 2];
-    for p in pts {
-        for i in 0..2 {
-            let mut v = p[i] - last[i];
-            v = if v < 0 { !(v << 1) } else { v << 1 };
-            while v >= 0x20 {
-                out.push((((0x20 | (v & 0x1f)) + 63) as u8) as char);
-                v >>= 5;
-            }
-            out.push(((v + 63) as u8) as char);
-        }
-        last = *p;
-    }
-    out
-}
-
 /// Re-encode a 1e5 polyline at 1e4 precision.
 fn requant(s: &str) -> String {
-    let pts = polyline_decode(s);
+    let pts = decode_ints(s);
     // China coordinates are positive, so (v + 5) / 10 rounds to nearest.
     let q: Vec<[i64; 2]> = pts
         .iter()
         .map(|p| [(p[0] + 5) / 10, (p[1] + 5) / 10])
         .collect();
-    polyline_encode(&q)
+    encode_ints(&q)
 }
 
 fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
@@ -448,8 +401,8 @@ fn strip_set(r: &Value) -> Value {
 }
 
 fn check_geom(v1: &str, v2: &str) -> Result<(), String> {
-    let a = polyline_decode(v1);
-    let b = polyline_decode(v2);
+    let a = decode_ints(v1);
+    let b = decode_ints(v2);
     if a.len() != b.len() {
         return Err(format!("point count {} vs {}", a.len(), b.len()));
     }

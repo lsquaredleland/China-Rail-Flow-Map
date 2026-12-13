@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::geo::hav_km_ll;
+use crate::geo::{equirect_km_china, LonLat};
 
 /// Internal gap (km) above which a resolved leg counts as a chord leg:
 /// its geometry has a hole the client must bridge, not animate along.
@@ -32,7 +32,9 @@ pub fn seg_hole(s: &[i64], coords: &HashMap<i64, [f64; 2]>) -> f64 {
         match coords.get(id) {
             Some(p) => {
                 match last {
-                    Some(q) if skipped > 0 => hole = hole.max(hav_km_ll(q, *p)),
+                    Some(q) if skipped > 0 => {
+                        hole = hole.max(equirect_km_china(LonLat(q), LonLat(*p)));
+                    }
                     None if skipped >= 2 => hole = f64::INFINITY,
                     _ => {}
                 }
@@ -68,7 +70,7 @@ fn greedy_walk(
             }
             if let Some((s, t)) = e {
                 for (flip, entry) in [(false, *s), (true, *t)] {
-                    let d = hav_km_ll(cur, entry);
+                    let d = equirect_km_china(LonLat(cur), LonLat(entry));
                     if best.is_none_or(|(_, _, bd)| d < bd) {
                         best = Some((i, flip, d));
                     }
@@ -87,7 +89,7 @@ fn greedy_walk(
         let (s, t) = ends[i].unwrap();
         cur = if flip { s } else { t };
     }
-    let last = hav_km_ll(cur, to);
+    let last = equirect_km_china(LonLat(cur), LonLat(to));
     (steps, cost + last, max_gap, end_gap.max(last))
 }
 
@@ -161,7 +163,7 @@ impl Throats {
     ) -> Option<(usize, bool)> {
         let km: f64 = c
             .windows(2)
-            .map(|w| hav_km_ll(coords[&w[0]], coords[&w[1]]))
+            .map(|w| equirect_km_china(LonLat(coords[&w[0]]), LonLat(coords[&w[1]])))
             .sum();
         if km < min_km {
             return None;

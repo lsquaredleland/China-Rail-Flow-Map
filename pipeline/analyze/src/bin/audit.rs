@@ -443,7 +443,10 @@ fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
                 };
                 let (mut j_in, mut j_out, mut j20_out) = (false, false, false);
                 for k in 1..path.len() {
-                    let gap = hav_km_ll(oriented(path[k - 1]).1, oriented(path[k]).0);
+                    let gap = equirect_km_china(
+                        LonLat(oriented(path[k - 1]).1),
+                        LonLat(oriented(path[k]).0),
+                    );
                     if exempt.contains(&k) {
                         j_in |= gap > 35.0;
                         continue;
@@ -1552,7 +1555,7 @@ fn check_tails_and_joins(d: &NatTrains, out_t: &Value, out_p: &[Vec<i64>]) -> Ta
                 continue;
             }
             checked += 1;
-            let gap = hav_km_ll(oriented(w[k - 1]).1, oriented(w[k]).0);
+            let gap = equirect_km_china(LonLat(oriented(w[k - 1]).1), LonLat(oriented(w[k]).0));
             gaps_100m += i64::from(gap > 0.1);
             if gap > 3.0 {
                 gaps += 1;
@@ -2068,7 +2071,7 @@ fn global_atomic_sections(cx: &Ctx, out: &OutboundWorks, lc: &LegCaches) -> Glob
             for dy in -1..=1 {
                 if let Some(cell) = station_grid.get(&(gx + dx, gy + dy)) {
                     for c in cell {
-                        if hav_km_ll(*pt, *c) < 1.3 {
+                        if equirect_km_china(LonLat(*pt), LonLat(*c)) < 1.3 {
                             return true;
                         }
                     }
@@ -2179,7 +2182,7 @@ impl<'a> Model<'a> {
             for dy in -1..=1 {
                 if let Some(cell) = self.sec.station_grid.get(&(gx + dx, gy + dy)) {
                     for c in cell {
-                        if hav_km_ll(*pt, *c) < 1.3 {
+                        if equirect_km_china(LonLat(*pt), LonLat(*c)) < 1.3 {
                             return true;
                         }
                     }
@@ -2192,7 +2195,7 @@ impl<'a> Model<'a> {
     fn nearest_station(&self, pt: [f64; 2]) -> String {
         let mut best: Option<(&String, f64)> = None;
         for (nm, sp) in &self.sec.station_pts_all {
-            let d = hav_km_ll(pt, *sp);
+            let d = equirect_km_china(LonLat(pt), LonLat(*sp));
             if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {
                 best = Some((nm, d));
             }
