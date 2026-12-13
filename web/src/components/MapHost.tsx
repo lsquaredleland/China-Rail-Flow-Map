@@ -11,6 +11,7 @@ import type { MapApi, Props } from "./map/context";
 import { createMapApi } from "./map/api";
 import { notifyAnimListeners } from "./map/anim";
 import { frameTail, resize, updateScaleBar, zoomAt } from "./map/camera";
+import { attachKeyboard } from "./map/keyboard";
 import { hideTooltip } from "./map/interaction";
 import { endPointer, onPointerDown, onPointerLeave, onPointerMove } from "./map/pointer";
 import { loadDeck } from "./map/deck/load";
@@ -78,6 +79,9 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
   M.syncRendererSize = () => deckRef.current?.resize();
 
   useImperativeHandle(apiRef, () => createMapApi(M), [M]);
+
+  // Keyboard map control (map/keyboard).
+  useEffect(() => attachKeyboard(M), [M]);
 
   // Test/measurement handle for web/tools (screenshots, perf): the engine
   // context and a synchronous draw. App.tsx cannot expose M (it lives
