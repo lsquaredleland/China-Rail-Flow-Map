@@ -6,7 +6,7 @@
 // alongside section carrying the flow; a split one has several whose
 // flows add up.
 // Usage: splitcheck --old <v1.json> --new <v1.json> [--city <zh>]
-use corridor_router::graph::hav;
+use corridor_router::graph::{hav, LatLon};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
@@ -49,7 +49,7 @@ fn decode(s: &str) -> Vec<[f64; 2]> {
 fn densify(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for w in pts.windows(2) {
-        let n = (hav(w[0], w[1]) / 0.1).ceil().max(1.0) as usize;
+        let n = (hav(LatLon(w[0]), LatLon(w[1])) / 0.1).ceil().max(1.0) as usize;
         for k in 0..n {
             let t = k as f64 / n as f64;
             out.push([
@@ -81,7 +81,7 @@ fn share_near(a: &[[f64; 2]], b: &[[f64; 2]]) -> f64 {
             (-1..=1).any(|dx| {
                 (-1..=1).any(|dy| {
                     grid.get(&(cx + dx, cy + dy))
-                        .is_some_and(|v| v.iter().any(|q| hav(**p, *q) <= 0.15))
+                        .is_some_and(|v| v.iter().any(|q| hav(LatLon(**p), LatLon(*q)) <= 0.15))
                 })
             })
         })

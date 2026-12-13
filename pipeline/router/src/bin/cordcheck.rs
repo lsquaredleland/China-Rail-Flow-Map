@@ -4,7 +4,7 @@
 // geometries (production pair_paths, router leg paths) feed it.
 // Usage: cordcheck --atlas <v1.json> --origin <zh> --at <lon,lat>
 //                  [--radius <km>] [--project <dir>] [--legs <leg_paths.json>]
-use corridor_router::graph::{self, hav, FineIndex, Graph};
+use corridor_router::graph::{self, hav, FineIndex, Graph, LatLon};
 use corridor_router::{china, config};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -49,7 +49,7 @@ fn decode(s: &str) -> Vec<[f64; 2]> {
 fn densify(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for w in pts.windows(2) {
-        let n = (hav(w[0], w[1]) / 0.05).ceil().max(1.0) as usize;
+        let n = (hav(LatLon(w[0]), LatLon(w[1])) / 0.05).ceil().max(1.0) as usize;
         for k in 0..n {
             let t = k as f64 / n as f64;
             out.push([
@@ -63,7 +63,9 @@ fn densify(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
 }
 
 fn nearest(p: [f64; 2], pts: &[[f64; 2]]) -> f64 {
-    pts.iter().map(|q| hav(p, *q)).fold(f64::INFINITY, f64::min)
+    pts.iter()
+        .map(|q| hav(LatLon(p), LatLon(*q)))
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// Share of `a`'s samples within `km` of polyline samples `b`.
@@ -81,7 +83,7 @@ fn covered(a: &[[f64; 2]], b: &[[f64; 2]], km: f64) -> f64 {
             (-1..=1).any(|dx| {
                 (-1..=1).any(|dy| {
                     grid.get(&(cx + dx, cy + dy))
-                        .is_some_and(|v| v.iter().any(|q| hav(**p, *q) <= km))
+                        .is_some_and(|v| v.iter().any(|q| hav(LatLon(**p), LatLon(*q)) <= km))
                 })
             })
         })
@@ -142,7 +144,10 @@ fn main() {
     near.sort_by_key(|x| -x.1);
     println!("== {origin} outbound sections within {radius} km of {at:?}");
     for (si, n, pts) in &near {
-        let km: f64 = pts.windows(2).map(|w| hav(w[0], w[1])).sum();
+        let km: f64 = pts
+            .windows(2)
+            .map(|w| hav(LatLon(w[0]), LatLon(w[1])))
+            .sum();
         println!(
             "  section {si:>5}: {n:>4} trains/day  {} -> {}  {km:.1} km  (passes {:.0} m from point)",
             sname(&secs[*si]["a"]),
@@ -182,7 +187,8 @@ fn main() {
         let mut lines: BTreeMap<String, usize> = BTreeMap::new();
         for p in pts.iter().step_by(4) {
             if let Some(v) = fine.near(&g, *p, 0.03).min_by(|a, b| {
-                hav(*p, g.coords[*a as usize]).total_cmp(&hav(*p, g.coords[*b as usize]))
+                hav(LatLon(*p), LatLon(g.coords[*a as usize]))
+                    .total_cmp(&hav(LatLon(*p), LatLon(g.coords[*b as usize])))
             }) {
                 nodes.insert(v);
                 for e in &g.adj[v as usize] {
@@ -235,7 +241,7 @@ fn main() {
             .filter_map(|id| g.index_of(*id).map(|i| g.coords[i as usize]))
             .collect()
     };
-    let bbox_hit = |pts: &[[f64; 2]]| pts.iter().any(|p| hav(*p, at) < 30.0);
+    let bbox_hit = |pts: &[[f64; 2]]| pts.iter().any(|p| hav(LatLon(*p), LatLon(at)) < 30.0);
     for ((a, b), (status, segs)) in &base {
         let pts = to_pts(segs);
         if bbox_hit(&pts) {
@@ -283,7 +289,7 @@ fn main() {
     // offset (m) of its nearest node from the widest section's line
     let (_, _, wp) = &near[0];
     let j = (0..wp.len())
-        .min_by(|a, b| hav(wp[*a], at).total_cmp(&hav(wp[*b], at)))
+        .min_by(|a, b| hav(LatLon(wp[*a]), LatLon(at)).total_cmp(&hav(LatLon(wp[*b]), LatLon(at))))
         .unwrap();
     let (p0, p1) = (wp[j.saturating_sub(3)], wp[(j + 3).min(wp.len() - 1)]);
     let side = |q: [f64; 2]| -> f64 {
@@ -296,27 +302,31 @@ fn main() {
     };
     // snap the probe onto real high-speed track (the atlas line is simplified)
     let snap_at = (0..g.coords.len() as u32)
-        .filter(|&v| hav(g.coords[v as usize], at) < 3.0)
+        .filter(|&v| hav(LatLon(g.coords[v as usize]), LatLon(at)) < 3.0)
         .filter(|&v| {
             g.adj[v as usize]
                 .iter()
                 .any(|e| e.flags & graph::F_HSR != 0)
         })
-        .min_by(|a, b| hav(g.coords[*a as usize], at).total_cmp(&hav(g.coords[*b as usize], at)))
+        .min_by(|a, b| {
+            hav(LatLon(g.coords[*a as usize]), LatLon(at))
+                .total_cmp(&hav(LatLon(g.coords[*b as usize]), LatLon(at)))
+        })
         .map_or(at, |v| g.coords[v as usize]);
     println!(
         "probe snapped {:.0} m to track at {snap_at:?}",
-        hav(snap_at, at) * 1000.0
+        hav(LatLon(snap_at), LatLon(at)) * 1000.0
     );
     let at = snap_at;
     let mut by_track: BTreeMap<i64, Vec<String>> = BTreeMap::new();
     for (name, _, gn) in &geoms {
         let Some(&v) = gn.iter().min_by(|a, b| {
-            hav(g.coords[**a as usize], at).total_cmp(&hav(g.coords[**b as usize], at))
+            hav(LatLon(g.coords[**a as usize]), LatLon(at))
+                .total_cmp(&hav(LatLon(g.coords[**b as usize]), LatLon(at)))
         }) else {
             continue;
         };
-        if hav(g.coords[v as usize], at) > 0.3 {
+        if hav(LatLon(g.coords[v as usize]), LatLon(at)) > 0.3 {
             continue;
         }
         let off = side(g.coords[v as usize]);

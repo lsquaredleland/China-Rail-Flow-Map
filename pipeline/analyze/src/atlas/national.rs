@@ -429,7 +429,9 @@ pub fn national_index_phase(
             km.round()
         } else {
             match (city_pt.get(&cities[0]), city_pt.get(&cities[last])) {
-                (Some(a), Some(b)) => hav_km_ll([a[1], a[0]], [b[1], b[0]]),
+                (Some(a), Some(b)) => {
+                    equirect_km_china(LatLon(*a).to_lonlat(), LatLon(*b).to_lonlat())
+                }
                 _ => -1.0,
             }
         };

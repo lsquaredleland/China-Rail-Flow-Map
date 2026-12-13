@@ -6,6 +6,7 @@
 //! Which ways count as track, which tag names a line, the stitch radius
 //! and the speed defaults all come from `NetworkConfig`.
 use crate::config::NetworkConfig;
+pub use crfm_core::geo::LatLon;
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use std::collections::HashMap;
@@ -23,8 +24,9 @@ pub const F_PROD: u8 = 16;
 const PROD_DISCOUNT: f64 = 0.97;
 pub const NO_LINE: u32 = u32::MAX;
 
-/// Great-circle distance in km between two [lat, lon] points.
-pub fn hav(a: [f64; 2], b: [f64; 2]) -> f64 {
+/// Great-circle distance in km between two points (haversine, R = 6371).
+pub fn hav(a: LatLon, b: LatLon) -> f64 {
+    let (LatLon(a), LatLon(b)) = (a, b);
     let p1 = a[0].to_radians();
     let p2 = b[0].to_radians();
     let dl = (b[1] - a[1]).to_radians();
@@ -32,8 +34,9 @@ pub fn hav(a: [f64; 2], b: [f64; 2]) -> f64 {
     2.0 * 6371.0 * h.sqrt().asin()
 }
 
-/// Initial bearing in degrees from `a` to `b` ([lat, lon] points).
-pub fn bearing(a: [f64; 2], b: [f64; 2]) -> f64 {
+/// Initial bearing in degrees from `a` to `b`.
+pub fn bearing(a: LatLon, b: LatLon) -> f64 {
+    let (LatLon(a), LatLon(b)) = (a, b);
     let (p1, p2) = (a[0].to_radians(), b[0].to_radians());
     let dl = (b[1] - a[1]).to_radians();
     let y = dl.sin() * p2.cos();
@@ -87,7 +90,7 @@ impl Graph {
                 (-1..=1).any(|dx| {
                     (-1..=1).any(|dy| {
                         grid.get(&(cx + dx, cy + dy))
-                            .is_some_and(|v| v.iter().any(|p| hav(*c, *p) <= km))
+                            .is_some_and(|v| v.iter().any(|p| hav(LatLon(*c), LatLon(*p)) <= km))
                     })
                 })
             })
@@ -335,7 +338,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
             let (Some(a), Some(b)) = (idx_of(w[0]), idx_of(w[1])) else {
                 continue;
             };
-            let km = hav(coords[a as usize], coords[b as usize]) as f32;
+            let km = hav(LatLon(coords[a as usize]), LatLon(coords[b as usize])) as f32;
             if a == b || km <= 0.0 {
                 continue;
             }
@@ -395,7 +398,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
                     if cv == cu {
                         continue;
                     }
-                    let d = hav(pt, coords[v as usize]);
+                    let d = hav(LatLon(pt), LatLon(coords[v as usize]));
                     if d <= cfg.stitch_km {
                         let e =
                             best.entry((cu.min(cv), cu.max(cv)))
@@ -543,7 +546,7 @@ impl SnapIndex {
         for dx in -4..=4 {
             for dy in -4..=4 {
                 for &v in self.grid.get(&(cx + dx, cy + dy)).into_iter().flatten() {
-                    near.push((v, hav(pt, g.coords[v as usize])));
+                    near.push((v, hav(LatLon(pt), LatLon(g.coords[v as usize]))));
                 }
             }
         }
@@ -565,7 +568,7 @@ impl SnapIndex {
         for dx in -16..=16 {
             for dy in -16..=16 {
                 for &v in self.grid.get(&(cx + dx, cy + dy)).into_iter().flatten() {
-                    let d = hav(pt, g.coords[v as usize]);
+                    let d = hav(LatLon(pt), LatLon(g.coords[v as usize]));
                     if d <= 6.0 && best.is_none_or(|b| d < b.1) {
                         best = Some((v, d));
                     }
@@ -608,7 +611,7 @@ impl FineIndex {
             .filter_map(|c| self.grid.get(&c))
             .flatten()
             .copied()
-            .filter(move |&v| hav(p, g.coords[v as usize]) <= km)
+            .filter(move |&v| hav(LatLon(p), LatLon(g.coords[v as usize])) <= km)
     }
 }
 
@@ -640,7 +643,8 @@ pub fn route(
     let run = buf.run;
     let radius = to.iter().map(|x| x.1).fold(0.0, f64::max);
     let targets: HashMap<u32, f64> = to.iter().map(|&(v, d)| (v, metric.snap_cost(d))).collect();
-    let h = |v: u32| metric.bound((hav(g.coords[v as usize], to_pt) - radius).max(0.0));
+    let h =
+        |v: u32| metric.bound((hav(LatLon(g.coords[v as usize]), LatLon(to_pt)) - radius).max(0.0));
     let mut heap: BinaryHeap<Reverse<(u64, u32)>> = BinaryHeap::new();
     for &(s, d) in from {
         let c = metric.snap_cost(d);
@@ -773,7 +777,11 @@ pub fn route_custom(
             let pu = g.coords[u as usize];
             for v in fine.near(g, pu, HOP_KM) {
                 if v != u && g.edge(u, v).is_none() && same_line(g, u, v) {
-                    relax(v, du + hav(pu, g.coords[v as usize]) + HOP_COST, &mut heap);
+                    relax(
+                        v,
+                        du + hav(LatLon(pu), LatLon(g.coords[v as usize])) + HOP_COST,
+                        &mut heap,
+                    );
                 }
             }
         }
@@ -895,8 +903,8 @@ mod tests {
 
     #[test]
     fn bearings() {
-        assert!((bearing([0.0, 0.0], [1.0, 0.0]) - 0.0).abs() < 1e-6);
-        assert!((bearing([0.0, 0.0], [0.0, 1.0]) - 90.0).abs() < 1e-6);
-        assert!((bearing([0.0, 0.0], [-1.0, 0.0]) - 180.0).abs() < 1e-6);
+        assert!((bearing(LatLon([0.0, 0.0]), LatLon([1.0, 0.0])) - 0.0).abs() < 1e-6);
+        assert!((bearing(LatLon([0.0, 0.0]), LatLon([0.0, 1.0])) - 90.0).abs() < 1e-6);
+        assert!((bearing(LatLon([0.0, 0.0]), LatLon([-1.0, 0.0])) - 180.0).abs() < 1e-6);
     }
 }

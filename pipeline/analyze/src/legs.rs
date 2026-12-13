@@ -113,7 +113,7 @@ pub fn resolve_leg(
         }
         let (a, b) = (&key.0, &key.1);
         let chord_km = match (station_pt(a), station_pt(b)) {
-            (Some(p), Some(q)) => hav_km_ll([p[1], p[0]], [q[1], q[0]]),
+            (Some(p), Some(q)) => equirect_km_china(LatLon(p).to_lonlat(), LatLon(q).to_lonlat()),
             _ => return None,
         };
         for adj_ref in [adj_pure, adj] {

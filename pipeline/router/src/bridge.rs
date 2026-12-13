@@ -1,6 +1,6 @@
 //! Smallest-gap bridging across unmapped track.
 use crate::config::BridgeConfig;
-use crate::graph::{self, hav, Graph, Snap};
+use crate::graph::{self, hav, Graph, LatLon, Snap};
 use crate::legs::PairInfo;
 use crate::model::Cand;
 use std::collections::HashMap;
@@ -68,7 +68,7 @@ pub fn min_gap_bridge(
             for dx in -2..=2 {
                 for dy in -2..=2 {
                     for &v in grid.get(&(cx + dx, cy + dy)).into_iter().flatten() {
-                        let gap = hav(cu, g.coords[v as usize]);
+                        let gap = hav(LatLon(cu), LatLon(g.coords[v as usize]));
                         if gap > cfg.max_gap_km || gap < 0.001 {
                             continue;
                         }

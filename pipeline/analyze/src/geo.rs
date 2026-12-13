@@ -1,5 +1,7 @@
 //! Small planar-geometry and statistics helpers.
 
+pub use crfm_core::geo::{LatLon, LonLat};
+
 pub fn median(v: &[f64]) -> f64 {
     let mut s = v.to_vec();
     s.sort_by(f64::total_cmp);
@@ -11,7 +13,11 @@ pub fn median(v: &[f64]) -> f64 {
     }
 }
 
-pub fn hav_km_ll(p: [f64; 2], q: [f64; 2]) -> f64 {
+/// Distance in km by an equirectangular approximation tuned for China
+/// (96 km per degree of longitude, about 30 N; 111 km per degree of
+/// latitude). Not a haversine; the atlas lengths and gaps are built on it.
+pub fn equirect_km_china(p: LonLat, q: LonLat) -> f64 {
+    let (LonLat(p), LonLat(q)) = (p, q);
     let dx = (p[0] - q[0]) * 96.0;
     let dy = (p[1] - q[1]) * 111.0;
     (dx * dx + dy * dy).sqrt()

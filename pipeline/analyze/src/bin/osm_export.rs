@@ -17,7 +17,7 @@
 )]
 mod graph;
 use analyze_rs::names::clean;
-use graph::{attr, hav};
+use graph::{attr, hav, LatLon};
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde_json::Value;
@@ -68,7 +68,7 @@ fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     }
     for i in 0..n {
         for j in i + 1..n {
-            if hav(pts[i], pts[j]) <= 3.0 {
+            if hav(LatLon(pts[i]), LatLon(pts[j])) <= 3.0 {
                 let (pi, pj) = (find(&mut parent, i), find(&mut parent, j));
                 if pi != pj {
                     parent[pi] = pj;
@@ -116,7 +116,7 @@ fn resolve_train(
         for (j, cp) in cur.iter().enumerate() {
             let (mut bi, mut bv) = (0usize, f64::INFINITY);
             for (i, pp) in prev.iter().enumerate() {
-                let v = dp[i] + hav(*pp, *cp);
+                let v = dp[i] + hav(LatLon(*pp), LatLon(*cp));
                 if v < bv {
                     bv = v;
                     bi = i;
@@ -632,8 +632,10 @@ fn main() {
                     pool = elems.iter().collect();
                 }
                 pool.into_iter()
-                    .min_by(|a, b| hav(a.pt, pt).total_cmp(&hav(b.pt, pt)))
-                    .filter(|e| hav(e.pt, pt) <= 2.5)
+                    .min_by(|a, b| {
+                        hav(LatLon(a.pt), LatLon(pt)).total_cmp(&hav(LatLon(b.pt), LatLon(pt)))
+                    })
+                    .filter(|e| hav(LatLon(e.pt), LatLon(pt)) <= 2.5)
                     .cloned()
             })();
             match chosen {
@@ -668,7 +670,9 @@ fn main() {
                         let last = pp.segments[pp.segments.len() - 1]
                             [pp.segments[pp.segments.len() - 1].len() - 1];
                         match (coords.get(&first), coords.get(&last), pa, pb) {
-                            (Some(&a), Some(&b), Some(pa), Some(pb)) => hav(a, pa) + hav(b, pb),
+                            (Some(&a), Some(&b), Some(pa), Some(pb)) => {
+                                hav(LatLon(a), LatLon(pa)) + hav(LatLon(b), LatLon(pb))
+                            }
                             _ => 1e8,
                         }
                     };

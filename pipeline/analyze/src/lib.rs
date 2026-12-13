@@ -2,7 +2,8 @@
 //!
 //! Layout, generic first:
 //! - `names`, `geo`, `polyline`: text, geometry and codec helpers (`polyline`
-//!   is `crfm_core::polyline`, re-exported).
+//!   and the `geo` coordinate types come from `crfm_core`, the `names::clean`
+//!   key from `crfm_schedule`).
 //! - `timetable`: the timetable shape and clock arithmetic (the
 //!   `crfm-schedule` crate, which also loads the schedule sources).
 //! - `legs`: pair paths / router leg paths / overrides -> leg geometry.

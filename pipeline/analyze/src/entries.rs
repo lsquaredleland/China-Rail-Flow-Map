@@ -28,10 +28,12 @@
 use serde_json::Value;
 
 use crate::cn::class_idx;
+use crate::geo::LonLat;
 use crate::polyline::decode_poly4;
 
 /// The client's `haversineKm` (lib/geo.ts), same operation order.
-pub fn haversine_km(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub fn haversine_km(a: LonLat, b: LonLat) -> f64 {
+    let (LonLat(a), LonLat(b)) = (a, b);
     let rad = std::f64::consts::PI / 180.0;
     let d_lat = (b[1] - a[1]) * rad;
     let d_lon = (b[0] - a[0]) * rad;
@@ -59,8 +61,11 @@ impl Pieces {
                 .map(|q| [f64::from(q[0] as f32), f64::from(q[1] as f32)])
                 .collect();
             assert!(!pts.is_empty(), "empty path piece");
-            p.len
-                .push(pts.windows(2).map(|w| haversine_km(w[0], w[1])).sum());
+            p.len.push(
+                pts.windows(2)
+                    .map(|w| haversine_km(LonLat(w[0]), LonLat(w[1])))
+                    .sum(),
+            );
             p.first.push(pts[0]);
             p.last.push(*pts.last().unwrap());
         }
@@ -105,8 +110,8 @@ pub fn train_path(
         let hi = leg[2].min(n.saturating_sub(1));
         for j in leg[1].max(1)..=hi {
             let gap = haversine_km(
-                pieces.end_pt(path[j - 1], true),
-                pieces.end_pt(path[j], false),
+                LonLat(pieces.end_pt(path[j - 1], true)),
+                LonLat(pieces.end_pt(path[j], false)),
             );
             if gap > best_gap {
                 best_gap = gap;
@@ -409,7 +414,7 @@ mod tests {
     fn a_chord_leg_adds_its_gap_at_the_widest_join() {
         // !1 ends at [0,0]; piece 2 starts at [1,0]: a gap of ~111 km
         let tp = train_path(&[!1, 2], &[1, 2], &[[1, 1, 1]], &pieces(), 1);
-        let gap = haversine_km([0.0, 0.0], [1.0, 0.0]);
+        let gap = haversine_km(LonLat([0.0, 0.0]), LonLat([1.0, 0.0]));
         assert!((tp.starts[1] - (20.0 + gap)).abs() < 1e-9);
         // the stop departing across the gap sits on its near side
         assert!((tp.stop_dist[0] - 20.0).abs() < 1e-9);

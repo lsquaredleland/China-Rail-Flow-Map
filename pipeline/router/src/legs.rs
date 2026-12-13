@@ -3,7 +3,7 @@
 //! placed on the map (station points, chord, classes, fastest schedule).
 use crate::baseline::Baseline;
 use crate::classes::{class_index, NCLASS};
-use crate::graph::hav;
+use crate::graph::{hav, LatLon};
 use crate::stations::{pick_points, Stations};
 use crfm_schedule::{travel_time, Train};
 use std::collections::HashMap;
@@ -141,7 +141,7 @@ pub fn pair_infos(
             key: key.clone(),
             pa,
             pb,
-            chord: hav(pa, pb).max(0.5),
+            chord: hav(LatLon(pa), LatLon(pb)).max(0.5),
             prod_status: rec.map(|r| r.status.clone()).unwrap_or_default(),
             prod_gap: rec.and_then(|r| r.gap),
             prod_track: rec.and_then(|r| r.track),

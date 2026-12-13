@@ -8,7 +8,7 @@
 //!
 //! `china::load_stations` builds this from osm_stations.json, the
 //! analyzer's station_resolution.json files and `--station-fixes`.
-use crate::graph::hav;
+use crate::graph::{hav, LatLon};
 use std::collections::HashMap;
 
 /// The name key every source must use (whitespace removed): the schedule
@@ -51,9 +51,10 @@ impl Stations {
     /// The point of `name` best placed between `pa` and `pb`.
     pub fn stop_point(&self, name: &str, pa: [f64; 2], pb: [f64; 2]) -> Option<[f64; 2]> {
         self.points.get(name).and_then(|v| {
-            v.iter()
-                .copied()
-                .min_by(|x, y| (hav(*x, pa) + hav(*x, pb)).total_cmp(&(hav(*y, pa) + hav(*y, pb))))
+            v.iter().copied().min_by(|x, y| {
+                (hav(LatLon(*x), LatLon(pa)) + hav(LatLon(*x), LatLon(pb)))
+                    .total_cmp(&(hav(LatLon(*y), LatLon(pa)) + hav(LatLon(*y), LatLon(pb))))
+            })
         })
     }
 }
@@ -72,7 +73,7 @@ pub fn cluster(pts: &[[f64; 2]], km: f64) -> Vec<[f64; 2]> {
     }
     for i in 0..n {
         for j in i + 1..n {
-            if hav(pts[i], pts[j]) <= km {
+            if hav(LatLon(pts[i]), LatLon(pts[j])) <= km {
                 let (a, b) = (find(&mut parent, i), find(&mut parent, j));
                 if a != b {
                     parent[a] = b;
@@ -110,8 +111,8 @@ pub fn pick_points(
     for &a in pts_a {
         for &b in pts_b {
             let err = match chord {
-                Some(c) => (hav(a, b) - c).abs(),
-                None => hav(a, b),
+                Some(c) => (hav(LatLon(a), LatLon(b)) - c).abs(),
+                None => hav(LatLon(a), LatLon(b)),
             };
             if best.is_none_or(|x| err < x.0) {
                 best = Some((err, a, b));
@@ -140,7 +141,7 @@ mod tests {
     fn pick_points_prefers_snapping_pair_nearest_chord() {
         let a = [[30.0, 120.0]];
         let b = [[30.0, 121.0], [30.0, 120.5]];
-        let chord = hav(a[0], b[0]);
+        let chord = hav(LatLon(a[0]), LatLon(b[0]));
         assert_eq!(
             pick_points(&a, &b, Some(chord), &|_| true),
             Some((a[0], b[0]))
