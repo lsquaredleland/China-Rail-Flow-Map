@@ -84,6 +84,14 @@ export {
   requireFmt,
 } from "./decode";
 export type { Columns } from "./decode";
+export {
+  requireInMap,
+  requireInTables,
+  requireOutMap,
+  requireOutTables,
+  requirePackHeader,
+  requireShared,
+} from "./pack/guards";
 export { haversineKm } from "./geo";
 export { FLOW_CLASSES, buildOrigin } from "./origin";
 export { trainDistAt, trainSpeedFrac } from "./timeline";

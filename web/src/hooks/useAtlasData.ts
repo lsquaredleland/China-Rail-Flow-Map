@@ -23,11 +23,14 @@ import {
   expandOutColumns,
   prepAtlas,
   prepOutline,
-  requireFmt,
+  requireInTables,
   requireNationalEntries,
   requireNationalFlows,
   requireNationalIndex,
   requireNationalTrains,
+  requireOutTables,
+  requirePackHeader,
+  requireShared,
 } from "../lib";
 import {
   aboutText,
@@ -124,7 +127,7 @@ export function useAtlasData({
 
     const loadSchedules = () => {
       if (!schedulesPromise) {
-        schedulesPromise = fetchData<SchedulesData>(SCHEDULES_URL).catch((err) => {
+        schedulesPromise = (fetchData(SCHEDULES_URL) as Promise<SchedulesData>).catch((err) => {
           console.warn("Failed to load national schedules asset:", err);
           return null;
         });
@@ -172,7 +175,7 @@ export function useAtlasData({
       flights.outTables = true;
       Promise.all([fetchColumns(OUT_TABLES_URL), loadSchedules()])
         .then(([d, sched]) => {
-          requireFmt(d.fmt, OUT_TABLES_URL);
+          requireOutTables(d, OUT_TABLES_URL);
           schedData = sched;
           if (sched) setSchedulesData(sched);
           outTablesRef.current = expandOutColumns(d);
@@ -196,7 +199,7 @@ export function useAtlasData({
       flights.inTables = true;
       fetchColumns(IN_TABLES_URL)
         .then((d) => {
-          requireFmt(d.fmt, IN_TABLES_URL);
+          requireInTables(d, IN_TABLES_URL);
           inTablesRef.current = expandInColumns(d);
           flights.inTables = false;
           setLoadError((e) => (e && e.startsWith(IN_TABLES_URL) ? null : e));
@@ -233,9 +236,9 @@ export function useAtlasData({
       if (flights.nationalFlows) return;
       flights.nationalFlows = true;
       setNationalFlowsFailed(false);
-      fetchData<NationalFlowsPack>(NATIONAL_FLOWS_URL)
+      fetchData(NATIONAL_FLOWS_URL)
         .then((d) => {
-          requireFmt(d.fmt, NATIONAL_FLOWS_URL);
+          requirePackHeader<NationalFlowsPack>(d, NATIONAL_FLOWS_URL);
           nationalFlowsRef.current = d;
           flights.nationalFlows = false;
           applyNationalFlows();
@@ -270,9 +273,10 @@ export function useAtlasData({
       if (flights.nationalIndex) return;
       flights.nationalIndex = true;
       setNationalIndexFailed(false);
-      fetchData<NationalIndexPack>(NATIONAL_INDEX_URL)
+      fetchData(NATIONAL_INDEX_URL)
         .then((d) => {
-          nationalIndexRef.current = d;
+          // requireNationalIndex checks it (fmt included) against the atlas.
+          nationalIndexRef.current = d as NationalIndexPack;
           flights.nationalIndex = false;
           applyNationalIndex();
         })
@@ -303,9 +307,9 @@ export function useAtlasData({
       }
       if (flights.nationalEntries) return;
       flights.nationalEntries = true;
-      fetchData<NationalEntriesPack>(NATIONAL_ENTRIES_URL)
+      fetchData(NATIONAL_ENTRIES_URL)
         .then((d) => {
-          requireFmt(d.fmt, NATIONAL_ENTRIES_URL);
+          requirePackHeader<NationalEntriesPack>(d, NATIONAL_ENTRIES_URL);
           nationalEntriesRef.current = d;
           flights.nationalEntries = false;
           applyNationalEntries();
@@ -346,9 +350,9 @@ export function useAtlasData({
       if (flights.nationalTrains) return;
       flights.nationalTrains = true;
       setNationalTrainsFailed(false);
-      Promise.all([fetchData<NationalTrainsPack>(NATIONAL_TRAINS_URL), loadSchedules(), loadGeom()])
+      Promise.all([fetchData(NATIONAL_TRAINS_URL), loadSchedules(), loadGeom()])
         .then(([raw, sched, geom]) => {
-          requireFmt(raw.fmt, NATIONAL_TRAINS_URL);
+          requirePackHeader<NationalTrainsPack>(raw, NATIONAL_TRAINS_URL);
           const d = geom.trains(raw);
           if (!sched) throw new Error(SCHEDULES_URL + ": not loaded");
           setSchedulesData(sched);
@@ -437,7 +441,7 @@ export function useAtlasData({
   /* ---------- load (phase 1) ---------- */
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchData<OutlineData>(OUTLINE_URL), loadGeom()])
+    Promise.all([fetchData(OUTLINE_URL) as Promise<OutlineData>, loadGeom()])
       .then(([d, geom]) => {
         if (!cancelled) setOutline(geom.outline(prepOutline(d)));
       })
@@ -448,8 +452,8 @@ export function useAtlasData({
     const persistedIn = initialDirection() === "in";
     const phase1: [Promise<SharedData>, Promise<OutMapData>, Promise<InMapData | null>, Promise<GeomAdapter>] = [
       // The session's geometry swaps the shared geometry before decoding.
-      Promise.all([fetchData<SharedData>(SHARED_URL), loadGeom()]).then(([d, geom]) => {
-        requireFmt(d.fmt, SHARED_URL);
+      Promise.all([fetchData(SHARED_URL), loadGeom()]).then(([d, geom]) => {
+        requireShared(d, SHARED_URL);
         return geom.shared(d);
       }),
       fetchOutMap(),
