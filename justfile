@@ -1,0 +1,65 @@
+# One entry point for the common commands (https://just.systems). `just` lists them.
+# `just check` is exactly what CI's fast jobs run: run it before every push.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# List the recipes.
+default:
+    @just --list
+
+# Everything CI checks quickly: pipeline (fmt, clippy, tests) and web (types, lint, build, tests).
+check: check-pipeline check-web
+
+# Rust: format check, clippy with warnings as errors, unit tests.
+check-pipeline:
+    cd pipeline && cargo fmt --all -- --check
+    cd pipeline && cargo clippy --locked --workspace --all-targets -- -D warnings
+    cd pipeline && cargo test --locked --workspace
+
+# Web: typecheck, lint, production build (with its budget checks), bun tests.
+check-web:
+    cd web && bun install --frozen-lockfile
+    cd web && bun run typecheck
+    cd web && bun run lint
+    cd web && bun run build
+    cd web && bun test
+
+# Format the Rust code in place.
+fmt:
+    cd pipeline && cargo fmt --all
+
+# Build web/dist.
+build:
+    cd web && bun run build
+
+# Serve web/dist with the production headers on http://localhost:8766 (port overridable).
+serve port="8766": build
+    cd web && node tools/serve.mjs --dir dist --port {{port}}
+
+# Boot web/dist in headless Chrome (the CI web-smoke job).
+smoke: build
+    cd web && node tools/smoke.mjs
+
+# Screenshot scenarios into web/shots-out (env SHOTS_THEME, SHOTS_QUERY; see tools/shots/shots.mjs).
+shots *args: build
+    cd web && node tools/shots/shots.mjs dist shots-out {{args}}
+
+# Pixel-compare two screenshot folders.
+shots-cmp a b *args:
+    cd web && node tools/shots/cmp.mjs {{a}} {{b}} {{args}}
+
+# Rebuild the pack into <out> from the local inputs and audit it (docs/PIPELINE.md step 5).
+pack-rebuild out:
+    scripts/rebuild_pack.sh {{out}} --audit
+
+# Byte-compare the committed pack with a rebuilt one (prints "PASS: pack identical").
+pack-cmp out:
+    node scripts/cmp_pack.mjs web/public/assets {{out}}
+
+# Audit the committed pack against pipeline/goldens.json (the CI pack-audit job).
+pack-audit:
+    cd pipeline && AUDIT_PACK_DIR=../web/public/assets cargo run --locked --release -p analyze-rs --bin audit -- --pack-only --goldens goldens.json
+
+# Rebuild the octi schematic asset (macOS, about 6 minutes; docs/OCTI.md).
+octi:
+    scripts/octi/build.sh
