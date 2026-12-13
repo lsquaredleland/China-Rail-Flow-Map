@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use analyze_rs::atlas::corridor::{Corridor, LegCaches};
 use analyze_rs::atlas::ctx::{principal_points, select_cities, Ctx};
+use analyze_rs::atlas::interner::Interner;
+use analyze_rs::atlas::output::*;
 use analyze_rs::chains;
 use analyze_rs::cn::*;
 use analyze_rs::flows;
@@ -13,7 +15,6 @@ use analyze_rs::geo::*;
 use analyze_rs::inputs;
 use analyze_rs::legs::*;
 use analyze_rs::legwalk::*;
-use analyze_rs::model::*;
 use analyze_rs::names::*;
 use analyze_rs::osm;
 use analyze_rs::polyline::*;
@@ -33,13 +34,6 @@ struct RawStop {
     arrive_time: String,
     start_time: String,
 }
-/// One schedule row: [station idx, arrive mins, depart mins (-1 = none),
-/// day offset of the call from the train's origin day, leg km from the
-/// previous stop (-1 = unknown)].
-/// (station idx, arr mins, dep mins, day offset, leg km, leg km/h): the leg
-/// is the one arriving at this stop; km/h is its timetable average (0 when
-/// unknown).
-type ScheduleRow = (i64, i64, i64, i64, f64, i64);
 #[derive(Default, Clone)]
 struct DestStats {
     total: u64,
@@ -49,10 +43,6 @@ struct DestStats {
     rail: Vec<f64>,
     calls: Vec<CallRaw>,
     first: usize,
-}
-
-fn is_zero(v: &u8) -> bool {
-    *v == 0
 }
 
 fn pack_flow_row(sec_idx: usize, n: usize, cls_counts: &[u32; 8]) -> Vec<usize> {
@@ -71,152 +61,10 @@ fn pack_flow_row(sec_idx: usize, n: usize, cls_counts: &[u32; 8]) -> Vec<usize> 
     row
 }
 
-#[derive(serde::Serialize)]
-struct AtlasSection {
-    a: i64,
-    b: i64,
-    g: String,
-    #[serde(skip_serializing_if = "is_zero")]
-    h: u8,
-    /// The OSM line names the section runs on: indices into `lines`, by
-    /// share of the section's named length, largest first.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    l: Vec<u32>,
-    /// Signed speed limit (OSM `maxspeed`, km/h) over most of the section's
-    /// tagged length; 0 (omitted) when under half its length is tagged.
-    #[serde(skip_serializing_if = "is_zero_u16")]
-    v: u16,
-}
-fn is_zero_u16(v: &u16) -> bool {
-    *v == 0
-}
-#[derive(serde::Serialize)]
-struct AtlasChord {
-    a: i64,
-    b: i64,
-    n: u64,
-    g: String,
-}
-/// One call row in an origin's calls list: (dep row idx, arr, dep, day off, terminates, sec_cnt).
-type CallList = Vec<(usize, String, String, i64, u8, usize)>;
-/// One call row in a destination's inbound calls list:
-/// (arr row idx, board time, arrival time, day off, started-here, board station idx, sec_cnt).
-type InCallList = Vec<(usize, String, String, i64, u8, i64, usize)>;
 /// Join key for a train's departure row: (train index, origin station, depart time).
 type DepKey = (usize, String, String);
 /// Join key for a train's arrival row: (train index, origin station, depart time, dataset index).
 type ArrKey = (usize, String, String, u8);
-#[derive(serde::Serialize)]
-struct AtlasDep {
-    t: usize,
-    fs: i64,
-    dep: String,
-    ts: i64,
-    tc: i64,
-    arr: String,
-    dur: i64,
-    stops: u64,
-    set: u8,
-    km: i64,
-}
-
-#[derive(serde::Serialize)]
-struct AtlasArr {
-    t: usize,
-    fs: i64,
-    fc: i64,
-    dep: String,
-    ts: i64,
-    arr: String,
-    dur: i64,
-    stops: u64,
-    set: u8,
-    km: i64,
-}
-#[derive(serde::Serialize)]
-struct AtlasOrigin {
-    zh: String,
-    en: String,
-    pt: [f64; 2],
-    outbound: u64,
-    fully_tracked: u64,
-    dests: Vec<[i64; 8]>,
-    calls: Vec<CallList>,
-    flows: Vec<Vec<usize>>,
-    chords: Vec<AtlasChord>,
-    deps: Vec<AtlasDep>,
-    pub dep_secs: Vec<Vec<i64>>,
-    /// Per dep: [stop, s0, s1] for each leg without usable geometry
-    /// (unresolved, or a gap > CHORD_GAP_KM): the leg departs the train's
-    /// stop index `stop`; its entries (sections and throats) are
-    /// dep_secs[s0..s1].
-    dep_chord_legs: Vec<Vec<[usize; 3]>>,
-    /// Per dep: path position of every stop after boarding (station level).
-    dep_stop_pos: Vec<Vec<usize>>,
-    inbound: u64,
-    srcs: Vec<[i64; 8]>,
-    in_calls: Vec<InCallList>,
-    in_flows: Vec<Vec<usize>>,
-    arrs: Vec<AtlasArr>,
-    pub arr_secs: Vec<Vec<i64>>,
-    /// Per arr: as dep_chord_legs, positions into arr_secs.
-    arr_chord_legs: Vec<Vec<[usize; 3]>>,
-}
-#[derive(serde::Serialize)]
-struct AtlasOut {
-    about: String,
-    /// Provenance (code revision, input hashes); atlaspack copies it to `shared.build`.
-    build: serde_json::Value,
-    origins: Vec<AtlasOrigin>,
-    sections: Vec<AtlasSection>,
-    in_sections: Vec<AtlasSection>,
-    /// OSM line names `[name, name:en]` ("" when OSM has no English name)
-    /// that `sections` / `in_sections` `l` index, in order of first use.
-    lines: Vec<[String; 2]>,
-    /// O1 station-throat pieces (polylines): path entries `base + j` (base =
-    /// sections.len() in dep_secs, in_sections.len() in arr_secs).
-    throats: Vec<String>,
-    city_table: Vec<AtlasCity>,
-    station_table: Vec<AtlasStation>,
-    train_table: Vec<AtlasTrainRef>,
-    network: Vec<String>,
-    stats: std::collections::BTreeMap<String, i64>,
-    /// Indexed by train_table index t: the train's full stop list.
-    schedules: Vec<Vec<ScheduleRow>>,
-    /// P3.1 national per-section table over `sections` (this file's
-    /// numbering; atlaspack renumbers it with the sections). Last, so the
-    /// fields before it serialize exactly as before it existed.
-    national: flows::National,
-    /// P2.2 national trains (A): every national train's whole run, after
-    /// `national` for the same reason.
-    national_trains: NationalTrains,
-    /// Per-train national facts for filtering (section numbering as `national`).
-    national_index: flows::NationalIndex,
-    /// Train-export builds only: the export's dates, which each train_table
-    /// row's `days` indexes.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    calendar: Option<Vec<String>>,
-}
-
-/// Every national train's whole path (see atlaspack's header for the
-/// packed form), indexed by train_table t like `schedules`; a train outside
-/// the national set has an empty path.
-#[derive(serde::Serialize, Default)]
-struct NationalTrains {
-    /// Whole path per train, out-tables encoding over `sections` (this
-    /// file's numbering), then `throats`, then `extra`.
-    paths: Vec<Vec<i64>>,
-    /// Per train: entries before each stop after its first.
-    stop_pos: Vec<Vec<usize>>,
-    /// `[t, legs]` for trains with chord legs (`[stop, s0, s1]`).
-    chords: Vec<(usize, Vec<[usize; 3]>)>,
-    /// Geometry-only pieces the shared throats lack: path entries
-    /// `sections.len() + throats.len() + j` (polylines like `throats`).
-    extra: Vec<String>,
-    /// `(path id, section)` for the geometry-only entries that lie on a flow
-    /// section a head covers only part of (a train counts on that section).
-    on_sec: Vec<(usize, usize)>,
-}
 
 /// One train's call at one destination city (first stop in that city).
 #[derive(Clone)]
@@ -397,95 +245,6 @@ fn chain_speed(ways: &osm::WayClasses, coords: &HashMap<i64, [f64; 2]>, chain: &
     km.into_iter()
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map_or(0, |(v, _)| v)
-}
-
-/// Interning tables (filled during assembly).
-#[derive(Default)]
-struct Interner {
-    city_table: Vec<AtlasCity>,
-    city_idx: HashMap<String, i64>,
-    station_table: Vec<AtlasStation>,
-    station_idx: HashMap<String, i64>,
-    train_table: Vec<AtlasTrainRef>,
-    /// train_table t -> index into `trains` (train_ti[t]), and back
-    train_ti: Vec<usize>,
-    train_idx: HashMap<usize, usize>,
-    line_table: Vec<[String; 2]>,
-    /// OSM line index (`WayClasses::lines`) -> line_table index
-    line_idx: HashMap<u32, u32>,
-}
-
-impl Interner {
-    fn line(&mut self, li: u32, lines: &[(String, String)]) -> u32 {
-        if let Some(&i) = self.line_idx.get(&li) {
-            return i;
-        }
-        let i = self.line_table.len() as u32;
-        let (zh, en) = &lines[li as usize];
-        self.line_table.push([zh.clone(), en.clone()]);
-        self.line_idx.insert(li, i);
-        i
-    }
-    fn city(
-        &mut self,
-        zh: &str,
-        city_en: &HashMap<String, String>,
-        city_pt: &HashMap<String, [f64; 2]>,
-    ) -> i64 {
-        if let Some(i) = self.city_idx.get(zh) {
-            return *i;
-        }
-        let pt = city_pt.get(zh).map_or_else(
-            || panic!("city {zh} has no point: add it to CITY_POINTS in cn/gazetteer.rs"),
-            |p| [p[1], p[0]],
-        );
-        let i = self.city_table.len() as i64;
-        self.city_table.push(AtlasCity {
-            zh: zh.to_string(),
-            en: city_en.get(zh).cloned().unwrap_or_else(|| zh.to_string()),
-            pt,
-        });
-        self.city_idx.insert(zh.to_string(), i);
-        i
-    }
-
-    fn station(&mut self, zh: &str, city_en: &HashMap<String, String>) -> i64 {
-        if let Some(i) = self.station_idx.get(zh) {
-            return *i;
-        }
-        let i = self.station_table.len() as i64;
-        self.station_table.push(AtlasStation {
-            zh: zh.to_string(),
-            en: station_en(zh, city_en),
-            pt: None,
-            city: None,
-            closeup: None,
-        });
-        self.station_idx.insert(zh.to_string(), i);
-        i
-    }
-
-    /// The train_table row of train `ti` (an index into `inp.trains`): one row
-    /// per train, so two trains sharing a code stay apart.
-    fn train(&mut self, inp: &inputs::Inputs, ti: usize) -> usize {
-        if let Some(i) = self.train_idx.get(&ti) {
-            return *i;
-        }
-        let i = self.train_table.len();
-        let t = &inp.trains[ti];
-        let cal = inp.calendar.as_ref().map(|(c, _)| &c[ti]);
-        self.train_table.push(AtlasTrainRef {
-            code: t.code.clone(),
-            class: t.train_class.clone(),
-            ci: class_idx(&t.train_class),
-            days: cal.map(|c| c.days.clone()),
-            pattern: cal.and_then(|c| c.pattern.clone()),
-            suspended: cal.and_then(|c| c.listed_suspended.then_some(true)),
-        });
-        self.train_ti.push(ti);
-        self.train_idx.insert(ti, i);
-        i
-    }
 }
 
 /// The outbound pass's results.
