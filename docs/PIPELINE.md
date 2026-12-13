@@ -470,8 +470,8 @@ Rebase deliberately with `audit --update-goldens`. Dropped chains / flow lost
 are enforced only in the full audit, not `--pack-only`. Current key values
 (the 11k train-export pack, since 2026-10-25; the 12306 pack's are in
 `pipeline/goldens-12306fix.proposed.json`):
-- 102 origins (incl. 香港); 11,248 national trains over 9,106 sections
-  (in_sections 9,055); Chengdu outbound 801 trains / widest 176 / 801
+- 102 origins (incl. 香港); 11,248 national trains over 9,105 sections
+  (in_sections 9,054); Chengdu outbound 801 trains / widest 176 / 801
   fully tracked; Chengdu inbound 784 / widest 148
 - chord-leg rows 46 (`max`; unmatched Laos / 阿瓦提 stations and new chord legs)
 - 76 trains with non-monotone `sec_cnt` (gated as the `max` counter
