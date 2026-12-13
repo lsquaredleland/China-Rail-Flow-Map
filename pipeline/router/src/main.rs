@@ -1,4 +1,4 @@
-// corridor-router — per-train corridor inference (staging, corridor-v3).
+// corridor-router: per-train corridor inference (staging, corridor-v3).
 //
 // Production draws every train between two consecutive stops on ONE
 // stored geometry per station pair. This tool instead:

@@ -1,4 +1,4 @@
-// legclass — corridor classification for nonstop legs whose scheduled
+// legclass: corridor classification for nonstop legs whose scheduled
 // time is inconsistent with the geometry the atlas would draw them on.
 //
 // The atlas routes every leg by the pair's single stored geometry
@@ -33,7 +33,7 @@
 // falls back to the leave-one-out fastest direct leg.
 //
 // Flags (per directed nonstop leg A->B, scheduled minutes M):
-//   F1  M exceeds the fastest stopping A->B service (any corridor) —
+//   F1  M exceeds the fastest stopping A->B service (any corridor):
 //       a nonstop train slower than a train that stops on the way is
 //       not on that stopping train's corridor;
 //   F4  the drawn geometry matches no candidate corridor, M is within
@@ -338,7 +338,7 @@ fn main() {
 
     // station points for the progress/overshoot guards: GTFS stops
     // (authoritative timetable coordinates) first; OSM name matches only
-    // as fallback — their median-nearest candidate can be a same-named
+    // as fallback: their median-nearest candidate can be a same-named
     // locality far away (e.g. 高碑店 also names a place in Beijing),
     // which silently corrupts the guard geometry.
     let osm: HashMap<String, Vec<[f64; 2]>> =

@@ -19,7 +19,7 @@ pub fn hav(a: [f64; 2], b: [f64; 2]) -> f64 {
 /// connector edge: OSM mappers often draw station trackwork as ways that
 /// end a few metres short of the through line without sharing a node,
 /// and tunnel sections are sometimes left unmapped for a few hundred
-/// metres — both otherwise strand whole stations on tiny graph islands.
+/// metres, and both otherwise strand whole stations on tiny graph islands.
 /// (The pair audits and the old-vs-new pair diff gate the result: a
 /// stitch can shorten a pair's A* distance by at most its own length.)
 pub struct Graph {
@@ -28,7 +28,7 @@ pub struct Graph {
     /// OSM node id for each internal index (ids[i] is the node id of node i).
     pub ids: Vec<u64>,
     /// Undirected edges (endpoint pairs, lower index first) that come from
-    /// railway=ferry ways — water crossings, not track.
+    /// railway=ferry ways: water crossings, not track.
     pub ferry_edges: std::collections::HashSet<(u32, u32)>,
 }
 
@@ -149,8 +149,8 @@ pub fn build_graph(osm_path: &std::path::Path) -> Graph {
 
     // ---- stitch near-touching components (<= 250 m) ----
     // Label components, then for every pair of components keep the single
-    // closest node pair within 250 m (0.02-degree grid, 3x3 neighbourhood
-    // — a 250 m gap can span at most one cell boundary) and add it as a
+    // closest node pair within 250 m (0.02-degree grid, 3x3 neighbourhood;
+    // a 250 m gap can span at most one cell boundary) and add it as a
     // connector edge weighted by its true length.
     let n = ids.len();
     let mut comp = vec![-1i32; n];

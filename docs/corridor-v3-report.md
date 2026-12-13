@@ -1,4 +1,4 @@
-# corridor-v3 — per-train corridor routing (APPLIED TO PRODUCTION)
+# corridor-v3: per-train corridor routing (APPLIED TO PRODUCTION)
 
 **Status:** shipped (production since 2026-10-23); the open follow-ups at the end were not revisited.
 
@@ -45,7 +45,7 @@ geometry per station pair, chosen by shortest path plus ratio/speed audits.
    trains join the drawn line instead of the other track.
 8. Bridging: smallest plausible gap, starting at a dangling track end
    (production minimised total length, which picked the largest allowed
-   straight-line shortcut — 917/952 gaps sat at ~10 km).
+   straight-line shortcut; 917/952 gaps sat at ~10 km).
 
 ## Double track merged (the "thin cord inside a thick cord")
 
@@ -59,7 +59,7 @@ line became two sections, the thinner drawn on top of the wider. Same
 at station loops (隆昌北 68 + 19). Present in the live build; not
 router-made.
 
-Fix (staged): `out/pair_paths_canonical.json` — every production pair
+Fix (staged): `out/pair_paths_canonical.json`: every production pair
 path redrawn within 200 m of itself onto the busiest track, allowed to
 hop (<= 30 m) between parallel ways of the SAME named line (distinct
 lines such as an HSR beside a conventional line never merge); 4 rounds
@@ -105,7 +105,7 @@ short urban hops (东莞/广州新塘), long Xinjiang legs.
   unchanged; top-100 cut unchanged. **Changed: Chengdu inbound widest
   111 → 108** (five westbound D trains moved to the northern route).
 - Widest-corridor parallel splits (`splitcheck`): 9/100 origins, now
-  real separate lines — e.g. 无锡: production drew conventional K/Z/T
+  real separate lines, e.g. 无锡: production drew conventional K/Z/T
   trains on the 沪宁城际 HSR; v3 puts them on the parallel 京沪线.
 
 ## Chengdu ↔ Chongqing
@@ -114,9 +114,9 @@ short urban hops (东莞/广州新塘), long Xinjiang legs.
 - D951, D2208, D5128 east + D2236, D2242, D2373, D361, D952 west
   (113–115 min) → northern route (沪蓉线 via 遂宁), posterior ~0.99.
   Live spot check of D2208 (2026-10-28): nonstop 成都东 08:02 →
-  重庆北 09:56, ¥96 2nd class = northern fare band — agrees.
+  重庆北 09:56, ¥96 2nd class = northern fare band, which agrees.
 - D846/D848/D862/D864 (118–123 min, 重庆西): ambiguous, kept on
-  Chengyu (posterior 0.25 — the southern loop is the competing
+  Chengyu (posterior 0.25; the southern loop is the competing
   explanation; needs evidence).
 - G3355 (109 min): kept on Chengyu.
 
@@ -136,7 +136,7 @@ through `ATLAS_LEG_PATHS` / `ATLAS_PAIR_PATHS`, as in `docs/PIPELINE.md` §3 ste
 ## Open follow-ups
 
 - 郑州东→新乡东: 43 trains switched from 京广高速 to the parallel
-  济郑高速 approach — likely the same corridor under two line names;
+  济郑高速 approach, likely the same corridor under two line names;
   check before any swap.
 - Distinct-name parallel lines sharing one formation (e.g. 京广高速 /
   济郑高速 out of 郑州东) are not merged by the same-name hop rule.

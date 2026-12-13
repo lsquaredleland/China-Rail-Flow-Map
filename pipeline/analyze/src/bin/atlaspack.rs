@@ -1,4 +1,4 @@
-//! atlaspack — packs the v1 flow-atlas JSON into the compact v2 format.
+//! atlaspack: packs the v1 flow-atlas JSON into the compact v2 format.
 //!
 //! v2 changes vs v1 (all lossless except geometry precision):
 //! - `about` / `stats` dropped (documentation metadata).

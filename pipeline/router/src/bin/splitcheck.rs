@@ -1,4 +1,4 @@
-// splitcheck — is a corridor's flow drawn as ONE line, or split across
+// splitcheck: is a corridor's flow drawn as ONE line, or split across
 // parallel lines? For each origin, take the old build's widest outbound
 // section; in each build, list the sections that run alongside it
 // (>= 60% of their sampled points within 150 m of it, and vice versa

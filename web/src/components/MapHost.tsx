@@ -215,7 +215,7 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
 
   // A new origin: reset the camera to the national fit and fade in.
   // A rebuild of the SAME origin (the inbound half merging in) only
-  // redraws — the camera, hover and fade belong to origin switches.
+  // redraws: the camera, hover and fade belong to origin switches.
   const curRef = useRef<OriginVM | null>(null);
   useEffect(() => {
     if (!props.cur || props.cur === curRef.current) return;

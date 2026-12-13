@@ -11,14 +11,14 @@ import { pageSession } from "./session";
 // file (identity, aggregates, flows) and a tables file (the per-train
 // rows). Loading is staged so the map paints before the table data
 // arrives:
-//   phase 1 — shared + out-map in parallel (plus in-map when the
+//   phase 1: shared + out-map in parallel (plus in-map when the
 //     persisted direction is inbound): the map renders and is fully
 //     interactive on this data alone;
-//   phase 2 — the active direction's tables file (with the schedules asset,
+//   phase 2: the active direction's tables file (with the schedules asset,
 //     O16, in parallel), fetched immediately
 //     behind phase 1; the departures table and histograms fill in
 //     when it lands;
-//   phase 3 — the other direction loads the same way on the first
+//   phase 3: the other direction loads the same way on the first
 //     flip: its map file (paint), then its tables behind it.
 // Every file is fetched at most once and cached for the session; each
 // merge goes into the origins in place, by index.

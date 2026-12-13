@@ -1,4 +1,4 @@
-// osm_export — convert the 12306 timetables into an OSM service
+// osm_export: convert the 12306 timetables into an OSM service
 // layer (PTv2 route / route_master relations referencing real OSM station
 // and track-way ids) plus a GTFS feed carrying the actual timetable
 // (OSM has no timetable fields: the `departures` proposal was rejected;
@@ -337,7 +337,7 @@ fn main() {
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(e)) if e.name().as_ref() == b"node" => {
-                    // tagless nodes arrive as empty events — still need coords
+                    // tagless nodes arrive as empty events, so they still need coords
                     let id: u64 = attr(&e, "id").parse().unwrap_or(0);
                     coords.insert(
                         id,
@@ -452,7 +452,7 @@ fn main() {
         station_elems.len()
     );
     // cand_map override: points derived from the actual station elements
-    // just streamed (osm_stations.json is a partial snapshot — it lacks
+    // just streamed (osm_stations.json is a partial snapshot; it lacks
     // way-only stations like 榆社西 and 香港西九龙 entirely). The analyzer's
     // resolution choices for ambiguous names still win, applied last.
     {
@@ -576,7 +576,7 @@ fn main() {
         let class = t["class"].as_str().unwrap_or("").to_string();
         let stops = t["stops"].as_array().unwrap();
         // 12306 typesets a few names with internal spaces ("青  岛北"); the
-        // analyzer stripped whitespace for all matching — do the same.
+        // analyzer stripped whitespace for all matching, so do the same.
         let names: Vec<String> = stops
             .iter()
             .map(|s| {

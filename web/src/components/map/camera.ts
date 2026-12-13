@@ -15,7 +15,7 @@ import {
    so the true ground scale at the map centre follows from the centre
    latitude: one degree of longitude there spans (pi/180) * R * cos(lat)
    km on the ground. Pick the largest round distance whose on-screen
-   length stays within ~60-140 px and write it straight into the DOM —
+   length stays within ~60-140 px and write it straight into the DOM;
    the bar updates on every draw (pan, zoom, resize, origin switch)
    without a React re-render. */
 export function updateScaleBar(M: MapCtx) {
@@ -180,7 +180,7 @@ export function resize(M: MapCtx) {
     st.interacted && st.W > 0 && st.H > 0 && P.current.cur
       ? { lon: toLon(st.W / 2), lat: toLat(st.H / 2) }
       : null;
-  // Device-pixel-ratio-aware backing store, capped at 3 — foldables
+  // Device-pixel-ratio-aware backing store, capped at 3: foldables
   // and flagship phones run ~3x, and a 2x cap leaves strokes soft.
   st.DPR = Math.min(3, window.devicePixelRatio || 1);
   st.W = newW;

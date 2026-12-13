@@ -140,7 +140,7 @@ export function flowColor(n: number, maxN: number, pal: Palette): string {
 }
 
 // Travel-time colour: minutes from the origin mapped through the
-// palette's band stops (TIME_BANDS) — flat green / amber / purple bands
+// palette's band stops (TIME_BANDS): flat green / amber / purple bands
 // with a ±30-minute blend where they meet at 4h and 12h, clamped at
 // both ends of the 0-24 hour scale.
 export function rampColor(mins: number, pal: Palette): string {

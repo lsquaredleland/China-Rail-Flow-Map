@@ -145,7 +145,7 @@ export interface SharedData {
 }
 
 /** atlas-v2-out-map.json: every origin's identity + outbound map
-    fields — the phase-1 file the first paint is built from. */
+    fields: the phase-1 file the first paint is built from. */
 export interface OutMapData {
   fmt: number;
   origins: RawOrigin[];

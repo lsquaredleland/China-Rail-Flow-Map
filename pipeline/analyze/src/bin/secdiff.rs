@@ -1,4 +1,4 @@
-// secdiff — section-level diff between two atlas v1 builds.
+// secdiff: section-level diff between two atlas v1 builds.
 // Matches sections by (endpoint station names, encoded polyline) using
 // each file's own station table, then reports per-origin outbound /
 // inbound totals and every section whose flow changed, with the

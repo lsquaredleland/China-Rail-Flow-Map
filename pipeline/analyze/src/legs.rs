@@ -157,7 +157,7 @@ pub struct LegOverride {
 }
 
 /// Override lookup keyed (identity, from, to); identity is the train's
-/// internal train_no when the record carries one, else its code — both
+/// internal train_no when the record carries one, else its code; both
 /// keys are inserted so lookup succeeds with whichever the train has.
 pub type OverrideMap = HashMap<(String, String, String), Vec<String>>;
 
@@ -315,7 +315,7 @@ pub type VariantCache = HashMap<(String, String, String), Option<Vec<Vec<i64>>>>
 /// Resolve a leg key (pair + optional via chain) to track segments: a
 /// variant leg is the concatenation of its sub-pairs' resolved segment
 /// lists. If any sub-pair fails to resolve (e.g. its track geometry is
-/// absent from the extract — some are chord pairs even in the base
+/// absent from the extract; some are chord pairs even in the base
 /// build), the variant falls back to the base pair's own resolution,
 /// so an override can never make a leg less resolved than it was
 /// without overrides. `stats` counts (variant-resolved, fallback).

@@ -6,8 +6,8 @@
 
 Not assigned by the generic rule: the [重庆西] corridor family's floor is
 100 min (err 11, inside tolerance), but the margin test compares against
-the leave-one-out drawn prediction of 99 min — set by G2446, which is
-itself misrouted on the same phantom geometry, so the margin is
+the leave-one-out drawn prediction of 99 min (set by G2446, which is
+itself misrouted on the same phantom geometry), so the margin is
 meaningless for this pair.
 
 Basis for adjudication:
@@ -21,6 +21,6 @@ Basis for adjudication:
   (Chengyu/southern) side; no northern-route G service exists.
 - G2450's 111 min exactly equals the fastest stopping service on the
   pair (G8608, 111 min via 重庆西), and the [重庆西] family's
-  demonstrated floor range is 100-114 min — 111 sits inside it.
+  demonstrated floor range is 100-114 min, and 111 sits inside it.
 - Its pair-mate G2446 (99 min) IS assigned by the generic rule to the
   same [重庆西] family; the two trains are the same service pattern.
