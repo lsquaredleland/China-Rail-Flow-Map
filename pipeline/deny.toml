@@ -14,12 +14,6 @@ yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2026-0194", reason = "quick-xml quadratic duplicate-attribute check: trusted local OSM XML only" },
     { id = "RUSTSEC-2026-0195", reason = "quick-xml NsReader allocation: NsReader is not used" },
-    { id = "RUSTSEC-2026-0649", reason = "serde_json RawValue validation: RawValue is not used" },
-    { id = "RUSTSEC-2026-0650", reason = "serde_json stack overflow on deep input: trusted local JSON only" },
-    { id = "RUSTSEC-2026-0659", reason = "serde_json non-UTF-8 error message for bool map keys: no such keys are deserialized" },
-    { crate = "serde@1.0.229", reason = "yanked; the bump waits for its own byte-gated PR" },
-    { crate = "serde_core@1.0.229", reason = "yanked; the bump waits for its own byte-gated PR" },
-    { crate = "serde_derive@1.0.229", reason = "yanked; the bump waits for its own byte-gated PR" },
 ]
 
 [licenses]
