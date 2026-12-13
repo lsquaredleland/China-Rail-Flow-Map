@@ -13,7 +13,7 @@ import heapq
 import json
 import math
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 
 # (from, to, from terminal node, to terminal node, why)
 PAIRS = [

@@ -1,4 +1,4 @@
-# usage: python3 -I stitch.py --partition partition.json --pack shared.json --tiles DIR --layouts PREFIX
+# usage: python3 -I stitch.py --partition partition.json --tiles DIR --layouts PREFIX
 #                             --out OUT_PREFIX [--stub-km KM]
 #   reads  <PREFIX>_<tile>.json, <PREFIX>_<tile>.map.json (octi layout, map_sections.py),
 #          <DIR>/<tile>.side.json (convert.py)
@@ -19,7 +19,7 @@ BREAK_M = 1            # contiguity check: consecutive pieces further apart than
 
 def main(argv):
     ap = argparse.ArgumentParser(description='stitch the tiles\' octi layouts into one graph and mapping')
-    ap.add_argument('--partition', required=True); ap.add_argument('--pack', required=True)
+    ap.add_argument('--partition', required=True)
     ap.add_argument('--tiles', required=True, help='directory of the tiles\' side files')
     ap.add_argument('--layouts', required=True, help='prefix of the tiles\' layouts and mappings')
     ap.add_argument('--out', required=True, help='output prefix')
@@ -27,7 +27,7 @@ def main(argv):
                     'octilinear edge when both stubs are at most this long')
     A = ap.parse_args(argv)
 
-    PART, PACK, OUT, STUB_KM = A.partition, A.pack, A.out, A.stub_km
+    PART, OUT, STUB_KM = A.partition, A.out, A.stub_km
     tiles = [t['name'] for t in json.load(open(PART))]
 
 
@@ -54,7 +54,6 @@ def main(argv):
         tl[t] = {'mp': mp, 'side': side, 'e0': e0, 'n0': n0, 'st2node': st2node}
 
     # --- connectors
-    fi_to_node = {fi: k for k, (fi, _) in enumerate(nodes)}
     cutpos = collections.defaultdict(list)    # cut id -> [(tile, feature idx)]
     for t in tiles:
         for cid, nid in tl[t]['side']['cutnodes'].items():
@@ -81,7 +80,6 @@ def main(argv):
         conn[cid] = (len(edges) - 1, ta, tb); cutfi[cid] = (fa, fb)
 
     # --- per-section mapping
-    pack = json.load(open(PACK))
     res = {}
     for t in tiles:
         for si, r in tl[t]['mp']['sections'].items():

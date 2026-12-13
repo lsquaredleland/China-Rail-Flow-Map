@@ -1,0 +1,10 @@
+# Python lint for scripts/ (https://docs.astral.sh/ruff/). Correctness rules only for
+# now: the octi build must reproduce its asset byte for byte, so style rewrites
+# (printf formats, context managers) wait until they can be checked one by one.
+target-version = "py39"   # the macOS system python3 the scripts run with
+line-length = 160
+
+[lint]
+select = ["E9", "F", "B"]
+# Unused loop variables are style, not bugs; renaming them in the octi build is not worth the churn yet.
+ignore = ["B007"]

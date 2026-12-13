@@ -1,3 +1,5 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # the variables are read by the scripts that source this file
 # Sourced by the octi scripts: paths and build parameters, no side effects beyond mkdir.
 # SRC = this directory (committed code); W = work dir (git-ignored: LOOM build, decoded packs,
 # octi outputs); S / NT = the decoded shared pack / national trains (see decode_packs).

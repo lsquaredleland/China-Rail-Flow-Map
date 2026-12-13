@@ -41,9 +41,10 @@ def cut(q, f0, f1):
     L = plen(q); a, b = f0 * L, f1 * L; out = []; acc = 0
     for i in range(len(q) - 1):
         s = km(q[i], q[i + 1]); lo, hi = acc, acc + s
+        # at() is called only within this iteration, so reading the loop variables is safe.
         def at(t):
-            r = 0 if s == 0 else (t - lo) / s
-            return (q[i][0] + (q[i + 1][0] - q[i][0]) * r, q[i][1] + (q[i + 1][1] - q[i][1]) * r)
+            r = 0 if s == 0 else (t - lo) / s  # noqa: B023
+            return (q[i][0] + (q[i + 1][0] - q[i][0]) * r, q[i][1] + (q[i + 1][1] - q[i][1]) * r)  # noqa: B023
         if hi >= a and lo <= b:
             if not out: out.append(at(max(a, lo)))
             if hi <= b: out.append(q[i + 1])
