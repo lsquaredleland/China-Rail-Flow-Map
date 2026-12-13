@@ -1,6 +1,6 @@
 /* Camera: fit/zoom maths, the distance scale bar, canvas resize, the
    debounced view report and the per-frame tail. */
-import type { MapCtx } from "./context";
+import type { CameraState, FrameState, MapCtx } from "./context";
 import { fitCountryView, fitGuangzhouInitialView, fitHomeView, stationT as stationTOf, zoomBounds } from "../../lib";
 
 /* ---------- distance scale bar ----------
@@ -66,14 +66,12 @@ export function fitHomeCalc(M: MapCtx) {
 /* Zoom progress for station sizes: 0 at the national fit, 1 at the
    maximum zoom (fitScale * 60, see zoomAt), log-spaced. Once per
    frame/pick; each dot's growth then follows its own base radius. */
-export function stationT(M: MapCtx) {
-  const { view, fitScale } = M.S.current;
-  return stationTOf(view, fitScale);
+export function stationT(cam: CameraState) {
+  return stationTOf(cam.view, cam.fitScale);
 }
 
 export function zoomAt(M: MapCtx, px: number, py: number, factor: number) {
-  const { S } = M;
-  const st = S.current;
+  const st: CameraState = M.S.current;
   const { min, max } = zoomBounds(st.fitScale);
   const ns = Math.min(max, Math.max(min, st.view.scale * factor));
   const k = ns / st.view.scale;
@@ -87,7 +85,7 @@ export function zoomAt(M: MapCtx, px: number, py: number, factor: number) {
 /** Moves the view by (dx, dy) CSS px (the map content moves the other way)
     and zooms by e^logZoom about the centre (within the zoom bounds); one render. */
 export function nudgeView(M: MapCtx, dx: number, dy: number, logZoom = 0) {
-  const st = M.S.current;
+  const st: CameraState = M.S.current;
   st.view.tx -= dx;
   st.view.ty -= dy;
   if (logZoom) {
@@ -196,7 +194,7 @@ export function frameTail(M: MapCtx) {
       !P.current.national,
       P.current.showInfra,
       st.animEnabled,
-      stationT(M),
+      stationT(st),
     );
   updateScaleBar(M);
   // Only a moved view re-arms the debounce: the animation loop draws
@@ -209,8 +207,7 @@ export function frameTail(M: MapCtx) {
 }
 
 export function scheduleDraw(M: MapCtx) {
-  const { S } = M;
-  const st = S.current;
+  const st: FrameState = M.S.current;
   if (st.rafPending) return;
   st.rafPending = true;
   requestAnimationFrame(() => {

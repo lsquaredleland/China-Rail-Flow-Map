@@ -15,7 +15,7 @@ import {
   TRAIN_RADIUS,
 } from "../../lib";
 import type { PickCandidate } from "../../lib";
-import type { MapCtx } from "./context";
+import type { MapCtx, PointerState } from "./context";
 import { stationT } from "./camera";
 import { closeupOf } from "./closeup";
 import {
@@ -48,7 +48,7 @@ function stationCandidates(M: MapCtx, px: number, py: number, cands: PickCandida
   const cur = P.current.cur;
   if (!cur) return;
   const { W, H } = S.current;
-  const sk = stationT(M);
+  const sk = stationT(S.current);
   const pts = M.points();
   // With a destination selected (the two-city focus), only that city and the
   // origin answer the pointer until the focus is closed.
@@ -293,10 +293,10 @@ function placeCard(el: HTMLElement, px: number, py: number, tw: number, th: numb
 }
 
 export function hideTooltip(M: MapCtx) {
-  const { S, tooltipRef } = M;
-  const tooltip = tooltipRef.current;
+  const ptr: PointerState = M.S.current;
+  const tooltip = M.tooltipRef.current;
   if (tooltip) tooltip.classList.remove("show");
-  S.current.pinned = false;
+  ptr.pinned = false;
 }
 
 export function sameHit(a: Hit | null, b: Hit | null): boolean {

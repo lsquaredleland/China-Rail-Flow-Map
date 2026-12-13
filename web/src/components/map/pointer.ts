@@ -1,6 +1,6 @@
 /* Pointer input: drag-pan, pinch-zoom, hover picking and tap selection. */
 import type { PointerEvent as ReactPointerEvent } from "react";
-import type { MapCtx, Pt } from "./context";
+import type { MapCtx, PointerState, Pt } from "./context";
 import { scheduleDraw, zoomAt } from "./camera";
 import { hideTooltip, pick, sameHit, showTooltip } from "./interaction";
 
@@ -14,7 +14,7 @@ export function onPointerDown(M: MapCtx, e: ReactPointerEvent) {
   if (!canvas) return;
   canvas.setPointerCapture(e.pointerId);
   const p = localPos(M, e);
-  const st = M.S.current;
+  const st: PointerState = M.S.current;
   st.pointers.set(e.pointerId, p);
   if (st.pointers.size === 1) {
     st.dragStart = p;
@@ -113,7 +113,7 @@ export function endPointer(M: MapCtx, e: ReactPointerEvent) {
 }
 
 export function onPointerLeave(M: MapCtx) {
-  const st = M.S.current;
+  const st: PointerState = M.S.current;
   if (!st.pinned) {
     st.hover = null;
     hideTooltip(M);

@@ -1,5 +1,5 @@
 /* The 24h animation clock: play / pause / seek / speed and listeners. */
-import type { MapCtx, AnimState, AnimListener } from "./context";
+import type { MapCtx, AnimState, AnimListener, ClockState } from "./context";
 import { getSelCache } from "../../lib";
 
 /* ---------- 24h timeline animation controls ---------- */
@@ -107,9 +107,9 @@ export function getAnimState(M: MapCtx): AnimState {
 }
 
 export function notifyAnimListeners(M: MapCtx) {
-  const { S } = M;
+  const clock: ClockState = M.S.current;
   const state = getAnimState(M);
-  S.current.animListeners.forEach((listener) => {
+  clock.animListeners.forEach((listener) => {
     try {
       listener(state);
     } catch (err) {
@@ -120,7 +120,7 @@ export function notifyAnimListeners(M: MapCtx) {
 
 export function animLoop(M: MapCtx, timestamp: number) {
   const { S, activeTimeline } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   if (!st.animPlaying) {
     st.animRafId = null;
     st.lastRafTimestamp = null;
@@ -150,7 +150,7 @@ export function animLoop(M: MapCtx, timestamp: number) {
 
 export function setPlaying(M: MapCtx, playing: boolean) {
   const { S, activeTimeline } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   if (st.animPlaying === playing) return;
   st.animPlaying = playing;
   const tl = activeTimeline();
@@ -180,13 +180,13 @@ export function setPlaying(M: MapCtx, playing: boolean) {
 }
 
 export function togglePlaying(M: MapCtx) {
-  const { S } = M;
-  setPlaying(M, !S.current.animPlaying);
+  const clock: ClockState = M.S.current;
+  setPlaying(M, !clock.animPlaying);
 }
 
 export function setTime(M: MapCtx, tMins: number) {
   const { S, activeTimeline } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   const tl = activeTimeline();
   const totalMins = tl ? tl.totalMins : 1440;
   st.animTime = Math.max(0, Math.min(totalMins, tMins));
@@ -195,14 +195,14 @@ export function setTime(M: MapCtx, tMins: number) {
 }
 
 export function setSpeed(M: MapCtx, secPerDay: number) {
-  const { S } = M;
-  S.current.animSpeed = Math.max(1, secPerDay);
+  const clock: ClockState = M.S.current;
+  clock.animSpeed = Math.max(1, secPerDay);
   notifyAnimListeners(M);
 }
 
 export function setAnimEnabled(M: MapCtx, enabled: boolean) {
   const { S } = M;
-  const st = S.current;
+  const st: ClockState = S.current;
   if (enabled && !st.animEnabled) st.animTime = animStartMins(M);
   st.animEnabled = enabled;
   M.render();
@@ -210,10 +210,10 @@ export function setAnimEnabled(M: MapCtx, enabled: boolean) {
 }
 
 export function subscribeAnim(M: MapCtx, listener: AnimListener): () => void {
-  const { S } = M;
-  S.current.animListeners.add(listener);
+  const clock: ClockState = M.S.current;
+  clock.animListeners.add(listener);
   listener(getAnimState(M));
   return () => {
-    S.current.animListeners.delete(listener);
+    clock.animListeners.delete(listener);
   };
 }
