@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { RefObject } from "react";
 import { local as localStore, session as sessionStore } from "../storage";
 import type { DecodedAtlas, Direction, DistUnit } from "../types";
-import { enName, mapStyle, requestedMode, resolveMode, skinHasModeToggle } from "../lib";
+import { enName, mapStyle, requestedMode, resolveMode, skinHasModeToggle, skinOffersGeom } from "../lib";
 import type { MapStyle, Mode } from "../lib";
 import { pageSession } from "../session";
 import type { MapApi } from "../components/MapHost";
@@ -137,7 +137,7 @@ export function usePrefs() {
   const [distUnit, setDistUnitState] = useState<DistUnit>(initialDistUnit);
   const [direction, setDirectionState] = useState<Direction>(initialDirection);
   const [requested, setRequested] = useState<Mode>(initialMode);
-  const { skin, fx } = pageSession();
+  const { skin, fx, geom } = pageSession();
   const mode = resolveMode(skin, requested);
   const dark = mode === "dark";
   const style: MapStyle = mapStyle(skin, mode, fx);
@@ -206,6 +206,10 @@ export function usePrefs() {
     skin,
     style,
     modeToggle: skinHasModeToggle(skin),
+    /** The track geometry drawn, fixed per page load (the schematic swaps the decoded data). */
+    geom,
+    /** Offer the geometry toggle: the skin asks for it, or the schematic is on. */
+    geomToggle: skinOffersGeom(skin) || geom === "octi",
   };
 }
 

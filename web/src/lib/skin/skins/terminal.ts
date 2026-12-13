@@ -26,6 +26,7 @@ export const TERMINAL: SkinDef = {
   modes: ["dark"],
   defaultMode: "dark",
   fx: "crt",
+  offersGeom: true,
   build() {
     const base = PAPER.build("dark");
     const pal: Palette = {

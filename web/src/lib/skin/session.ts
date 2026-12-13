@@ -1,18 +1,19 @@
-/* Who this page load is: its skin and screen effect, fixed for the
+/* Who this page load is: its skin, screen effect and geometry, fixed for the
    page's life, and the mode it starts in. Pure functions of the URL query and
    the stored choices; useUrlState calls them with the real window and
    storage. The pre-paint script in index.template.html mirrors them so the
    first paint already has the right data-skin, data-theme and data-fx (a test
    runs both on the same inputs). */
 import { SKINS, parseSkin } from "./registry";
-import type { Fx, Mode, SkinId } from "./types";
+import type { Fx, Geom, Mode, SkinId } from "./types";
 
 export interface Session {
   readonly skin: SkinId;
   readonly fx: Fx;
+  readonly geom: Geom;
 }
 
-/** The session from the query (`?skin=`, `?fx=off`) and the
+/** The session from the query (`?skin=`, `?fx=off`, `?geom=octi`) and the
     skin stored for this browser session (`crfa-skin`). `?skin=` wins over the
     stored skin; an unknown skin is the default. The skin's own screen effect
     applies unless `?fx=off` (or `none`). */
@@ -22,7 +23,8 @@ export function resolveSession(search: string, storedSkin: string | null): Sessi
   const skin = parseSkin(sk === null ? storedSkin : sk);
   const fxParam = q.get("fx");
   const fx = fxParam === "off" || fxParam === "none" ? null : SKINS[skin].fx;
-  return { skin, fx };
+  const geom: Geom = q.get("geom") === "octi" ? "octi" : "real";
+  return { skin, fx, geom };
 }
 
 /** The mode asked for: `?theme=` (dark/night, light/day), else the stored

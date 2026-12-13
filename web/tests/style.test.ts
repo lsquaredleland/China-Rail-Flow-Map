@@ -22,6 +22,7 @@ import {
   resolveSession,
   rgba,
   skinHasModeToggle,
+  skinOffersGeom,
   speedBand,
   stationR,
 } from "../src/lib";
@@ -111,6 +112,7 @@ describe("terminal skin", () => {
     expect(t.glow).not.toBeNull();
     expect(t.font.caps).toBe(true);
     expect(SKINS.terminal.fx).toBe("crt");
+    expect(skinOffersGeom("terminal")).toBe(true);
   });
 
   test("invariants: distinct bands, boxes apart from the lines, fonts it loads are in its stacks", () => {
@@ -137,6 +139,7 @@ describe("terminal skin", () => {
     expect(mapStyle("paper", "light").flowJoin).toBe("section");
     expect(mapStyle("paper", "dark").marker.shape).toBe("circle");
     expect(mapStyle("paper", "light").pal).toEqual(palette(false));
+    expect(skinOffersGeom("paper")).toBe(false);
     for (const m of ["light", "dark"] as const) {
       const p = mapStyle("paper", m);
       expect(p.fx).toBeNull();
@@ -181,14 +184,16 @@ describe("session", () => {
     for (const s of ["", null, undefined, "Paper", "neon", "toString", "__proto__"]) expect(parseSkin(s)).toBe("paper");
   });
 
-  test("resolveSession: ?skin= over the stored skin; the skin's effect unless ?fx=off", () => {
-    expect(resolveSession("", null)).toEqual({ skin: "paper", fx: null });
-    expect(resolveSession("", "terminal")).toEqual({ skin: "terminal", fx: "crt" });
+  test("resolveSession: ?skin= over the stored skin; the skin's effect unless ?fx=off; ?geom=octi", () => {
+    expect(resolveSession("", null)).toEqual({ skin: "paper", fx: null, geom: "real" });
+    expect(resolveSession("", "terminal")).toEqual({ skin: "terminal", fx: "crt", geom: "real" });
     expect(resolveSession("?skin=paper", "terminal").skin).toBe("paper");
     expect(resolveSession("?skin=bogus", "terminal").skin).toBe("paper");
     expect(resolveSession("?skin=terminal&fx=off", null).fx).toBeNull();
     expect(resolveSession("?skin=terminal&fx=none", null).fx).toBeNull();
     expect(resolveSession("?skin=paper&fx=crt", null).fx).toBeNull();
+    expect(resolveSession("?geom=octi", null).geom).toBe("octi");
+    expect(resolveSession("?geom=other", null).geom).toBe("real");
   });
 
   test("requestedMode: ?theme= over the stored theme over the system", () => {

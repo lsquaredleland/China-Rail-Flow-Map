@@ -39,6 +39,11 @@ export function skinHasModeToggle(skin: SkinId): boolean {
   return SKINS[skin].modes.length > 1;
 }
 
+/** True when the skin's toolbar offers the real / schematic geometry toggle. */
+export function skinOffersGeom(skin: SkinId): boolean {
+  return SKINS[skin].offersGeom;
+}
+
 const memo = new Map<string, MapStyle>();
 
 /* Freezes the style's objects but not its arrays: the RGBA tuples are the

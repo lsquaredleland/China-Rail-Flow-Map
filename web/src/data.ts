@@ -2,6 +2,9 @@ import type { InMapData, OutMapData, SharedData } from "./types";
 import { decodeFlows, isSafetensors, readSafetensors, requireFmt } from "./lib";
 import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
+import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
+import type { GeomAdapter, OctiPack } from "./lib/geom";
+import { pageSession } from "./session";
 
 // The v2 atlas dataset ships in five split files (same origin order
 // throughout): the shared tables and geometry, and per direction a map
@@ -56,6 +59,20 @@ export const NATIONAL_INDEX_URL = "assets/atlas-v2-national-index.json";
 // National trains (P2.2): every national train's whole run, fetched only on
 // entering national mode, never for the origin view.
 export const NATIONAL_TRAINS_URL = "assets/atlas-v2-national-trains.json";
+
+// The session's geometry adapter (lib/geom). Real geometry needs nothing;
+// the schematic (?geom=octi) fetches its pack once (a failed fetch retries).
+let geomLoad: Promise<GeomAdapter> | null = null;
+export function loadGeom(): Promise<GeomAdapter> {
+  if (pageSession().geom !== "octi") return Promise.resolve(REAL_GEOM);
+  if (!geomLoad) {
+    geomLoad = fetchData<OctiPack>(OCTI_URL).then(octiGeom);
+    geomLoad.catch(() => {
+      geomLoad = null;
+    });
+  }
+  return geomLoad;
+}
 
 // The footer's ABOUT text: fixed prose plus the timetable source sentence.
 // The source sentence and the schedule window are pack facts: the pipeline

@@ -41,7 +41,7 @@ export default function App() {
   const [national, setNational] = useState<boolean>(initialNational);
 
   const prefs = usePrefs();
-  const { showInfra, distUnit, direction, dark, setDark, style, modeToggle, toggleInfra } = prefs;
+  const { showInfra, distUnit, direction, dark, setDark, style, modeToggle, geom, geomToggle, toggleInfra } = prefs;
   const { selectedTrainCode, setSelectedTrainCode, isolatedTrainCode, setIsolatedTrainCode } =
     useTrainSelection();
   // Each click on a train opens a fresh timetable (expanded), even the same
@@ -391,6 +391,8 @@ export default function App() {
           onSetDistUnit={setDistUnit}
           dark={dark}
           modeToggle={modeToggle}
+          geom={geom}
+          geomToggle={geomToggle}
           onSetDark={setDark}
           national={national}
           showFlows={natFlowsOn}
