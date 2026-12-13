@@ -1,0 +1,15 @@
+# Text files are normalised to LF.
+* text=auto eol=lf
+
+# Binary data: never diffed or merged as text.
+*.br binary
+*.safetensors binary
+*.png binary
+*.jpg binary
+*.otf binary
+*.pbf binary
+
+# Generated files: collapsed in GitHub diffs and left out of language stats.
+web/public/assets/** linguist-generated=true
+pipeline/goldens.json linguist-generated=true
+web/tests/__snapshots__/** linguist-generated=true

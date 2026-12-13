@@ -1,0 +1,7 @@
+# The Rust toolchain for pipeline/ (rustup picks it up from any directory in the repo).
+# Pinned so a new stable release cannot turn CI red on an unrelated change, and so
+# rustfmt and clippy are always installed. Bump deliberately, in its own PR.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
