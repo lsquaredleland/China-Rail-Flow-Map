@@ -53,6 +53,26 @@
   },
   "overrides": [
     {
+      // The lazy deck chunk is its own esbuild graph (bundle.mjs). A barrel import pulls
+      // every module the barrel re-exports into that graph, duplicating module state
+      // (caches such as secGeometryCache in lib/timeline.ts) already in the entry.
+      // Import the concrete module instead (e.g. ../../../../lib/timeline).
+      "files": ["src/components/map/deck/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)lib(/index)?$",
+                "message": "Import the concrete lib module (e.g. lib/timeline), not the barrel: the barrel duplicates entry module state in the lazy deck chunk."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Tests and tools read untyped fixtures and page handles and keep short-lived
       // scratch names; they are typed by tsconfig.test.json, not linted for style.
       "files": ["tests/**", "tools/**", "bundle.mjs"],

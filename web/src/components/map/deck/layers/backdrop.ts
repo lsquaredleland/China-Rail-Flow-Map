@@ -8,8 +8,8 @@ import type { Layer } from "@deck.gl/core";
 import { PathStyleExtension } from "@deck.gl/extensions";
 import { LineLayer, PathLayer, SolidPolygonLayer } from "@deck.gl/layers";
 import type { DecodedAtlas, DecodedOutline, DecodedSet } from "../../../../types";
-import { isFerrySection, splitFerry } from "../../../../lib";
-import type { MapStyle } from "../../../../lib";
+import { isFerrySection, splitFerry } from "../../../../lib/ferry";
+import type { MapStyle } from "../../../../lib/skin";
 import { binaryPaths } from "./binary";
 import type { BinaryPaths } from "./binary";
 

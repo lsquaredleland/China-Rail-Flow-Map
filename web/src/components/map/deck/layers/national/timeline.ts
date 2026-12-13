@@ -9,15 +9,15 @@ import type {
   NationalTimeline,
   NationalTrainsData,
 } from "../../../../../types";
+import { buildNational } from "../../../../../lib/national";
 import {
-  buildNational,
   natCityCounts,
   natFilterKey,
   natFlowCounts,
   natIndexActive,
   natSelect,
-} from "../../../../../lib";
-import type { NatFilter } from "../../../../../lib";
+} from "../../../../../lib/nationalIndex";
+import type { NatFilter } from "../../../../../lib/nationalIndex";
 
 /** Copies of every train, each shifted by +37 min from the last, until n is
     `target` (perf load only). Each copy repeats its path refs and stops, since

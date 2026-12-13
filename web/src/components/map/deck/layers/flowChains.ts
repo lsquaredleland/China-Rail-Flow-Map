@@ -1,8 +1,8 @@
 /* Chained flow paths (MapStyle.flowJoin "chain", the angular look): a pure
    transform of a pass's binary path data, plus the helpers the flow layers
    share. No deck.gl imports, so it is unit-testable on its own. */
-import { flowCommonWidth } from "../../../../lib";
-import type { RGBA } from "../../../../lib";
+import { flowCommonWidth } from "../../../../lib/palette";
+import type { RGBA } from "../../../../lib/palette";
 
 /** deck.gl binary path data: one Float32 (x, y) run per path. */
 export type BinaryData = {

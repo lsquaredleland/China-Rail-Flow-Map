@@ -20,8 +20,10 @@
                   rankMemo    WeakMap by the counts object
                   labelMemo   WeakMap by the drawn circle set */
 import type { Layer } from "@deck.gl/core";
-import { isolatedCityIdxs, isoFlowAlpha, natTrainEnds, stationT } from "../../../../../lib";
-import type { NatFilter } from "../../../../../lib";
+import { stationT } from "../../../../../lib/camera";
+import { isolatedCityIdxs, isoFlowAlpha } from "../../../../../lib/mapModel";
+import { natTrainEnds } from "../../../../../lib/nationalIndex";
+import type { NatFilter } from "../../../../../lib/nationalIndex";
 import type { MapCtx } from "../../../context";
 import type { DeckStats } from "../../DeckHost";
 import { nationalCityDots, nationalCityLayers, natViewEvents } from "./cities";

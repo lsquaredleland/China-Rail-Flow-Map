@@ -14,8 +14,9 @@
 import type { Layer } from "@deck.gl/core";
 import { PathLayer } from "@deck.gl/layers";
 import type { DecodedAtlas, NationalTimeline } from "../../../../../types";
-import { natPositions, natXY } from "../../../../../lib";
-import type { MapStyle, RGBA } from "../../../../../lib";
+import { natPositions, natXY } from "../../../../../lib/national";
+import type { RGBA } from "../../../../../lib/palette";
+import type { MapStyle } from "../../../../../lib/skin";
 import { dotLayers, glowOf, isoDwellRings, ringLayer } from "../trains";
 import type { Disc, DotBuffers } from "../trains";
 import { maxDots } from "./timeline";

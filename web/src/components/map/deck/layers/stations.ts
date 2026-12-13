@@ -14,8 +14,11 @@
    the circle radius. */
 import type { Layer } from "@deck.gl/core";
 import type { CityPointVM } from "../../../../types";
-import { dotPlaces, rgba, splitRadius, stationZoomK } from "../../../../lib";
-import type { MapStyle, RGBA, StationState } from "../../../../lib";
+import { dotPlaces, splitRadius } from "../../../../lib/closeups";
+import { rgba, stationZoomK } from "../../../../lib/palette";
+import type { StationState } from "../../../../lib/mapModel";
+import type { RGBA } from "../../../../lib/palette";
+import type { MapStyle } from "../../../../lib/skin";
 import type { Closeup } from "../../closeup";
 import { markerLayer, markerRadius } from "../BoxLayer";
 

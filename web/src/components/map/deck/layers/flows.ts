@@ -14,9 +14,8 @@ import type { Layer } from "@deck.gl/core";
 import { PathStyleExtension } from "@deck.gl/extensions";
 import { PathLayer } from "@deck.gl/layers";
 import type { ActiveTrainVM, ChordVM, DayTimelineVM, DecodedSet, Hit } from "../../../../types";
+import { isFerrySection, splitFerry } from "../../../../lib/ferry";
 import {
-  flowCommonWidth,
-  flowWidth,
   activeTimeline,
   animStep,
   chordPlan,
@@ -24,12 +23,12 @@ import {
   flowPasses,
   highlightSegN,
   infraPasses,
-  isFerrySection,
   isolatedCorridor,
-  rgba,
-  splitFerry,
-} from "../../../../lib";
-import type { FlowItem, FlowPass, InfraPass, MapStyle, ModelCaches, ModelState, RGBA } from "../../../../lib";
+} from "../../../../lib/mapModel";
+import { flowCommonWidth, flowWidth, rgba } from "../../../../lib/palette";
+import type { FlowItem, FlowPass, InfraPass, ModelCaches, ModelState } from "../../../../lib/mapModel";
+import type { RGBA } from "../../../../lib/palette";
+import type { MapStyle } from "../../../../lib/skin";
 import { chainedDraw, newDrawId, pathColor } from "./flowChains";
 import type { BinaryData, DrawData } from "./flowChains";
 

@@ -3,8 +3,10 @@
 import type { Layer } from "@deck.gl/core";
 import { PathLayer } from "@deck.gl/layers";
 import type { DecodedAtlas, NationalEntriesPack, NationalFlowsPack } from "../../../../../types";
-import { NAT_WIDTH_FACTOR, flowWidth, nationalCountsAt, nationalFlowPasses } from "../../../../../lib";
-import type { InfraPass, MapStyle } from "../../../../../lib";
+import { NAT_WIDTH_FACTOR, nationalCountsAt, nationalFlowPasses } from "../../../../../lib/nationalFlows";
+import { flowWidth } from "../../../../../lib/palette";
+import type { InfraPass } from "../../../../../lib/mapModel";
+import type { MapStyle } from "../../../../../lib/skin";
 import type { PassData } from "../flows";
 import { buildPassData, infraLayers, passDataLayers, recountPassData, wholePath } from "../flows";
 import type { NatView } from "./timeline";
