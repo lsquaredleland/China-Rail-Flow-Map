@@ -210,6 +210,24 @@
 //! under classes C" is `sum_{c in C} upper_bound(by_class[c][s], m *
 //! ticks_per_min)`.
 //!
+//! Geometry facts (T2, `analyze_rs::facts`; the client reads them instead of
+//! deriving them, docs/PACK_FORMAT.md):
+//! - shared `sec_cum[s]` / `thr_cum[t]`: per section / throat, the
+//!   cumulative track km at each of its points (one per point, the first 0),
+//!   on the points as the client decodes them; the animation's distance space.
+//! - shared `class_buckets`: the 8 class bucket names in index order
+//!   (`cn::classes::CLASS_BUCKETS`), the order of `ci` and of the flow rows'
+//!   class columns.
+//! - shared `ferry`: `{sections, in_sections, network}`, each a list of
+//!   `[index, k...]` for the polylines that are the Qiongzhou Strait ferry
+//!   corridor (`cn::ferry`), where step `k` (point `k - 1` to `k`) is the
+//!   water leg.
+//! - national trains `extra_cum[e]`: the same lengths for the extra pieces.
+//! - out-map origin `crow_km` / in-map origin `in_crow_km`: `[[city, km]]`,
+//!   ascending by city, the crow-flies km between the origin and each city
+//!   that has a train row without a known km (`km <= 0`); the row's distance
+//!   for the distance filter and histogram. Empty for most origins.
+//!
 //! After writing, the packer verifies v2 against v1 by reconstructing the
 //! v1 rows from the v2 arrays (inverse mapping) and comparing every field,
 //! plus a geometry check (same point counts, coordinates within half a
@@ -217,6 +235,7 @@
 
 use analyze_rs::columns;
 use analyze_rs::entries;
+use analyze_rs::facts;
 use analyze_rs::pack::DATA_FMT;
 use analyze_rs::polyline::{decode_ints, encode_ints};
 use analyze_rs::provenance;
@@ -906,6 +925,10 @@ fn pack_national_trains(
         );
     }
     let chords: Vec<Value> = chords.into_iter().map(|(t, l)| json!([t, l])).collect();
+    let extra: Value = arr(get(nt, "extra"))
+        .iter()
+        .map(|s| json!(requant(s.as_str().unwrap())))
+        .collect();
     let on_sec: Vec<Value> = arr(get(nt, "on_sec"))
         .iter()
         .map(|r| {
@@ -920,9 +943,9 @@ fn pack_national_trains(
         "paths": paths,
         "stop_pos": stop_pos,
         "chords": chords,
-        "extra": arr(get(nt, "extra")).iter()
-            .map(|s| json!(requant(s.as_str().unwrap()))).collect::<Vec<_>>(),
+        "extra": extra,
         "on_sec": on_sec,
+        "extra_cum": cum_lists(&extra),
     })
 }
 
@@ -942,6 +965,73 @@ fn pack_national_entries(shared: &Value, nt: &Value, schedules: &Value) -> Value
         "ticks_per_min": ENTRY_TICKS_PER_MIN,
         "by_class": by_class,
     })
+}
+
+/// The polyline strings of a list of `g` objects (`sections`) or plain strings.
+fn polys(v: &Value) -> Vec<&str> {
+    arr(v)
+        .iter()
+        .map(|s| s.get("g").unwrap_or(s).as_str().expect("polyline string"))
+        .collect()
+}
+
+/// Cumulative track km per point of each polyline (`facts::cum_km`).
+fn cum_lists(v: &Value) -> Value {
+    json!(polys(v).into_iter().map(facts::cum_km).collect::<Vec<_>>())
+}
+
+/// The geometry facts of the packed shared file (see the header).
+fn add_geometry_facts(shared: &mut Value) {
+    let strait = analyze_rs::cn::ferry::QIONGZHOU;
+    let ferry = json!({
+        "sections": strait.split(&polys(get(shared, "sections"))),
+        "in_sections": strait.split(&polys(get(shared, "in_sections"))),
+        "network": strait.split(&polys(get(shared, "network"))),
+    });
+    let sec_cum = cum_lists(get(shared, "sections"));
+    let thr_cum = cum_lists(get(shared, "throats"));
+    let m = shared.as_object_mut().unwrap();
+    m.insert(
+        "class_buckets".into(),
+        json!(analyze_rs::cn::classes::CLASS_BUCKETS),
+    );
+    m.insert("ferry".into(), ferry);
+    m.insert("sec_cum".into(), sec_cum);
+    m.insert("thr_cum".into(), thr_cum);
+}
+
+/// `[[city, km]]` (ascending city) for the cities of `rows` (positional
+/// dep / arr rows, km at index 8, city at `city_col`) with a row whose km is
+/// not positive: the crow-flies km between `pt` and the city, measured from
+/// the origin when `from_origin`, else towards it (the client's operand order).
+fn crow_km(
+    rows: &Value,
+    city_col: usize,
+    pt: [f64; 2],
+    cities: &[Value],
+    from_origin: bool,
+) -> Value {
+    let pt_of = |v: &Value| [v[0].as_f64().unwrap(), v[1].as_f64().unwrap()];
+    let mut ids: Vec<usize> = arr(rows)
+        .iter()
+        .filter(|r| r[8].as_f64().unwrap() <= 0.0) // km is an integer, -1 when unknown
+        .map(|r| r[city_col].as_u64().unwrap() as usize)
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let rows: Vec<Value> = ids
+        .into_iter()
+        .map(|c| {
+            let cp = pt_of(get(&cities[c], "pt"));
+            let km = if from_origin {
+                facts::haversine_km(pt, cp)
+            } else {
+                facts::haversine_km(cp, pt)
+            };
+            json!([c, km])
+        })
+        .collect();
+    Value::Array(rows)
 }
 
 fn with_fmt(mut m: Map<String, Value>) -> Value {
@@ -1117,6 +1207,7 @@ fn main() {
     let national_entries = national_trains
         .as_ref()
         .map(|nt| pack_national_entries(&shared5, nt, get(&v1, "schedules")));
+    add_geometry_facts(&mut shared5);
     let (ip, _, ich, ilen) = pack_paths(&origins, &IN, n_trains, &perm_in);
     let map5 = |maps: &[Value], key: &str, perm: &[usize]| -> Vec<Value> {
         maps.iter()
@@ -1129,8 +1220,26 @@ fn main() {
             })
             .collect()
     };
-    let out_map5 = map5(&out_map, "flows", &perm_out);
-    let in_map5 = map5(&in_map, "in_flows", &perm_in);
+    let mut out_map5 = map5(&out_map, "flows", &perm_out);
+    let mut in_map5 = map5(&in_map, "in_flows", &perm_in);
+    // The crow-flies distance of rows without a known km (see the header).
+    let cities = arr(get(&v1, "city_table"));
+    for (i, o) in origins.iter().enumerate() {
+        let pt = [
+            get(o, "pt")[0].as_f64().unwrap(),
+            get(o, "pt")[1].as_f64().unwrap(),
+        ];
+        let out_crow = crow_km(get(o, "deps"), 4, pt, cities, true);
+        let in_crow = crow_km(get(o, "arrs"), 2, pt, cities, false);
+        out_map5[i]
+            .as_object_mut()
+            .unwrap()
+            .insert("crow_km".into(), out_crow);
+        in_map5[i]
+            .as_object_mut()
+            .unwrap()
+            .insert("in_crow_km".into(), in_crow);
+    }
     let tables5 = |tables: &[Value], drop: &[&str], mark: &str, marks: Vec<Value>| -> Vec<Value> {
         tables
             .iter()

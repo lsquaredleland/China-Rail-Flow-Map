@@ -15,6 +15,8 @@
 //! - `flows`: the static-flow counting rule (per-train edge sets) and the
 //!   national per-section table.
 //! - `trainpath`: joining a train's path stretches into its whole path.
+//! - `facts`: geometry facts the client reads instead of deriving (track
+//!   lengths along each polyline, the ferry crossing).
 //! - `entries`: national entry minutes (when each train's animated dot first
 //!   reaches each section it counts on).
 //! - `pack`, `packdiff`: reading the v2 pack files and diffing two packs.
@@ -31,6 +33,7 @@ pub mod chains;
 pub mod cn;
 pub mod columns;
 pub mod entries;
+pub mod facts;
 pub mod flows;
 pub mod geo;
 pub mod inputs;
