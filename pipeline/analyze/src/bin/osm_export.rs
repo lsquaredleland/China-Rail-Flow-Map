@@ -11,9 +11,10 @@
 //          stations.json (12306 telecodes)
 // Outputs: china-rail-services-2026-10-21.osm, gtfs-2026-10-21/*.txt
 #[path = "../graph.rs"]
-// Shared routing module (src/graph.rs): each bin uses a different subset,
-// so per-bin dead-code warnings for the unused parts are expected.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "shared routing module (src/graph.rs): each bin uses a different subset"
+)]
 mod graph;
 use graph::{attr, hav};
 use quick_xml::events::Event;
@@ -50,7 +51,10 @@ struct Elem {
     subway: bool,
 }
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let n = pts.len();
     let mut parent: Vec<usize> = (0..n).collect();

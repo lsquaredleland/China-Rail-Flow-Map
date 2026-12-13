@@ -2100,8 +2100,10 @@ struct LegCaches {
 }
 
 // ---- per-city work ----
-// Mirrors atlas.rs's data model; the audit reads only the flow fields.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "mirrors atlas.rs's data model; the audit reads only the flow fields"
+)]
 struct DepRaw {
     code: String,
     class: String,
@@ -2114,7 +2116,10 @@ struct DepRaw {
     stops_after: u64,
     set: u8,
 }
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "mirrors atlas.rs's data model; the audit reads only the flow fields"
+)]
 struct CityWork {
     zh: String,
     outbound: u64,
@@ -2192,7 +2197,10 @@ fn outbound_works(
             let mut cum_ok = true;
             let mut last_k = cd_idx;
             // j walks cities/names/stops in lockstep; the index is the join.
-            #[allow(clippy::needless_range_loop)]
+            #[expect(
+                clippy::needless_range_loop,
+                reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+            )]
             for j in (cd_idx + 1)..cities.len() {
                 // extend cumulative track distance from stop last_k to stop j
                 while last_k < j {

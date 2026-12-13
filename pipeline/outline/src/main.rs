@@ -4,7 +4,10 @@
 use osmpbf::{Element, ElementReader, RelMemberType};
 use std::collections::{HashMap, HashSet};
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 fn dp(pts: &[[f64; 2]], eps: f64, keep: &mut [bool]) {
     let n = pts.len();
     if n < 3 {

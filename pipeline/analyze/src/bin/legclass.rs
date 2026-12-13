@@ -128,7 +128,10 @@ fn mins(s: &str) -> Option<i64> {
 
 /// Travel minutes from departing stop `from` to arriving at stop `to`
 /// (same whole-day wrap logic as atlas.rs).
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 fn travel_time(stops: &[Stop], from: usize, to: usize) -> Option<i64> {
     let start = mins(&stops[from].depart)?;
     let mut clock = start;

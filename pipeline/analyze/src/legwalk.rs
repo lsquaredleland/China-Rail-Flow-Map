@@ -247,7 +247,10 @@ pub struct RowPath {
 /// reversal at a station, a turn-back onto a branch) is drawn as a piece
 /// on that section instead of the whole section again, so the path stays
 /// continuous. The row's set of flow sections does not change.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn row_path<'g>(
     leg_keys: &[(String, String, String)],
     leg_fwd: &[bool],

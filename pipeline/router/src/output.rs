@@ -54,7 +54,10 @@ pub struct LegStats {
 }
 
 /// leg_routes.jsonl and leg_paths.json.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn write_legs(
     out: &Path,
     g: &Graph,

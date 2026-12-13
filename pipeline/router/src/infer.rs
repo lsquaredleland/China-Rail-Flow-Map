@@ -82,7 +82,6 @@ pub struct LegDecision {
 /// legs that have candidates, score each leg (run-time likelihood +
 /// length prior + demonstrated-corridor prior), run forward-backward per
 /// chain and decide each leg. Output is in train, then leg order.
-#[allow(clippy::too_many_arguments)]
 pub fn infer(
     trains: &[Train],
     legs: &[Leg],

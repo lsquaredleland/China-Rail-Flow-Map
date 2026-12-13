@@ -22,7 +22,10 @@ pub fn round_pt(p: [f64; 2], dp: i32) -> [f64; 2] {
     [(p[0] * f).round() / f, (p[1] * f).round() / f]
 }
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 pub fn dp_keep(pts: &[[f64; 2]], tol: f64) -> Vec<[f64; 2]> {
     // Douglas-Peucker in raw degrees (tol ~ degrees). Endpoints always kept.
     let n = pts.len();

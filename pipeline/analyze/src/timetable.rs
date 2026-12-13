@@ -5,7 +5,6 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 pub struct Deliverable {
     // Part of the timetable file schema; not read by this builder.
-    #[allow(dead_code)]
     pub date: Option<String>,
     pub trains: Vec<Train>,
 }
@@ -40,7 +39,10 @@ pub fn mins(s: &str) -> Option<i64> {
 
 /// Travel minutes from departing stop `from` to arriving at stop `to`,
 /// advancing the clock by whole days whenever a stop time wraps past midnight.
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 pub fn travel_time(stops: &[Stop], from: usize, to: usize) -> Option<i64> {
     let start = mins(&stops[from].depart)?;
     let mut clock = start;

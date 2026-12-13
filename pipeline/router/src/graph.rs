@@ -615,7 +615,10 @@ impl FineIndex {
 /// snap set (each node entered/left at its snap cost), edges priced by
 /// `metric` and multiplied by `penalty` where listed. Gives up once
 /// the bound exceeds `max_cost`. Returns (cost, node path).
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn route(
     g: &Graph,
     buf: &mut Buffers,
