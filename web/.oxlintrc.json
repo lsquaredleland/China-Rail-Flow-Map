@@ -11,9 +11,9 @@
     "react-hooks/exhaustive-deps": "warn",
     // Module graph stays acyclic (checked on 2026-12-13: no cycles).
     "import/no-cycle": "error",
-    // Size ratchet: the largest function is about 590 lines today. Lower this as the
-    // big components are split (TODO.md, wave 3).
-    "max-lines-per-function": ["error", { "max": 600, "skipBlankLines": true, "skipComments": true }],
+    // Size ratchet: the largest function is about 500 lines today (TrainScheduleModal). Lower
+    // this as the big components are split (TODO.md, wave 3).
+    "max-lines-per-function": ["error", { "max": 550, "skipBlankLines": true, "skipComments": true }],
 
     // `new Array(n).fill(0)` is the codebase's preallocation idiom.
     "unicorn/no-new-array": "off",
