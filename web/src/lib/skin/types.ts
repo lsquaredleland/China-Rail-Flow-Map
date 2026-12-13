@@ -1,6 +1,6 @@
 /* The skin seam's types. A skin is presentation only: everything the map,
    legend, canvas labels, cards and tooltip need to look a certain way,
-   resolved once per (skin, mode) into one frozen MapStyle. Facts live in
+   resolved once per (skin, mode, fx) into one frozen MapStyle. Facts live in
    the pack; skins never add or change them. See docs/SKINS.md. */
 import type { Palette } from "../../types";
 import type { RGBA } from "../palette";
@@ -14,6 +14,9 @@ export type Mode = "light" | "dark";
     cities, angular tracks). */
 export type SkinId = "paper" | "terminal";
 
+/** A screen effect over the whole page: "crt" (the CRT capture look:
+    misconverged glyphs, bloom, a post pass over the map) or none. */
+export type Fx = "crt" | null;
 
 
 /** One colour in both forms: `css` for Canvas 2D, SVG and HTML, `rgba` (0-255,
@@ -173,12 +176,14 @@ export interface Encodings {
   readonly natNodeSize: NodeSizeEncoding;
 }
 
-/** Everything presentation needs for one (skin, mode). Built by mapStyle. */
+/** Everything presentation needs for one (skin, mode, fx). Built by mapStyle. */
 export interface MapStyle {
   readonly skin: SkinId;
   /** The resolved mode (resolveMode), not necessarily the requested one. */
   readonly mode: Mode;
-  /** `skin|mode`: a stable string for keys that cannot hold an object. */
+  /** The screen effect drawn (the session's, see resolveSession). */
+  readonly fx: Fx;
+  /** `skin|mode|fx`: a stable string for keys that cannot hold an object. */
   readonly key: string;
   /** The palette, for the palette.ts helpers (flowColor, rampColor) and
       encodings. Prefer `ink` everywhere else. */
@@ -206,6 +211,8 @@ export interface SkinDef {
   readonly modes: readonly Mode[];
   /** Used when the requested mode is not in `modes`. */
   readonly defaultMode: Mode;
+  /** The screen effect this skin draws unless the URL turns it off (?fx=off). */
+  readonly fx: Fx;
   /** Builds the style for a supported mode (called once per mode, memoised). */
-  build(mode: Mode): Omit<MapStyle, "skin" | "mode" | "key">;
+  build(mode: Mode): Omit<MapStyle, "skin" | "mode" | "fx" | "key">;
 }

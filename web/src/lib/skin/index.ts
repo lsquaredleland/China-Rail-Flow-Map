@@ -1,6 +1,7 @@
 /* The skin seam: the one place skins differ. See docs/SKINS.md. */
 export { LINE_COLOR, NODE_COLOR, NODE_SIZE, SPEED_BANDS, boxSide, legendTitle, speedBand } from "./encodings";
 export type { LineColorEncoding, LineFact, NodeColorEncoding, NodeSizeEncoding, SpeedRamp } from "./encodings";
+export { registerFxFont } from "./fx";
 export { DEFAULT_SKIN, mapStyle, parseSkin, resolveMode, skinHasModeToggle } from "./registry";
 export { requestedMode, resolveSession } from "./session";
 export type { Session } from "./session";
@@ -9,6 +10,7 @@ export type {
   Encodings,
   FlowJoin,
   FontStyle,
+  Fx,
   GlowStyle,
   Ink,
   Inks,

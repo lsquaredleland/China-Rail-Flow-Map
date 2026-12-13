@@ -14,6 +14,7 @@ export const PAPER: SkinDef = {
   id: "paper",
   modes: ["light", "dark"],
   defaultMode: "light",
+  fx: null,
   build(mode) {
     const dark = mode === "dark";
     const pal = palette(dark);

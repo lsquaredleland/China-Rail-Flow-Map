@@ -9,6 +9,7 @@
                      (D17), never touched here except by labelsOverlay.
    The camera stays S.current.view; deck is controlled (controller: false) and
    gets viewToViewState(view) on every render(). */
+import { crtEffect } from "./fx/crtEffect";
 import { Deck, OrthographicView } from "@deck.gl/core";
 import type { Layer, PickingInfo } from "@deck.gl/core";
 import { dotPlaces, getSelCache, isTrainShown, originIsolatedCities, stationStates, stationT, viewToViewState } from "../../../lib";
@@ -299,6 +300,8 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
       viewState: viewToViewState(st.view, st.W || 1, st.H || 1),
       controller: false,
       useDevicePixels: (dpr = devicePixels(M)),
+      // the style's screen effect (fixed per page load)
+      effects: M.P.current.style.fx === "crt" ? [crtEffect(typeof dpr === "number" ? dpr : window.devicePixelRatio || 1)] : [],
       deviceProps: GPU_TIME ? { debugGPUTime: true } : {},
       pickingRadius: 14,
       // Picking proxies exist for the picking passes only.

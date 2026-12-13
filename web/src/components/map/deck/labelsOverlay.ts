@@ -6,6 +6,7 @@
 import { dotPlaces, isTrainShown, natMotion, natState, placeLabels, splitRadius, stationT, stationZoomK } from "../../../lib";
 import type { CloseupLabel, LabelPoint, MapStyle } from "../../../lib";
 import { closeupOf } from "../closeup";
+import { fillText } from "./fx/canvasText";
 import type { Closeup } from "../closeup";
 import type { MapCtx } from "../context";
 import { nationalLabelPoints, LABEL_TRAINS_PER_UNIT } from "./layers/national";
@@ -84,7 +85,7 @@ export function drawLabelsOverlay(M: MapCtx) {
       ctx.fillStyle = ink.label.css;
     }
     ctx.textAlign = align;
-    ctx.fillText(cased(style, text), x, y);
+    fillText(ctx, style.fx, cased(style, text), x, y, lStyle.fs);
   }
   if (national) {
     drawNationalTags(M, ctx, style);
@@ -166,7 +167,7 @@ function paintTag(ctx: CanvasRenderingContext2D, px: number, py: number, tagText
   ctx.fillStyle = style.ink.tagText.css;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(tagText, px, tagY + tagH / 2);
+  fillText(ctx, style.fx, tagText, px, tagY + tagH / 2, 10);
 }
 
 /** National mode: draws the code tag on the hovered / selected / isolated train's dot

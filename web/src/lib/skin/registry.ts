@@ -1,18 +1,19 @@
 /* The skin registry and the memoised style lookup.
 
-   Two independent axes:
+   Two independent axes, plus the session's screen effect:
      skin  the look (presentation only);
-     mode  light / dark, as chosen by the day/night toggle.
+     mode  light / dark, as chosen by the day/night toggle;
+     fx    the screen effect (resolveSession: the skin's default unless ?fx=off).
    A skin declares the modes it supports; resolveMode maps an unsupported
    request onto the skin's default (a dark-only skin ignores "light").
 
-   mapStyle(skin, mode) is memoised: the same resolved pair always
+   mapStyle(skin, mode, fx) is memoised: the same resolved triple always
    returns the same object, so layer caches and deck updateTriggers may key on
    identity. Callers must not mutate it (its objects are frozen; its arrays,
    such as the RGBA tuples, are shared and must be treated as read-only). */
 import { PAPER } from "./skins/paper";
 import { TERMINAL } from "./skins/terminal";
-import type { MapStyle, Mode, SkinDef, SkinId } from "./types";
+import type { Fx, MapStyle, Mode, SkinDef, SkinId } from "./types";
 
 /** Every skin by id. */
 export const SKINS: Readonly<Record<SkinId, SkinDef>> = { paper: PAPER, terminal: TERMINAL };
@@ -47,14 +48,15 @@ function freezeDeep<T extends object>(o: T): T {
   return Object.freeze(o);
 }
 
-/** The resolved style of `skin` in `mode` (an unsupported mode resolves to the
-    skin's default). Memoised: the same resolved pair returns the same object. */
-export function mapStyle(skin: SkinId, mode: Mode): MapStyle {
+/** The resolved style of `skin` in `mode` with the screen effect `fx` (the
+    skin's own by default). An unsupported mode resolves to the skin's
+    default. Memoised: the same resolved triple returns the same object. */
+export function mapStyle(skin: SkinId, mode: Mode, fx: Fx = SKINS[skin].fx): MapStyle {
   const m = resolveMode(skin, mode);
-  const key = skin + "|" + m;
+  const key = skin + "|" + m + "|" + (fx ?? "");
   let st = memo.get(key);
   if (!st) {
-    st = freezeDeep({ skin, mode: m, key, ...SKINS[skin].build(m) });
+    st = freezeDeep({ skin, mode: m, fx, key, ...SKINS[skin].build(m) });
     memo.set(key, st);
   }
   return st;

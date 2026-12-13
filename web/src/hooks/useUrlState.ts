@@ -137,17 +137,19 @@ export function usePrefs() {
   const [distUnit, setDistUnitState] = useState<DistUnit>(initialDistUnit);
   const [direction, setDirectionState] = useState<Direction>(initialDirection);
   const [requested, setRequested] = useState<Mode>(initialMode);
-  const { skin } = pageSession();
+  const { skin, fx } = pageSession();
   const mode = resolveMode(skin, requested);
   const dark = mode === "dark";
-  const style: MapStyle = mapStyle(skin, mode);
+  const style: MapStyle = mapStyle(skin, mode, fx);
 
   // Layout effect: the CSS skin and theme key off these attributes, so they
   // must change in the same frame as the style the canvas draws with.
   useLayoutEffect(() => {
     document.documentElement.setAttribute("data-skin", skin);
     document.documentElement.setAttribute("data-theme", mode);
-  }, [skin, mode]);
+    if (fx) document.documentElement.setAttribute("data-fx", fx);
+    else document.documentElement.removeAttribute("data-fx");
+  }, [skin, mode, fx]);
 
   useEffect(() => {
     localStore.remove("crfa-theme");

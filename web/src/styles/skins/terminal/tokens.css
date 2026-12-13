@@ -31,7 +31,7 @@
   --t-green: #7CF04A;
   --t-glow: 0 0 6px rgba(255, 143, 64, 0.45);
   --t-glow-bright: 0 0 8px rgba(234, 242, 255, 0.35);
-  --t-font: "Share Tech Mono", "Noto Sans SC", ui-monospace, monospace;
+  --t-font: "CRT Face", "Share Tech Mono", "Noto Sans SC", ui-monospace, monospace;
   --t-ticks: repeating-linear-gradient(to right, var(--t-ink) 0 2px, transparent 2px 5px);
   --t-ticks-dim: repeating-linear-gradient(to right, var(--t-dim) 0 2px, transparent 2px 5px);
   /* the page tokens the paper rules read */
