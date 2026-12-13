@@ -38,7 +38,7 @@ for t in $TILES; do
 done
 
 echo "== 3 stitch"
-py stitch.py --partition "$PART" --pack "$S" --tiles "$W/tiles" --layouts "$W/out/tile" --stub-km "$STUB_KM" \
+py stitch.py --partition "$PART" --tiles "$W/tiles" --layouts "$W/out/tile" --stub-km "$STUB_KM" \
   --out "$W/out/stitched"
 
 echo "== 4 export"

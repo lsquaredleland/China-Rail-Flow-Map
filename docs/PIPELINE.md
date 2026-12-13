@@ -285,7 +285,7 @@ paths, O1). The *decoded* per-row meaning is fmt 4's plus the throats:
   entry `n + j` (`~(n + j)` when reversed), with `n` = that direction's
   section count, is throat `j`. Throats are never flows: no map flow rows, no
   `sec_cnt`, no flow counting. Removing them from a path gives the fmt 5 path
-  exactly (`scripts/check_pack_roundtrip.mjs` proves it on a whole pack).
+  exactly (the one-off fmt 5 to fmt 6 check proved it on a whole pack; archived in `docs/history/fmt6-migration/`).
 
 Decoded per-row fields (what `web/src/lib/decode.ts` `expandOutColumns` / `expandInColumns`
 rebuild, and what `audit` expands to):

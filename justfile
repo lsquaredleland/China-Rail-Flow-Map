@@ -7,12 +7,18 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Everything CI checks quickly: docs (em dashes), pipeline (fmt, clippy, tests), web (types, lint, build, tests).
-check: check-docs check-pipeline check-web
+# Everything CI checks quickly: docs (em dashes), scripts (ruff, shellcheck), pipeline (fmt, clippy, tests), web (types, lint, build, tests).
+check: check-docs check-scripts check-pipeline check-web
 
 # Docs and comments: no em dashes (AGENTS.md).
 check-docs:
     python3 -I scripts/check_em_dashes.py
+
+# Scripts: ruff (ruff.toml), shellcheck, and every Python script compiles.
+check-scripts:
+    ruff check scripts
+    git ls-files 'scripts/*.sh' 'scripts/**/*.sh' | xargs shellcheck -S warning
+    git ls-files 'scripts/*.py' 'scripts/**/*.py' | xargs -n1 python3 -I -m py_compile
 
 # Rust: format check, clippy with warnings as errors, unit tests.
 check-pipeline:

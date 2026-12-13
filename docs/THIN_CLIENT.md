@@ -219,7 +219,7 @@ Recommended container ("TA1", typed-array sidecar): one file per logical table, 
 `{fmt, pack, columns: [{name, type: "i16"|"u16"|"i32"|"u32"|"f32"|"u8", length, offset}]}` and
 the body is the little-endian columns, each 8-byte aligned. The client does
 `new Int16Array(buf, offset, length)` per column: zero copies, zero parse. Rust writes it with
-`to_le_bytes`; `audit` and `scripts/check_pack_roundtrip.mjs` read it. Determinism is trivial
+`to_le_bytes`; `audit` and the fmt 6 migration check (`docs/history/fmt6-migration/`) read it. Determinism is trivial
 (no float formatting, no key order).
 
 Why not Arrow IPC: interoperability with Arrow tooling is not a goal (no DuckDB, no Parquet),
