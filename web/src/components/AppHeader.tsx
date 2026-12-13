@@ -3,7 +3,7 @@ import type { Direction, DistUnit, OriginVM } from "../types";
 
 /** The phone toolbar's one-line stats ("1,498 trains daily · 653 direct cities ·
     359 busiest/day"): the same three numbers as the header's stat row. */
-export function compactStats(o: {
+function compactStats(o: {
   cur: OriginVM | null;
   viewCur: OriginVM | null;
   direction: Direction;
@@ -50,7 +50,6 @@ export default function AppHeader({
   national,
   isNational,
   onSetNational,
-  compact,
 }: {
   cur: OriginVM | null;
   viewCur: OriginVM | null;
@@ -69,9 +68,18 @@ export default function AppHeader({
   /** National mode is on; `onSetNational` switches between it and the origin view. */
   isNational: boolean;
   onSetNational: (on: boolean) => void;
-  /** Phones: the three stats as one line under the description (compactStats). */
-  compact?: [string, string][] | null | undefined;
 }) {
+  // Phones: the three stats as one line under the description.
+  const compact = compactStats({
+    cur,
+    viewCur,
+    direction,
+    filtered: selectedClasses.length > 0 || hasHistFilter,
+    outTablesReady,
+    inTablesReady,
+    trainCount,
+    national: national ?? null,
+  });
   // Phones clamp the description to two lines; a tap shows the rest.
   const [subOpen, setSubOpen] = useState(false);
   return (
