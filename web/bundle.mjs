@@ -153,7 +153,7 @@ const CSS_ORDER = [
 // A skin's own stylesheet: src/styles/skins/<skin>/*.css in this order, built
 // into one hashed dist/assets/<skin>.<hash8>.css that the pre-paint script
 // loads only for that skin (index.template.html, the __TERMINAL_CSS__ name).
-const TERMINAL_CSS = ["tokens.css", "base.css", "chrome.css", "panel.css", "timeline.css", "departures.css", "phone.css"];
+const TERMINAL_CSS = ["tokens.css", "base.css", "chrome.css", "panel.css", "timeline.css", "departures.css", "phone.css", "crt.css"];
 const cssOnDisk = readdirSync("src/styles").filter((f) => f.endsWith(".css"));
 const unlisted = cssOnDisk.filter((f) => !CSS_ORDER.includes(f));
 if (unlisted.length) {
@@ -211,7 +211,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' ${hashes.join(" ")} https://www.googletagmanager.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src https://fonts.gstatic.com",
+  // 'self': the CRT look's self-hosted Hershey Simplex (public/fonts)
+  "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com",
   "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "worker-src 'self' blob:",

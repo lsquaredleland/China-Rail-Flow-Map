@@ -1,5 +1,5 @@
 // lib/skin: the paper skin reproduces the palette and its literals exactly,
-// styles are memoised per (skin, mode), the terminal skin keeps its
+// styles are memoised per (skin, mode, fx), the terminal skin keeps its
 // invariants, the session resolves the same in the app and the pre-paint
 // script, and the encodings equal the palette helpers they wrap.
 import { describe, expect, test } from "bun:test";
@@ -31,10 +31,14 @@ import { SKINS } from "../src/lib/skin/registry";
 const MODES: Mode[] = ["light", "dark"];
 
 describe("mapStyle", () => {
-  test("memoised: the same (skin, mode) returns the same object; modes differ", () => {
+  test("memoised: the same (skin, mode, fx) returns the same object; modes and effects differ", () => {
     expect(mapStyle("paper", "light")).toBe(mapStyle("paper", "light"));
+    expect(mapStyle("paper", "light")).toBe(mapStyle("paper", "light", null));
     expect(mapStyle("paper", "light")).not.toBe(mapStyle("paper", "dark"));
-    expect(mapStyle("paper", "dark").key).toBe("paper|dark");
+    expect(mapStyle("paper", "dark").key).toBe("paper|dark|");
+    expect(mapStyle("terminal", "dark").fx).toBe("crt");
+    expect(mapStyle("terminal", "dark", null).fx).toBeNull();
+    expect(mapStyle("terminal", "dark", null)).not.toBe(mapStyle("terminal", "dark"));
     expect(Object.isFrozen(mapStyle("paper", "light").ink)).toBe(true);
   });
 
@@ -98,7 +102,7 @@ describe("terminal skin", () => {
     expect(t.mode).toBe("dark");
   });
 
-  test("declares speedLimit lines, flat box cities, chained angular flows, a glow", () => {
+  test("declares speedLimit lines, flat box cities, chained angular flows, a glow, the CRT look", () => {
     expect(t.enc.lineColor).toBe(LINE_COLOR.speedLimit);
     expect(t.enc.nodeColor).toBe(NODE_COLOR.flat);
     expect(t.marker.shape).toBe("box");
@@ -106,6 +110,7 @@ describe("terminal skin", () => {
     expect(t.flowJoin).toBe("chain");
     expect(t.glow).not.toBeNull();
     expect(t.font.caps).toBe(true);
+    expect(SKINS.terminal.fx).toBe("crt");
   });
 
   test("invariants: distinct bands, boxes apart from the lines, fonts it loads are in its stacks", () => {
@@ -134,6 +139,7 @@ describe("terminal skin", () => {
     expect(mapStyle("paper", "light").pal).toEqual(palette(false));
     for (const m of ["light", "dark"] as const) {
       const p = mapStyle("paper", m);
+      expect(p.fx).toBeNull();
       expect(p.glow).toBeNull();
       expect(p.marker.minRadius).toBe(0);
       expect(p.font.caps).toBe(false);
@@ -175,11 +181,14 @@ describe("session", () => {
     for (const s of ["", null, undefined, "Paper", "neon", "toString", "__proto__"]) expect(parseSkin(s)).toBe("paper");
   });
 
-  test("resolveSession: ?skin= over the stored skin", () => {
-    expect(resolveSession("", null)).toEqual({ skin: "paper" });
-    expect(resolveSession("", "terminal")).toEqual({ skin: "terminal" });
+  test("resolveSession: ?skin= over the stored skin; the skin's effect unless ?fx=off", () => {
+    expect(resolveSession("", null)).toEqual({ skin: "paper", fx: null });
+    expect(resolveSession("", "terminal")).toEqual({ skin: "terminal", fx: "crt" });
     expect(resolveSession("?skin=paper", "terminal").skin).toBe("paper");
     expect(resolveSession("?skin=bogus", "terminal").skin).toBe("paper");
+    expect(resolveSession("?skin=terminal&fx=off", null).fx).toBeNull();
+    expect(resolveSession("?skin=terminal&fx=none", null).fx).toBeNull();
+    expect(resolveSession("?skin=paper&fx=crt", null).fx).toBeNull();
   });
 
   test("requestedMode: ?theme= over the stored theme over the system", () => {
@@ -191,7 +200,7 @@ describe("session", () => {
   });
 
   /* The pre-paint script in index.template.html, run on a fake window: it must
-     pick the same skin and mode as resolveSession + requestedMode +
+     pick the same skin, mode and effect as resolveSession + requestedMode +
      resolveMode. */
   const html = readFileSync(new URL("../index.template.html", import.meta.url), "utf8");
   const body = /<script>\s*([\s\S]*?)<\/script>/.exec(html)![1];
@@ -207,11 +216,12 @@ describe("session", () => {
     return attrs;
   };
   const expected = (search: string, store: Record<string, string>, prefersDark: boolean) => {
-    const { skin } = resolveSession(search, store["crfa-skin"] ?? null);
+    const { skin, fx } = resolveSession(search, store["crfa-skin"] ?? null);
     const mode = resolveMode(skin, requestedMode(search, store["crfa-theme"] ?? null, prefersDark));
     return {
       "data-skin": skin,
       "data-theme": mode,
+      ...(fx ? { "data-fx": fx } : {}),
       // the skin's own stylesheet (bundle.mjs writes its hashed name)
       ...(skin === "terminal" ? { written: '<link rel="stylesheet" href="__TERMINAL_CSS__" />' } : {}),
     };
@@ -222,7 +232,8 @@ describe("session", () => {
     "?skin=bogus",
     "?theme=light",
     "?theme=night&skin=paper",
-    ...Object.keys(SKINS).map((k) => "?theme=light&skin=" + k),
+    "?fx=off",
+    ...Object.keys(SKINS).flatMap((k) => ["?theme=light&skin=" + k, "?skin=" + k + "&fx=off", "?skin=" + k + "&fx=none"]),
   ];
   const stores: Record<string, string>[] = [{}, { "crfa-theme": "dark" }, ...Object.keys(SKINS).map((k) => ({ "crfa-skin": k, "crfa-theme": "light" })), { "crfa-skin": "bogus" }];
   for (const search of searches)

@@ -2,7 +2,7 @@
    near-black ground, navy land under a blue hairline outline, amber labels
    and box cities, lines coloured by posted speed limit, cyan trains. Angular
    (chained flows, mitred joints, square ends) with a faint glow under the
-   flows, monospace capitals on the canvas. The
+   flows, monospace capitals on the canvas, and the CRT look by default. The
    panels around the map are styled by styles/skins/terminal. */
 import type { Palette } from "../../../types";
 import { LINE_COLOR, NODE_COLOR, NODE_SIZE } from "../encodings";
@@ -17,12 +17,15 @@ const CYAN = "#3FE6FF";
 const SOFT = "#8DA2CC";
 const ACTIVE = "#FFC21A";
 
-const MONO = "'Share Tech Mono', 'Noto Sans SC', ui-monospace, monospace";
+/* 'CRT Face' (Hershey Simplex) is registered only with the CRT look on
+   (skin/fx registerFxFont); otherwise the stack starts at Share Tech Mono. */
+const MONO = "'CRT Face', 'Share Tech Mono', 'Noto Sans SC', ui-monospace, monospace";
 
 export const TERMINAL: SkinDef = {
   id: "terminal",
   modes: ["dark"],
   defaultMode: "dark",
+  fx: "crt",
   build() {
     const base = PAPER.build("dark");
     const pal: Palette = {
@@ -76,7 +79,7 @@ export const TERMINAL: SkinDef = {
       flowJoin: "chain",
       glow: { widthScale: 1.3, minPixels: 3, alpha: 0.12 },
       marker: { shape: "box", edgeWidth: 1, minRadius: 5 },
-      font: { family: MONO, tag: MONO, caps: true, load: ["16px 'Share Tech Mono'"] },
+      font: { family: MONO, tag: MONO, caps: true, load: ["16px 'Share Tech Mono'", "16px 'CRT Face'"] },
       enc: {
         lineColor: LINE_COLOR.speedLimit,
         nodeColor: NODE_COLOR.flat,

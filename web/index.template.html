@@ -36,25 +36,28 @@
     <script>
       (function () {
         // Mirrors lib/skin session.ts (resolveSession, requestedMode) and
-        // resolveMode, so the first paint has the page's skin and mode, and
-        // loads the skin's own stylesheet (after paper's <style> above, so it
-        // wins ties; document.write keeps it render-blocking). SKINS: per
-        // skin, its only mode ("" when it has both) and its stylesheet
+        // resolveMode, so the first paint has the page's skin, mode and
+        // screen effect, and loads the skin's own stylesheet (after paper's
+        // <style> above, so it wins ties; document.write keeps it
+        // render-blocking). SKINS: per skin, its only mode ("" when it has
+        // both), its default screen effect ("" for none) and its stylesheet
         // (bundle.mjs writes the hashed name).
-        var SKINS = { paper: ["", ""], terminal: ["dark", "__TERMINAL_CSS__"] };
-        var k = "paper", d = false;
+        var SKINS = { paper: ["", "", ""], terminal: ["dark", "crt", "__TERMINAL_CSS__"] };
+        var k = "paper", d = false, fx = "";
         try {
           var q = new URLSearchParams(window.location.search);
-          var p = q.get("theme"), sk = q.get("skin");
+          var p = q.get("theme"), sk = q.get("skin"), f = q.get("fx");
           var s = null;
           try { s = sessionStorage.getItem("crfa-theme"); if (sk === null) sk = sessionStorage.getItem("crfa-skin"); } catch (e) {}
           if (sk && Object.prototype.hasOwnProperty.call(SKINS, sk)) k = sk;
           d = (p === "dark" || p === "night") ? true : (p === "light" || p === "day") ? false : (s === "dark") ? true : (s === "light") ? false : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
           if (SKINS[k][0]) d = SKINS[k][0] === "dark";
+          fx = (f === "off" || f === "none") ? "" : SKINS[k][1];
         } catch (e) {}
         document.documentElement.setAttribute("data-skin", k);
         document.documentElement.setAttribute("data-theme", d ? "dark" : "light");
-        if (SKINS[k][1]) document.write('<link rel="stylesheet" href="' + SKINS[k][1] + '" />');
+        if (fx) document.documentElement.setAttribute("data-fx", fx);
+        if (SKINS[k][2]) document.write('<link rel="stylesheet" href="' + SKINS[k][2] + '" />');
       })();
     </script>
   </head>
