@@ -13,6 +13,8 @@ before decoding (dumb client):
   network                      the drawn sections (backdrop only, own count)
   throats[t], extra[t]         station throats (shared pack, national trains `extra`)
   station_pt[i], city_pt[i]    [lon, y]
+  sec_cum, thr_cum, extra_cum   per section / throat / extra piece: cumulative km at each of its
+                               schematic points (the animation's distance space on the plane)
   origin_pt[i]                 [lon, y] per origin of the out-map pack (same order): the point
                                of the first city with the origin's zh (else the origin's own)
   outline                      {rings, lines}: the coastline pack on the plane, same encoding
@@ -41,7 +43,7 @@ octi gives the starting layout; the four rules compare it with the real track an
 what disagrees. There are no per-place cases. The run is deterministic: every loop that
 decides something walks sorted or insertion-ordered data.
 """
-import argparse, collections, hashlib, json, math, os, sys
+import argparse, collections, hashlib, json, math, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves the script's directory out
 from octi_geom import (CELL, EPS, GRID_M, KM_PER_DEG, SIDE_MIN_KM, STEP, PL, PLi, Skeleton, carry, cells, cumlen, cut, dec, dedup,
                        dp, drawn_side, enc, gkm, glen, key, lattice, meet, octi2pl, octi3pl, octi_along, pdist, plen,
@@ -601,6 +603,28 @@ def sha256(path):
     return hashlib.sha256(open(path, 'rb').read()).hexdigest()
 
 
+def f32(x):
+    """x rounded to a 32-bit float (the client holds decoded points in a Float32Array)"""
+    return struct.unpack('f', struct.pack('f', x))[0]
+
+
+def track_cum(g):
+    """cumulative km at each point of an encoded polyline (one per point, the first 0), measured
+    as the client's animation measures track: on the decoded points rounded to f32, with its
+    haversineKm in the same operation order (shared `sec_cum`, docs/PACK_FORMAT.md)"""
+    pts = [(f32(x), f32(y)) for x, y in dec(g)]
+    rad = math.pi / 180
+    cum = [0.0] * len(pts); total = 0.0
+    for k in range(1, len(pts)):
+        (ax, ay), (bx, by) = pts[k - 1], pts[k]
+        d_lat = (by - ay) * rad; d_lon = (bx - ax) * rad
+        h = (math.sin(d_lat / 2) * math.sin(d_lat / 2)
+             + math.cos(ay * rad) * math.cos(by * rad) * math.sin(d_lon / 2) * math.sin(d_lon / 2))
+        total += 2 * 6371 * math.asin(min(1, math.sqrt(h)))
+        cum[k] = total
+    return cum
+
+
 def write_asset(path, pack, nat, sch, in_sch, throats, extra, station_pt, city_pt, origin_pt, outline, octi):
     """Write the asset (see the module docstring); returns the number of backdrop lines. The
     backdrop is the drawn sections themselves, so it never shows a line that trains are not
@@ -616,6 +640,8 @@ def write_asset(path, pack, nat, sch, in_sch, throats, extra, station_pt, city_p
         'station_pt': [r6(p) if p else None for p in station_pt], 'city_pt': [r6(p) for p in city_pt],
         'origin_pt': [r6(p) for p in origin_pt], 'outline': outline, 'octi': octi,
     }
+    for field, src in (('sec_cum', 'sections'), ('thr_cum', 'throats'), ('extra_cum', 'extra')):
+        out[field] = [track_cum(g) for g in out[src]]
     json.dump(out, open(path, 'w'), separators=(',', ':'))
     return len(network)
 
