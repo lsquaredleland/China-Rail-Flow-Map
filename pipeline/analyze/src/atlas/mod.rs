@@ -10,6 +10,7 @@ pub mod ctx;
 pub mod interner;
 pub mod national;
 pub mod output;
+pub mod schedules;
 pub mod sections;
 pub mod walks;
 pub mod works;
