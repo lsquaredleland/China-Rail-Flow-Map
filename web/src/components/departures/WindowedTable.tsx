@@ -43,9 +43,9 @@ export default function WindowedTable({
   rowH: number;
   /** Columns, for the spacer rows. */
   cols: number;
-  className?: string;
+  className?: string | undefined;
   /** The scroller returns to the top when this changes. */
-  resetKey?: unknown;
+  resetKey?: unknown | undefined;
   /** The table's `thead` and `tbody`, for the window. */
   children: (w: TableWindow) => ReactNode;
 }) {

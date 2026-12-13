@@ -37,7 +37,7 @@ interface Props {
   cur: OriginVM | null;
   /** National mode: the national trains stand in for the origin's rows, and
       every class button is enabled, as in the toolbar. */
-  national?: NatData;
+  national?: NatData | undefined;
   unit: DistUnit;
   direction: Direction;
   /** The city pinned on the map: a DestVM outbound, a SrcVM inbound. */
@@ -53,28 +53,28 @@ interface Props {
   onClearFilter: () => void;
   /** Loaded atlas and the origin picker's callback; used only to point a
       train-code search at the origins that train actually serves. */
-  atlas?: DecodedAtlas | null;
-  onSelectOrigin?: (idx: number) => void;
-  onSelectTrain?: (code: string) => void;
+  atlas?: DecodedAtlas | null | undefined;
+  onSelectOrigin?: ((idx: number) => void) | undefined;
+  onSelectTrain?: ((code: string) => void) | undefined;
   /** Toggle single-train isolation (the timetable's "Isolate on map"); a plain row click calls it. */
-  onToggleIsolate?: (code: string) => void;
-  isolatedTrainCode?: string | null;
-  onClearTrainIsolation?: () => void;
-  onSelectCity?: (city: CityPointVM | null) => void;
-  selectedHour?: number | null;
-  selectedHours?: number[];
-  onSelectHour?: (h: number | null) => void;
-  onSelectHours?: (hours: number[]) => void;
-  selectedDistBin?: DistBinFilter | null;
-  selectedDistBins?: DistBinFilter[];
-  onSelectDistBin?: (b: DistBinFilter | null) => void;
-  onSelectDistBins?: (bins: DistBinFilter[]) => void;
-  selectedDurBin?: DurBinFilter | null;
-  selectedDurBins?: DurBinFilter[];
-  onSelectDurBin?: (b: DurBinFilter | null) => void;
-  onSelectDurBins?: (bins: DurBinFilter[]) => void;
-  selectedTrainCodes?: string[];
-  onSelectTrainCodes?: (codes: string[]) => void;
+  onToggleIsolate?: ((code: string) => void) | undefined;
+  isolatedTrainCode?: string | null | undefined;
+  onClearTrainIsolation?: (() => void) | undefined;
+  onSelectCity?: ((city: CityPointVM | null) => void) | undefined;
+  selectedHour?: number | null | undefined;
+  selectedHours?: number[] | undefined;
+  onSelectHour?: ((h: number | null) => void) | undefined;
+  onSelectHours?: ((hours: number[]) => void) | undefined;
+  selectedDistBin?: DistBinFilter | null | undefined;
+  selectedDistBins?: DistBinFilter[] | undefined;
+  onSelectDistBin?: ((b: DistBinFilter | null) => void) | undefined;
+  onSelectDistBins?: ((bins: DistBinFilter[]) => void) | undefined;
+  selectedDurBin?: DurBinFilter | null | undefined;
+  selectedDurBins?: DurBinFilter[] | undefined;
+  onSelectDurBin?: ((b: DurBinFilter | null) => void) | undefined;
+  onSelectDurBins?: ((bins: DurBinFilter[]) => void) | undefined;
+  selectedTrainCodes?: string[] | undefined;
+  onSelectTrainCodes?: ((codes: string[]) => void) | undefined;
 }
 
 /* The trains section below the map, in four modes. Outbound with no

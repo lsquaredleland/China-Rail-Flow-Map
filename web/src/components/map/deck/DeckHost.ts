@@ -238,7 +238,7 @@ function pipelinesReady(deck: DeckInternals): boolean {
 }
 
 export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void): DeckHandle {
-  const w = window as unknown as { __deckStats?: DeckStats; __deck?: Deck; __deckHost?: DeckHandle };
+  const w = window;
   const stats: DeckStats = (w.__deckStats = { afterRenders: 0, settled: false, recreated: 0, errors: [], natDots: 0, natBuildMs: 0, natFirstFrameAt: 0, natFlows: 0, natFlowsMs: 0, natFlowsUpdates: 0 });
 
   let canvas: HTMLCanvasElement;

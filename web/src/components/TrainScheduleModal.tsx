@@ -10,30 +10,30 @@ import { useDialogFocus } from "../hooks/useDialog";
 interface Props {
   code: string | null;
   trainT: number | null; // train_table index; keys the schedules file
-  trainRow?: RawTrain | null; // its train_table row (run days)
-  calendar?: readonly string[];
+  trainRow?: RawTrain | null | undefined; // its train_table row (run days)
+  calendar?: readonly string[] | undefined;
   onClose: () => void;
   schedulesData: SchedulesData | null;
   stationTable: { zh: string; en: string }[];
   /** The resolved map style (skin × mode). */
   style: MapStyle;
-  unit?: DistUnit;
-  trainVM?: DepVM | ArrVM | null;
-  currentTime?: number;
-  isIsolated?: boolean;
-  onToggleIsolate?: (code: string) => void;
-  onJumpToTime?: (mins: number) => void;
+  unit?: DistUnit | undefined;
+  trainVM?: DepVM | ArrVM | null | undefined;
+  currentTime?: number | undefined;
+  isIsolated?: boolean | undefined;
+  onToggleIsolate?: ((code: string) => void) | undefined;
+  onJumpToTime?: ((mins: number) => void) | undefined;
   /** "Play from origin": the clock at the train's departure, the animation open and running. */
-  onPlayFrom?: (mins: number) => void;
-  mapRef?: RefObject<MapApi | null>;
-  originCityZh?: string;
-  originCityEn?: string;
-  direction?: string;
+  onPlayFrom?: ((mins: number) => void) | undefined;
+  mapRef?: RefObject<MapApi | null> | undefined;
+  originCityZh?: string | undefined;
+  originCityEn?: string | undefined;
+  direction?: string | undefined;
   /** National mode: no origin; the train's own first stop anchors the times and
       the clock wraps every 24 h, so the live time is folded into the train's run. */
-  national?: boolean;
+  national?: boolean | undefined;
   /** The 24h animation bar is open; closing it removes a minimised card. */
-  timelineOpen?: boolean;
+  timelineOpen?: boolean | undefined;
 }
 
 export default function TrainScheduleModal({
@@ -216,7 +216,7 @@ export default function TrainScheduleModal({
     el.querySelectorAll<HTMLElement>("tr[data-stop]").forEach((r) => {
       const mid = rowTop(el, r) + r.offsetHeight / 2;
       if (mid >= el.scrollTop + head && mid <= el.scrollTop + el.clientHeight) {
-        const i = Number(r.dataset.stop) + 1;
+        const i = Number(r.dataset["stop"]) + 1;
         if (!a) a = i;
         b = i;
       }

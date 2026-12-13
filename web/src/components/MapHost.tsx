@@ -88,9 +88,8 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
   // here), so this sits next to the other window.__* debug handles. It only
   // exposes objects already reachable from the page; nothing reads it.
   useEffect(() => {
-    const w = window as unknown as Record<string, unknown>;
-    w.__M = M;
-    w.__draw = () => M.render();
+    window.__M = M;
+    window.__draw = () => M.render();
   }, [M]);
 
   // The canvas labels' web font (style.font.load; none for paper): the browser

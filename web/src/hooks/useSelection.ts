@@ -173,7 +173,7 @@ export function useCityPanel({
   inTablesReady: boolean;
   setSelectedClasses: (f: (prev: string[]) => string[]) => void;
   mapRef: RefObject<MapApi | null>;
-  national?: boolean;
+  national?: boolean | undefined;
 }) {
   const [panelCity, setPanelCity] = useState<CityPointVM | null>(null);
 

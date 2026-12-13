@@ -44,7 +44,7 @@ interface DashPiece {
   path: number[];
   n: number;
   /** Section of a flow pass's ferry piece (not set on infra pieces). */
-  s?: number;
+  s?: number | undefined;
 }
 
 export interface PassData {

@@ -61,11 +61,11 @@ export default function Toolbar({
   dark: boolean;
   onSetDark: (d: boolean) => void;
   /** False when the skin supports one mode only: the day/night pair is hidden. */
-  modeToggle?: boolean;
+  modeToggle?: boolean | undefined;
   /** The track geometry drawn: real (OSM) or the octi schematic (?geom=octi). */
-  geom?: Geom;
+  geom?: Geom | undefined;
   /** Show the Real / Schematic pair (terminal skin, or while on the schematic). */
-  geomToggle?: boolean;
+  geomToggle?: boolean | undefined;
   /** National mode (D11: "National · beta", D13 map-only). */
   national: boolean;
   /** National mode's flows (and city circles): a map toggle like the others, on by default. */

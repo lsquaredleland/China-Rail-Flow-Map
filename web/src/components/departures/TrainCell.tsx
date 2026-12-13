@@ -4,7 +4,7 @@ export default function TrainCell({
   onClick,
 }: {
   d: { code: string; cls: string };
-  onClick?: () => void;
+  onClick?: (() => void) | undefined;
 }) {
   const chip = d.cls === "plain" ? "普" : d.cls;
   const num = d.cls === "plain" ? d.code : d.code.replace(/^[A-Z]+/, "");

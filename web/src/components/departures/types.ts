@@ -20,7 +20,7 @@ export interface ModeView {
   heading: ReactNode;
   depNote: ReactNode;
   /** The "Calling at: X" / "Arriving from: X" chip, in the two city modes. */
-  chipNode?: ReactNode;
+  chipNode?: ReactNode | undefined;
   /** Heading count split by station (null while the schedules are loading). */
   stations: StationCount[] | null;
   /** Class-filtered row count the heading shows (== the station line sum). */
@@ -34,7 +34,7 @@ export interface ModeView {
 /** Everything the mode builders read from the DeparturesTable shell. */
 export interface DepCtx {
   cur: OriginVM | null;
-  atlas?: DecodedAtlas | null;
+  atlas?: DecodedAtlas | null | undefined;
   unit: DistUnit;
   /** The search text after any city name has been peeled off. */
   q: string;
@@ -55,8 +55,8 @@ export interface DepCtx {
     e: MouseEvent,
     currentList: { code: string }[],
   ) => void;
-  onSelectTrain?: (code: string) => void;
-  onToggleIsolate?: (code: string) => void;
+  onSelectTrain?: ((code: string) => void) | undefined;
+  onToggleIsolate?: ((code: string) => void) | undefined;
   handleClearChip: () => void;
   emptyProps: EmptyProps;
   natSort: SortState<NatSortKey>;
@@ -82,7 +82,7 @@ export interface NatData {
   /** natSelect's flags per train_table row (null = all). */
   sel: Uint8Array | null;
   trainTable: readonly RawTrain[];
-  calendar?: readonly string[];
+  calendar?: readonly string[] | undefined;
   /** Trains per class (FLOW_CLASSES names) for the class buttons. */
   classCounts: Record<string, number>;
 }

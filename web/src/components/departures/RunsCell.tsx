@@ -7,16 +7,16 @@ export function RunsLabel({
   pattern,
   calendar,
 }: {
-  days?: string;
-  pattern?: string;
-  calendar?: readonly string[];
+  days?: string | undefined;
+  pattern?: string | undefined;
+  calendar?: readonly string[] | undefined;
 }) {
   const r = runDays(days, pattern, calendar);
   return <span className="runs-label">{r ? r.label : "—"}</span>;
 }
 
 /** The "Runs" table cell of an origin-view row, looked up by train_table index. */
-export default function RunsCell({ atlas, t }: { atlas?: DecodedAtlas | null; t: number }) {
+export default function RunsCell({ atlas, t }: { atlas?: DecodedAtlas | null | undefined; t: number }) {
   const row = atlas?.data.train_table[t];
   return (
     <td className="c-runs">

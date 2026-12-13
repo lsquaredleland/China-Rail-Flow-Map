@@ -20,7 +20,7 @@ export function initFpsMeter(): void {
     if (dt > worst) worst = dt;
     if (now - winStart >= 1000) {
       const span = now - winStart;
-      const stats = (window as unknown as { __deckStats?: { afterRenders: number } }).__deckStats;
+      const stats = window.__deckStats;
       const renders = stats ? stats.afterRenders : 0;
       el.textContent =
         `${((frames * 1000) / span).toFixed(0)} fps · ${(span / frames).toFixed(1)} ms (max ${worst.toFixed(0)})` +

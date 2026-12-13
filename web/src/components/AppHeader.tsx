@@ -70,7 +70,7 @@ export default function AppHeader({
   isNational: boolean;
   onSetNational: (on: boolean) => void;
   /** Phones: the three stats as one line under the description (compactStats). */
-  compact?: [string, string][] | null;
+  compact?: [string, string][] | null | undefined;
 }) {
   // Phones clamp the description to two lines; a tap shows the rest.
   const [subOpen, setSubOpen] = useState(false);

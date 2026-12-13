@@ -423,7 +423,7 @@ function columnsSource<Row, Call>(t: Columns, rowsKey: string, markKey: string, 
   const listOff = col("list_off").v;
   const callOff = col("call_off").v;
   const calls = col(listsKey);
-  const stop = t.cols.stop_off && { off: t.cols.stop_off.v, v: col("stop_pos").v };
+  const stop = t.cols["stop_off"] && { off: t.cols["stop_off"].v, v: col("stop_pos").v };
   const chordTrain = col("chord_train").v;
   const chordOff = col("chord_off").v;
   const chordLegs = col("chord_legs").v;

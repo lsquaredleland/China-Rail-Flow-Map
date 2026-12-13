@@ -11,9 +11,9 @@ export default function HeadCount({
 }: {
   n: number | string;
   total: number;
-  suffix?: string;
+  suffix?: string | undefined;
   /** false when the caller places <OfTotal> itself (the sentence headings). */
-  withOf?: boolean;
+  withOf?: boolean | undefined;
 }) {
   return (
     <>
