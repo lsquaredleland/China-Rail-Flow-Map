@@ -1,0 +1,61 @@
+/* The skin registry and the memoised style lookup.
+
+   Two independent axes:
+     skin  the look (presentation only);
+     mode  light / dark, as chosen by the day/night toggle.
+   A skin declares the modes it supports; resolveMode maps an unsupported
+   request onto the skin's default (a dark-only skin ignores "light").
+
+   mapStyle(skin, mode) is memoised: the same resolved pair always
+   returns the same object, so layer caches and deck updateTriggers may key on
+   identity. Callers must not mutate it (its objects are frozen; its arrays,
+   such as the RGBA tuples, are shared and must be treated as read-only). */
+import { PAPER } from "./skins/paper";
+import { TERMINAL } from "./skins/terminal";
+import type { MapStyle, Mode, SkinDef, SkinId } from "./types";
+
+/** Every skin by id. */
+export const SKINS: Readonly<Record<SkinId, SkinDef>> = { paper: PAPER, terminal: TERMINAL };
+
+/** The skin used when nothing else selects one. */
+export const DEFAULT_SKIN: SkinId = "paper";
+
+/** The mode a skin actually draws for a requested mode: the request when the
+    skin supports it, else the skin's default (e.g. a dark-only skin). */
+export function resolveMode(skin: SkinId, requested: Mode): Mode {
+  const def = SKINS[skin];
+  return def.modes.includes(requested) ? requested : def.defaultMode;
+}
+
+/** A skin id from untrusted text (`?skin=`, storage): a registered id as is,
+    anything else (unknown, empty, null) the default skin. */
+export function parseSkin(s: string | null | undefined): SkinId {
+  return s && Object.prototype.hasOwnProperty.call(SKINS, s) ? (s as SkinId) : DEFAULT_SKIN;
+}
+
+/** True when the skin supports both modes, i.e. the day/night toggle applies. */
+export function skinHasModeToggle(skin: SkinId): boolean {
+  return SKINS[skin].modes.length > 1;
+}
+
+const memo = new Map<string, MapStyle>();
+
+/* Freezes the style's objects but not its arrays: the RGBA tuples are the
+   shared rgba() cache entries that layers already pass to deck as is. */
+function freezeDeep<T extends object>(o: T): T {
+  for (const v of Object.values(o)) if (v && typeof v === "object" && !Array.isArray(v) && !Object.isFrozen(v)) freezeDeep(v as object);
+  return Object.freeze(o);
+}
+
+/** The resolved style of `skin` in `mode` (an unsupported mode resolves to the
+    skin's default). Memoised: the same resolved pair returns the same object. */
+export function mapStyle(skin: SkinId, mode: Mode): MapStyle {
+  const m = resolveMode(skin, mode);
+  const key = skin + "|" + m;
+  let st = memo.get(key);
+  if (!st) {
+    st = freezeDeep({ skin, mode: m, key, ...SKINS[skin].build(m) });
+    memo.set(key, st);
+  }
+  return st;
+}

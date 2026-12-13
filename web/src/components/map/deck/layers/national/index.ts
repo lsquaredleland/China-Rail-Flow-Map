@@ -13,7 +13,7 @@
                   isoMemo     (timeline, train code)
      trains.ts    pool        timeline identity (buffers regrow with it)
                   corridorMemo  WeakMap timeline -> train row -> sampled path
-     flows.ts     dayMemo     (flows pack, view key, theme)
+     flows.ts     dayMemo     (flows pack, view key, style)
                   atMemo      (day pass, entries pack, entry tick)
                   infraMemo   WeakMap by the drawn counts array
      cities.ts    eventsMemo  WeakMap by the view
@@ -43,6 +43,7 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
   const { P, S } = M;
   const atlas = P.current.atlas;
   if (!atlas) return [];
+  const style = P.current.style;
   const layers: Layer[] = [];
   const st = S.current;
   const { flows: withFlows, trains: withTrains } = P.current.nationalLayers ?? { flows: true, trains: false };
@@ -58,7 +59,7 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
   const tlAll = isoCode ? nationalTimeline(atlas, P.current.nationalTrains) : null;
   const iso = isoCode && tlAll ? nationalIsolated(atlas, tlAll.tl, isoCode) : null;
   if (iso && tlAll) st.natLoop = { start: tlAll.tl.start[iso.q], dur: tlAll.tl.end[iso.q] - tlAll.tl.start[iso.q] };
-  const flowAlpha = iso ? isoFlowAlpha(P.current.dark) : 1;
+  const flowAlpha = iso ? isoFlowAlpha(style) : 1;
   if (withFlows && nf && (!withTrains || P.current.nationalEntries)) {
     // A+B: cumulative since 00:00 (D7), by entry tick (the file's sub-minute step, so sections
     // light up smoothly with the clock); 24:00 is the day's totals. The entry ticks know only
@@ -72,7 +73,7 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
       minute,
       classes: filter.classes,
       view,
-      dark: P.current.dark,
+      style,
       scale: st.view.scale,
       fitScale: st.fitScale,
       alpha: flowAlpha,
@@ -86,8 +87,8 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     }
   }
   // The infrastructure overlay over the flows (as in the origin view), under the circles.
-  if (withFlows && nf && P.current.showInfra) layers.push(...nationalInfraLayers(atlas, view.counts, P.current.dark, flowAlpha));
-  if (iso && tlAll) layers.push(...nationalCorridor(tlAll.tl, atlas, iso.q));
+  if (withFlows && nf && P.current.showInfra) layers.push(...nationalInfraLayers(atlas, view.counts, style, flowAlpha));
+  if (iso && tlAll) layers.push(...nationalCorridor(tlAll.tl, atlas, iso.q, style));
   if (withFlows && nf) {
     // The city circles ride with the flows (day totals, whatever the clock).
     // With the clock running (flows + trains) the circles grow as the trains stop there.
@@ -98,8 +99,8 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     const only = iso ? isolatedCityIdxs(ix ? natTrainEnds(ix, t) : []) : null;
     st.natCities = nationalCityDots(atlas, nf, view.cities, stationT(st.view, st.fitScale), st.view.scale / st.fitScale, growth, only);
     const hv = st.hover;
-    if (!iso && hv && hv.kind === "seg") layers.push(...nationalHighlight(atlas, hv.s, hv.n, st.view.scale, st.fitScale, P.current.dark));
-    if (st.natCities) layers.push(...nationalCityLayers(st.natCities, P.current.dark, hv && hv.kind === "natCity" ? hv.idx : -1));
+    if (!iso && hv && hv.kind === "seg") layers.push(...nationalHighlight(atlas, hv.s, hv.n, st.view.scale, st.fitScale, style));
+    if (st.natCities) layers.push(...nationalCityLayers(st.natCities, style, hv && hv.kind === "natCity" ? hv.idx : -1));
   }
   const built = withTrains ? nationalTimeline(atlas, P.current.nationalTrains) : null;
   if (!built) {
@@ -108,7 +109,7 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
     return layers;
   }
   const keep = iso ? iso.keep : nationalKeep(built.tl, view.sel);
-  const f = nationalFrame(built.tl, atlas, ((st.animTime % 1440) + 1440) % 1440, st.view.scale, keep);
+  const f = nationalFrame(built.tl, atlas, ((st.animTime % 1440) + 1440) % 1440, st.view.scale, keep, style);
   let kept = built.tl.n;
   if (keep) {
     kept = 0;
@@ -119,13 +120,13 @@ export function nationalBuildLayers(M: MapCtx, stats: DeckStats): Layer[] {
   stats.natBuildMs = built.ms;
   stats.natDots = f.count;
   st.natPick = { tl: built.tl, count: f.count, buf: f.pos, qOf: f.qOf, m: ((st.animTime % 1440) + 1440) % 1440 };
-  layers.push(...nationalLayers(f, !st.animPlaying, !!iso));
+  layers.push(...nationalLayers(f, !st.animPlaying, !!iso, style));
   layers.push(
     ...nationalRings(f, built.tl, atlas, {
       hover: st.hover && st.hover.kind === "train" ? st.hover.train.code : null,
       selected: P.current.selectedTrainCode,
       isolated: iso ? isoCode : null,
-    }),
+    }, style),
   );
   return layers;
 }

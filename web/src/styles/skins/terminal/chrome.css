@@ -1,0 +1,314 @@
+/* Terminal skin: header, toolbar, map frame, legend, tooltip, map cards. */
+:root[data-skin="terminal"] .stage > header {
+  display: grid;
+  grid-template-columns: minmax(300px, 2.2fr) repeat(3, minmax(120px, 1fr)) minmax(150px, auto);
+  padding: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--t-edge);
+  background: var(--t-cell);
+}
+:root[data-skin="terminal"] .head-row,
+:root[data-skin="terminal"] .stats { display: contents; }
+:root[data-skin="terminal"] .stage > header h1 {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 6px 12px;
+  gap: 10px;
+  border-right: 1px solid var(--t-edge);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: var(--t-ink);
+  text-shadow: var(--t-glow);
+}
+:root[data-skin="terminal"] .cr-logo-wrap {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] .cr-logo-wrap .cr-logo { width: 18px; height: 18px; color: var(--t-ink); }
+:root[data-skin="terminal"] h1 .zh { color: var(--t-ink); font-size: 16px; }
+:root[data-skin="terminal"] .mode-switch {
+  grid-column: 5;
+  grid-row: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+}
+:root[data-skin="terminal"] .mode-switch button { min-height: 24px; padding: 2px 10px; font-size: 13px; letter-spacing: 0.06em; }
+:root[data-skin="terminal"] .stats > div {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-right: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] .stats > div:nth-child(1) { grid-column: 2; }
+:root[data-skin="terminal"] .stats > div:nth-child(2) { grid-column: 3; }
+:root[data-skin="terminal"] .stats > div:nth-child(3) { grid-column: 4; }
+:root[data-skin="terminal"] .stats > div b,
+:root[data-skin="terminal"] .stats > div:first-child b {
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  color: var(--t-ink);
+  text-shadow: var(--t-glow);
+}
+:root[data-skin="terminal"] .stats > div span {
+  align-self: stretch;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--t-edge);
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--t-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Short stat labels in the cells; the long text stays for screen readers. */
+:root[data-skin="terminal"] .stats > div span[data-short] { font-size: 0; }
+:root[data-skin="terminal"] .stats > div span[data-short]::after { content: attr(data-short); font-size: 11px; }
+:root[data-skin="terminal"] .subtitle {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  max-width: none;
+  margin: 0;
+  padding: 5px 12px;
+  border-top: 1px solid var(--t-edge);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--t-soft);
+}
+:root[data-skin="terminal"] .subtitle b { color: var(--t-ink); }
+
+/* ---------- toolbar: a strip of cells ---------- */
+:root[data-skin="terminal"] .toolbar {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--t-edge);
+  background: var(--t-cell);
+}
+:root[data-skin="terminal"] .toolbar > .group,
+:root[data-skin="terminal"] #tbFilters > .group {
+  gap: 4px;
+  padding: 8px 12px;
+  border-right: 1px solid var(--t-edge);
+}
+:root[data-skin="terminal"] .toolbar button { min-height: 28px; padding: 0 12px; }
+:root[data-skin="terminal"] .toolbar .units[aria-label="Direction"]::before {
+  content: "Dir";
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--t-soft);
+}
+:root[data-skin="terminal"] .city-picker label,
+:root[data-skin="terminal"] .cls-label { font-size: 12px; letter-spacing: 0.04em; color: var(--t-soft); }
+:root[data-skin="terminal"] #originSearch {
+  width: min(220px, 62vw);
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-ground);
+  color: var(--t-ink);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+:root[data-skin="terminal"] #originList {
+  border: 1px solid var(--t-edge);
+  outline: 1px solid var(--t-frame);
+  outline-offset: 2px;
+  background: var(--t-cell);
+  padding: 0;
+}
+:root[data-skin="terminal"] #originList .opt { font-size: 13px; border-bottom: 1px solid var(--t-dim-edge); }
+:root[data-skin="terminal"] #originList .opt.active { background: var(--t-active); color: var(--t-active-ink); }
+:root[data-skin="terminal"] .cls-btn { min-width: 28px; padding: 0 6px; font-size: 13px; }
+@media (min-width: 641px) {
+  :root[data-skin="terminal"] .toolbar .tb-layers-btn {
+    width: auto;
+    height: auto;
+    gap: 4px;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 0;
+    border-left: 1px solid var(--t-edge);
+  }
+  :root[data-skin="terminal"] .toolbar .tb-layers-btn .tb-mob-lbl { display: inline; }
+  :root[data-skin="terminal"] .toolbar .tb-layers-btn .tb-ico { display: none; }
+  :root[data-skin="terminal"] .toolbar .tb-pop {
+    top: calc(100% + 4px);
+    border: 1px solid var(--t-edge);
+    outline: 1px solid var(--t-frame);
+    outline-offset: 2px;
+    background: var(--t-cell);
+  }
+}
+:root[data-skin="terminal"] .tb-pop-h { font-size: 11px; letter-spacing: 0.04em; color: var(--t-soft); }
+:root[data-skin="terminal"] .tb-dot { background: var(--t-active); border: 1px solid var(--t-cell); }
+
+/* ---------- map frame: ruler strips, overlays inset from them ---------- */
+:root[data-skin="terminal"] #mapwrap { border-bottom: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] .map-ruler {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 10px;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, var(--t-edge) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(to bottom, var(--t-frame) 0 1px, transparent 1px 70px);
+  background-size: 6px 100%, 10px 100%;
+  background-repeat: no-repeat;
+}
+:root[data-skin="terminal"] .map-ruler.is-left { left: 0; border-right: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] .map-ruler.is-right {
+  right: 0;
+  border-left: 1px solid var(--t-edge);
+  background-position: right top, right top;
+}
+:root[data-skin="terminal"] #legendCol { left: 24px; }
+:root[data-skin="terminal"] #scalebar { right: 24px; }
+:root[data-skin="terminal"] .map-cards { right: 24px; width: min(330px, calc(100% - 48px)); }
+:root[data-skin="terminal"] #loading { font-style: normal; color: var(--t-soft); }
+:root[data-skin="terminal"] .deck-notice { border: 1px solid var(--t-edge); background: var(--t-cell); color: var(--t-ink); }
+
+/* ---------- legend card ---------- */
+:root[data-skin="terminal"] #legend {
+  padding: 0;
+  border: 1px solid var(--t-edge);
+  background: var(--t-cell);
+  color: var(--t-soft);
+}
+:root[data-skin="terminal"] .lg-head { margin: 0; padding: 4px 10px; border-bottom: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] #legend h2 {
+  min-width: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--t-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-skin="terminal"] #legendToggle {
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--t-ink);
+  text-decoration: none;
+}
+:root[data-skin="terminal"] #legendToggle:hover { color: var(--t-active); }
+:root[data-skin="terminal"] #legendBody { padding: 8px 10px 6px; }
+:root[data-skin="terminal"] #legend svg text { font-family: var(--t-font); text-transform: uppercase; letter-spacing: 0; }
+:root[data-skin="terminal"] #legend .lg-steps { fill: var(--t-ink); }
+:root[data-skin="terminal"] #legend:has(#legendBody.collapsed) { padding: 0; border: 0; background: none; }
+:root[data-skin="terminal"] #legend:has(#legendBody.collapsed) .lg-head { padding: 0; border: 0; }
+:root[data-skin="terminal"] #legend:has(#legendBody.collapsed) #legendToggle {
+  padding: 6px 10px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-cell);
+  color: var(--t-ink);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+:root[data-skin="terminal"] #scalebar { border: 1px solid var(--t-edge); background: var(--t-cell); }
+:root[data-skin="terminal"] #scalebar .sb-label { color: var(--t-soft); font-size: 11px; }
+:root[data-skin="terminal"] #scalebar .sb-bar { border-color: var(--t-ink); border-width: 0 1px 1px; }
+
+/* ---------- tooltip / hover cards ---------- */
+:root[data-skin="terminal"] #tooltip,
+:root[data-skin="terminal"] #tooltip.card {
+  border: 1px solid var(--t-bright);
+  background: var(--t-ground);
+  color: var(--t-ink);
+  box-shadow: 0 0 12px rgba(234, 242, 255, 0.18);
+}
+:root[data-skin="terminal"] #tooltip.card::after,
+:root[data-skin="terminal"] #tooltip.card.below::after {
+  background: var(--t-ground);
+  border-right: 1px solid var(--t-bright);
+  border-bottom: 1px solid var(--t-bright);
+}
+:root[data-skin="terminal"] #tooltip.card:has(.sc-foot, .nc-totals):not(.below)::after { background: var(--t-cell); }
+:root[data-skin="terminal"] #tooltip .t-title,
+:root[data-skin="terminal"] #tooltip .sc-label,
+:root[data-skin="terminal"] #tooltip .sc-zh,
+:root[data-skin="terminal"] #tooltip .cc-title { color: var(--t-bright); }
+:root[data-skin="terminal"] #tooltip .tc-kicker,
+:root[data-skin="terminal"] #tooltip .sc-en,
+:root[data-skin="terminal"] #tooltip .cc-row { color: var(--t-soft); }
+:root[data-skin="terminal"] #tooltip .cc-row > b,
+:root[data-skin="terminal"] #tooltip .sc-n,
+:root[data-skin="terminal"] #tooltip .sc-speed b { color: var(--t-ink); }
+:root[data-skin="terminal"] #tooltip .cc-title { border-bottom: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] #tooltip .sc-body,
+:root[data-skin="terminal"] #tooltip .sc-foot,
+:root[data-skin="terminal"] #tooltip .cc-rows { border-top: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] #tooltip .sc-foot,
+:root[data-skin="terminal"] #tooltip .nc-totals { background: var(--t-cell); }
+:root[data-skin="terminal"] #tooltip .nc-cell + .nc-cell { border-left: 1px solid var(--t-edge); }
+
+/* ---------- map cards: city, train, filter bar ---------- */
+:root[data-skin="terminal"] .map-card {
+  border: 1px solid var(--t-edge);
+  background: var(--t-cell);
+  color: var(--t-ink);
+  box-shadow: none;
+}
+:root[data-skin="terminal"] .mc-main { background: transparent; }
+:root[data-skin="terminal"] .mc-title { font-size: 14px; letter-spacing: 0.04em; color: var(--t-bright); }
+:root[data-skin="terminal"] .mc-sub { font-size: 11px; color: var(--t-soft); }
+:root[data-skin="terminal"] .mc-sub b { color: var(--t-ink); }
+:root[data-skin="terminal"] .mc-pin { color: var(--t-bright); }
+:root[data-skin="terminal"] .mc-btn,
+:root[data-skin="terminal"] .mc-close {
+  border: 0;
+  border-left: 1px solid var(--t-edge);
+  background: transparent;
+  color: var(--t-ink);
+  font-size: 12px;
+}
+:root[data-skin="terminal"] .mc-close { width: 34px; font-size: 14px; }
+:root[data-skin="terminal"] .mc-btn:hover,
+:root[data-skin="terminal"] .mc-close:hover { background: var(--t-hover); color: var(--t-active); filter: none; }
+:root[data-skin="terminal"] .mc-btn:focus-visible,
+:root[data-skin="terminal"] .mc-close:focus-visible { outline: 1px solid var(--t-frame); outline-offset: -3px; }
+:root[data-skin="terminal"] .train-card { border-color: var(--t-cyan); }
+:root[data-skin="terminal"] .train-card .mc-title { font-size: 13px; color: var(--t-bright); }
+:root[data-skin="terminal"] .train-card .mc-id { background: transparent; border-right: 1px solid var(--t-cyan); }
+:root[data-skin="terminal"] .train-card .mc-btn,
+:root[data-skin="terminal"] .train-card .mc-close { border-left-color: var(--t-cyan); color: var(--t-cyan); }
+:root[data-skin="terminal"] .mc-class { border: 1px solid var(--t-cyan); color: var(--t-cyan); font-size: 11px; }
+:root[data-skin="terminal"] .mc-num { font-size: 18px; letter-spacing: 0.02em; color: var(--t-cyan); }
+:root[data-skin="terminal"] .mc-state,
+:root[data-skin="terminal"] .mc-state.is-en-route { font-size: 11px; letter-spacing: 0.04em; color: var(--t-cyan); }
+:root[data-skin="terminal"] .mc-leg { color: var(--t-soft); }
+:root[data-skin="terminal"] .train-card.is-isolated { border-color: var(--t-active); background: var(--t-cell); }
+:root[data-skin="terminal"] .train-card.is-isolated .mc-id { border-right-color: var(--t-active); }
+:root[data-skin="terminal"] .filter-pill-label { font-size: 11px; letter-spacing: 0.04em; color: var(--t-soft); }
+:root[data-skin="terminal"] .filter-pill {
+  gap: 0;
+  padding: 0 0 0 6px;
+  border: 1px solid var(--t-active);
+  color: var(--t-active);
+  font-size: 12px;
+}
+:root[data-skin="terminal"] .filter-pill button {
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  border-left: 1px solid var(--t-active);
+  color: var(--t-active);
+}
+:root[data-skin="terminal"] .filter-pill button:hover { background: var(--t-hover); }

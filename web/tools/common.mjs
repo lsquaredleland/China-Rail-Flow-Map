@@ -6,6 +6,13 @@ import { serve } from "./serve.mjs";
 export const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** env SHOTS_THEME: "light" (default) or "dark"; anything else is an error. */
+export function shotsTheme() {
+  const t = process.env.SHOTS_THEME || "light";
+  if (t !== "light" && t !== "dark") throw new Error(`SHOTS_THEME must be light or dark, got ${t}`);
+  return t;
+}
+
 /** Positionals plus --flag / --key value (keys listed in `valued`). A bare `--` is skipped. */
 export function parseArgs(argv, valued = []) {
   const pos = [], opt = {};

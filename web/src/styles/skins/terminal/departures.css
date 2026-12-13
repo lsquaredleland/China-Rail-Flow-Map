@@ -1,0 +1,101 @@
+/* Terminal skin: departures (heading, tools, table, histograms), the timetable dialog, the page footer. */
+:root[data-skin="terminal"] #departures { border-top: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] #departures h2 { font-size: 20px; letter-spacing: 0.04em; color: var(--t-ink); text-shadow: var(--t-glow); }
+:root[data-skin="terminal"] .dep-num-lead { color: var(--t-ink); }
+:root[data-skin="terminal"] #depCount { color: var(--t-soft); }
+:root[data-skin="terminal"] .dep-st b { color: var(--t-bright); }
+:root[data-skin="terminal"] .dep-note,
+:root[data-skin="terminal"] .dep-swipe,
+:root[data-skin="terminal"] .dep-empty { font-style: normal; color: var(--t-soft); }
+:root[data-skin="terminal"] #depFilter {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-ground);
+  color: var(--t-ink);
+  font-size: 13px;
+}
+:root[data-skin="terminal"] .dep-chip { border: 1px solid var(--t-active); background: transparent; color: var(--t-active); }
+:root[data-skin="terminal"] #depChip { border-color: var(--t-ink); background: var(--t-ink); color: var(--t-active-ink); }
+:root[data-skin="terminal"] .dep-chip.is-isolated { border-color: var(--t-cyan); background: var(--t-cyan); color: var(--t-ground); }
+:root[data-skin="terminal"] .dep-chip.is-isolated b,
+:root[data-skin="terminal"] .dep-chip.is-isolated button { color: var(--t-ground); }
+:root[data-skin="terminal"] .dep-chip button { border: 0; }
+:root[data-skin="terminal"] .dep-scroll { border: 1px solid var(--t-edge); }
+:root[data-skin="terminal"] #depTable { background: var(--t-ground); font-size: 13px; font-variant-numeric: tabular-nums; }
+:root[data-skin="terminal"] #depTable th,
+:root[data-skin="terminal"] #depTable td {
+  padding: 5px 10px;
+  border-bottom: 0;
+  border-right: 1px solid var(--t-dim-edge);
+}
+:root[data-skin="terminal"] #depTable thead th {
+  border-bottom: 1px solid var(--t-edge);
+  border-right: 1px solid var(--t-edge);
+  background: var(--t-cell);
+  color: var(--t-ink);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+:root[data-skin="terminal"] #depTable th.sortable:hover { color: var(--t-active); }
+:root[data-skin="terminal"] #depTable thead th[aria-sort="ascending"],
+:root[data-skin="terminal"] #depTable thead th[aria-sort="descending"] { background: var(--t-active); color: var(--t-active-ink); }
+:root[data-skin="terminal"] #depTable tbody tr.alt { background: var(--t-alt); }
+:root[data-skin="terminal"] #depTable tbody tr:hover { background: var(--t-hover) !important; }
+:root[data-skin="terminal"] #depTable tbody tr.dep-row-selected { background: var(--t-hover) !important; box-shadow: inset 3px 0 0 var(--t-active); }
+:root[data-skin="terminal"] .c-train b { font-size: 13px; color: var(--t-bright); }
+:root[data-skin="terminal"] .c-train .cls { font-size: 11px; padding: 0 4px; }
+:root[data-skin="terminal"] .c-train .cls.cls-hs { border: 1px solid var(--t-ink); background: transparent; color: var(--t-ink); }
+:root[data-skin="terminal"] .c-train .cls.cls-conv { border: 1px solid var(--t-soft); background: transparent; color: var(--t-soft); }
+:root[data-skin="terminal"] .train-cell { border: 0; background: none; padding: 0; font-size: inherit; color: inherit; }
+:root[data-skin="terminal"] .to-city { color: var(--t-bright); }
+:root[data-skin="terminal"] .to-stn,
+:root[data-skin="terminal"] .runs-label { color: var(--t-soft); }
+:root[data-skin="terminal"] .plus { color: var(--t-active); }
+:root[data-skin="terminal"] .status-term { border-color: var(--t-active); background: var(--t-active); color: var(--t-active-ink); }
+:root[data-skin="terminal"] .status-mid { border-color: var(--t-dim-edge); background: transparent; color: var(--t-soft); }
+:root[data-skin="terminal"] .dep-empty button.linklike { border: 0; color: var(--t-active); }
+:root[data-skin="terminal"] .hist figcaption { font-size: 12px; letter-spacing: 0.04em; color: var(--t-ink); }
+:root[data-skin="terminal"] .hist-key,
+:root[data-skin="terminal"] .hist-hint { font-style: normal; font-size: 11px; color: var(--t-soft); }
+:root[data-skin="terminal"] .hist svg text { font-family: var(--t-font); }
+:root[data-skin="terminal"] .hist-tick-on { fill: var(--t-ink); }
+:root[data-skin="terminal"] .hist-tick-dim { fill: var(--t-edge); }
+:root[data-skin="terminal"] .hist :is(.bar-h, .bar-d, .bar-t, .bar-h-sub, .bar-d-sub, .bar-t-sub, .bar-t-petrol, .bar-t-saffron, .bar-t-ultra) { fill: url(#histTick); }
+:root[data-skin="terminal"] .hist :is(.bar-h, .bar-d, .bar-t).muted { fill: url(#histTickDim); }
+:root[data-skin="terminal"] .hist .hist-col.clickable:hover .hist-bar { fill: var(--t-active) !important; }
+:root[data-skin="terminal"] .hist .hist-col.is-selected .hist-bar { stroke: var(--t-active); stroke-width: 1px; }
+:root[data-skin="terminal"] .hist .hist-col-bg { fill: var(--t-hover); }
+:root[data-skin="terminal"] .hist .hist-col.clickable:hover .hist-col-bg,
+:root[data-skin="terminal"] .hist .hist-col.is-selected .hist-col-bg { fill-opacity: 1; }
+:root[data-skin="terminal"] .hist .hist-base,
+:root[data-skin="terminal"] .hist .hist-tickmark { fill: var(--t-edge); }
+:root[data-skin="terminal"] .hist .hist-tick { fill: var(--t-soft); }
+:root[data-skin="terminal"] .hist :is(.hist-peak, .hist-peak-sub, .hist-peak.is-hover) { fill: var(--t-ink); }
+:root[data-skin="terminal"] .hist .hist-peak.muted { fill: var(--t-soft); }
+
+/* ---------- timetable dialog, page footer ---------- */
+:root[data-skin="terminal"] .tsm-backdrop {
+  --tsm-bg: var(--t-cell);
+  --tsm-ink: var(--t-ink);
+  --tsm-muted: var(--t-soft);
+  --tsm-faint: var(--t-dim);
+  --tsm-edge: var(--t-edge);
+  --tsm-code-conv: transparent;
+  --tsm-code-hs: transparent;
+  --tsm-code-ink: var(--t-cyan);
+  --tsm-scrim: rgba(4, 6, 12, 0.72);
+}
+:root[data-skin="terminal"] .tsm-dialog {
+  border: 1px solid var(--t-edge);
+  outline: 1px solid var(--t-frame);
+  outline-offset: 3px;
+}
+:root[data-skin="terminal"] .tsm-dialog.is-isolated { border-color: var(--t-active); }
+:root[data-skin="terminal"] .sg-head,
+:root[data-skin="terminal"] .sg-win { border-width: 1px; }
+:root[data-skin="terminal"] .sg-badge { border: 1px solid var(--t-cyan); color: var(--t-cyan); }
+:root[data-skin="terminal"] .sg-num { color: var(--t-cyan); }
+:root[data-skin="terminal"] .sg-title { color: var(--t-bright); }
+:root[data-skin="terminal"] #pageFooter,
+:root[data-skin="terminal"] #legendNotes .note { color: var(--t-soft); font-size: 11px; }

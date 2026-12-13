@@ -1,7 +1,7 @@
 // lib/palette: the RGBA tuples the WebGL layers use equal the CSS strings the
 // Canvas renderer uses, parsed independently here.
 import { expect, test } from "bun:test";
-import { palette, paletteRGBA, rgba } from "../src/lib";
+import { mapStyle, palette, rgba } from "../src/lib";
 
 /** Independent parse: canvas-style CSS colour -> [r, g, b, round(255a)]. */
 function parse(css: string): number[] {
@@ -15,15 +15,11 @@ function parse(css: string): number[] {
 }
 
 for (const dark of [false, true]) {
-  test(`paletteRGBA(${dark}) equals the parsed CSS palette`, () => {
+  test(`paper ${dark ? "dark" : "light"} inks: the RGBA tuples equal the parsed CSS palette`, () => {
     const css = palette(dark) as unknown as Record<string, unknown>;
-    const out = paletteRGBA(dark) as Record<string, number[]>;
-    for (const [k, v] of Object.entries(out)) {
-      if (k === "ferry") continue;
-      expect(typeof css[k]).toBe("string");
-      expect(v).toEqual(parse(css[k] as string));
-    }
-    expect(out.ferry).toEqual(parse(dark ? "#38BDF8" : "#0284C7"));
+    const inks = mapStyle("paper", dark ? "dark" : "light").ink as unknown as Record<string, { rgba: number[] }>;
+    for (const [k, v] of Object.entries(css)) if (typeof v === "string" && k in inks) expect(inks[k].rgba).toEqual(parse(v));
+    expect(inks.ferry.rgba).toEqual(parse(dark ? "#38BDF8" : "#0284C7"));
   });
 }
 

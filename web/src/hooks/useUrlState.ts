@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { RefObject } from "react";
 import { local as localStore, session as sessionStore } from "../storage";
 import type { DecodedAtlas, Direction, DistUnit } from "../types";
-import { enName } from "../lib";
+import { enName, mapStyle, requestedMode, resolveMode, skinHasModeToggle } from "../lib";
+import type { MapStyle, Mode } from "../lib";
+import { pageSession } from "../session";
 import type { MapApi } from "../components/MapHost";
 
-/* URL and persisted state: the ?city/lat/lon/z/theme/national query, and the
-   direction, unit, infrastructure and theme choices kept in storage. */
+/* URL and persisted state: the ?city/lat/lon/z/theme/skin/national query, and
+   the direction, unit, infrastructure, theme and skin choices kept in storage. */
 
 export interface Camera {
   lon: number;
@@ -65,23 +67,17 @@ export function writeNatFlowsParam(on: boolean): void {
   }
 }
 
-function initialDark(): boolean {
+/* The mode asked for at load (lib/skin requestedMode; the pre-paint script
+   in index.template.html resolves it the same way). */
+function initialMode(): Mode {
+  let search = "";
   try {
-    const params = new URLSearchParams(window.location.search);
-    const p = params.get("theme");
-    if (p === "dark" || p === "night") return true;
-    if (p === "light" || p === "day") return false;
-    const saved = sessionStore.get("crfa-theme");
-    if (saved === "dark") return true;
-    if (saved === "light") return false;
+    search = window.location.search;
   } catch {
-    /* unparseable URL */
+    /* no window */
   }
-  return !!(
-    typeof window !== "undefined" &&
-    window.matchMedia &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-  );
+  const prefersDark = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return requestedMode(search, sessionStore.get("crfa-theme"), prefersDark);
 }
 
 function parseInitialCamera(): (Camera & { scale: number }) | null {
@@ -132,19 +128,26 @@ export function matchesCity(o: { zh: string; en: string }, query: string): boole
   );
 }
 
-/* Direction, distance unit, infrastructure overlay and day/night theme:
-   initial values come from storage / the URL, each setter persists. */
+/* Direction, distance unit, infrastructure overlay, day/night theme and skin:
+   initial values come from storage / the URL, each setter persists. `dark` is
+   the mode the skin draws (resolveMode): a dark-only skin is dark whatever was
+   requested, and `modeToggle` is then false. `style` is the resolved MapStyle. */
 export function usePrefs() {
   const [showInfra, setShowInfraState] = useState<boolean>(initialInfra);
   const [distUnit, setDistUnitState] = useState<DistUnit>(initialDistUnit);
   const [direction, setDirectionState] = useState<Direction>(initialDirection);
-  const [dark, setDarkState] = useState<boolean>(initialDark);
+  const [requested, setRequested] = useState<Mode>(initialMode);
+  const { skin } = pageSession();
+  const mode = resolveMode(skin, requested);
+  const dark = mode === "dark";
+  const style: MapStyle = mapStyle(skin, mode);
 
-  // Layout effect: the CSS dark theme keys off this attribute, so it must
-  // change in the same frame as the `dark` state the canvas draws with.
+  // Layout effect: the CSS skin and theme key off these attributes, so they
+  // must change in the same frame as the style the canvas draws with.
   useLayoutEffect(() => {
-    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  }, [dark]);
+    document.documentElement.setAttribute("data-skin", skin);
+    document.documentElement.setAttribute("data-theme", mode);
+  }, [skin, mode]);
 
   useEffect(() => {
     localStore.remove("crfa-theme");
@@ -152,7 +155,7 @@ export function usePrefs() {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = (e: MediaQueryListEvent) => {
       if (sessionStore.get("crfa-theme")) return;
-      setDarkState(e.matches);
+      setRequested(e.matches ? "dark" : "light");
     };
     if (mq.addEventListener) mq.addEventListener("change", onChange);
     return () => {
@@ -182,8 +185,9 @@ export function usePrefs() {
   };
 
   const setDark = (d: boolean) => {
-    if (d === dark) return;
-    setDarkState(d);
+    const m: Mode = d ? "dark" : "light";
+    if (m === requested) return;
+    setRequested(m);
     sessionStore.set("crfa-theme", d ? "dark" : "light");
     localStore.remove("crfa-theme");
   };
@@ -197,6 +201,9 @@ export function usePrefs() {
     setDirection,
     dark,
     setDark,
+    skin,
+    style,
+    modeToggle: skinHasModeToggle(skin),
   };
 }
 

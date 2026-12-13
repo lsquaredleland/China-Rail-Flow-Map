@@ -5,10 +5,12 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import TrainScheduleModal from "../src/components/TrainScheduleModal";
-import { formatScheduleStops } from "../src/lib";
+import { formatScheduleStops, mapStyle } from "../src/lib";
 import type { NationalTrainsData, SchedulesData } from "../src/types";
 import { nationalCorridor, nationalFrame, nationalIsolated, nationalTimeline } from "../src/components/map/deck/layers/national";
 import { loadJson, nationalTrains, pack } from "./fixture";
+
+const PAPER = mapStyle("paper", "light");
 
 const { atlas } = pack();
 const sched = loadJson<SchedulesData>("atlas-v2-schedules.json");
@@ -40,7 +42,7 @@ const modal = (t: number, over: Record<string, unknown> = {}) =>
       onClose={() => {}}
       schedulesData={sched}
       stationTable={stationTable}
-      dark={false}
+      style={mapStyle("paper", "light")}
       national
       direction="out"
       onToggleIsolate={() => {}}
@@ -96,13 +98,13 @@ describe("isolating a national train", () => {
   test("frames hold only that train's dots", () => {
     const iso = nationalIsolated(atlas, tl, code)!;
     for (const m of [0, 400, 900, 1300]) {
-      const f = nationalFrame(tl, atlas, m, 100, iso.keep);
+      const f = nationalFrame(tl, atlas, m, 100, iso.keep, PAPER);
       for (let i = 0; i < f.count; i++) expect(f.qOf[i]).toBe(iso.q);
     }
   });
   test("its run is one corridor line from its first to its last position", () => {
     const iso = nationalIsolated(atlas, tl, code)!;
-    const [layer] = nationalCorridor(tl, atlas, iso.q);
+    const [layer] = nationalCorridor(tl, atlas, iso.q, mapStyle("paper", "light"));
     expect(layer.id).toBe("nat-corridor");
     const path = (layer.props.data as number[][])[0];
     expect(path.length).toBeGreaterThanOrEqual(4);

@@ -12,20 +12,18 @@
    1.35 = 2.8-5.5 isolated) over a white core, as in Canvas. No module state
    shared with the entry bundle (C23): the buffer pool is private to this chunk. */
 import type { Layer } from "@deck.gl/core";
-import { ScatterplotLayer } from "@deck.gl/layers";
+import { markerLayer } from "../BoxLayer";
 import type { ActiveTrainVM } from "../../../../types";
-import type { RGBA } from "../../../../lib";
+import type { MapStyle, RGBA } from "../../../../lib";
 import { TailLayer } from "../TailLayer";
 
-const AMBER: RGBA = [245, 158, 11, 255]; // G D C
-const CYAN: RGBA = [6, 182, 212, 255]; // Z T K S
-const SLATE: RGBA = [226, 232, 240, 255]; // 普 and the rest
-
-/** The train's glow colour (the former Canvas renderer: high-speed amber, conventional cyan). */
-export function glowOf(cls: string): RGBA {
-  if (cls === "G" || cls === "D" || cls === "C") return AMBER;
-  if (cls === "Z" || cls === "T" || cls === "K" || cls === "S") return CYAN;
-  return SLATE;
+/** The train's glow colour in `style` (paper: high-speed amber, conventional
+    cyan, the rest slate; the same in both modes). */
+export function glowOf(cls: string, style: MapStyle): RGBA {
+  const ink = style.ink;
+  if (cls === "G" || cls === "D" || cls === "C") return ink.trainHs.rgba;
+  if (cls === "Z" || cls === "T" || cls === "K" || cls === "S") return ink.trainConv.rgba;
+  return ink.trainOther.rgba;
 }
 
 /** Tail length in px: 12 (22 isolated) times speed fraction; none while dwelling or on a chord. */
@@ -117,6 +115,7 @@ export function buildTrainBuffers(
   isolatedCode: string | null | undefined,
   selectedCode: string | null | undefined,
   hoveredCode: string | null,
+  style: MapStyle,
 ): TrainBuffers {
   const b = ensure(trains.length);
   const dwell: Disc[] = [];
@@ -125,7 +124,7 @@ export function buildTrainBuffers(
   for (let i = 0; i < trains.length; i++) {
     const tr = trains[i];
     const iso = isolatedCode === tr.code;
-    const g = glowOf(tr.cls);
+    const g = glowOf(tr.cls, style);
     const a = tr.onChord ? 115 : 255; // globalAlpha 0.45 on chords
     b.pos[i * 2] = tr.lon;
     b.pos[i * 2 + 1] = tr.lat;
@@ -187,11 +186,14 @@ interface TrainLayerInput {
   hoveredCode: string | null;
   /** The clock, as an update-trigger for the per-frame disc accessors. */
   animTime: number;
+  /** Class colours and marker shape. */
+  style: MapStyle;
 }
 
 /** An unfilled ring layer, one disc per ring. `trigger` is the update-trigger of the per-frame accessors. */
-export function ringLayer(id: string, discs: Disc[], trigger: string | number): Layer {
-  return new ScatterplotLayer<Disc>({
+export function ringLayer(id: string, discs: Disc[], trigger: string | number, style: MapStyle): Layer {
+  const Ring = markerLayer(style);
+  return new Ring<Disc>({
     id,
     data: discs,
     getPosition: (d) => d.pos,
@@ -213,8 +215,10 @@ export function ringLayer(id: string, discs: Disc[], trigger: string | number): 
 export function dotLayers(
   prefix: "" | "nat-",
   b: DotBuffers,
-  o: { pickable: boolean; isolated: boolean; trigger: string | number },
+  o: { pickable: boolean; isolated: boolean; trigger: string | number; style: MapStyle },
 ): Layer[] {
+  // dots and rings in the style's marker shape
+  const Dot = markerLayer(o.style);
   return [
     new TailLayer({
       id: prefix + "tails",
@@ -230,7 +234,7 @@ export function dotLayers(
       getWidth: o.isolated ? 3.5 : 2.5,
       pickable: false,
     }),
-    new ScatterplotLayer({
+    new Dot({
       id: prefix + "trains",
       data: {
         length: b.count,
@@ -250,12 +254,15 @@ export function dotLayers(
       pickable: o.pickable,
       parameters: { depthCompare: "always" },
     }),
-    ringLayer(prefix + "dwell", b.dwell, o.trigger),
+    ringLayer(prefix + "dwell", b.dwell, o.trigger, o.style),
   ];
 }
 
 export function trainLayers(inp: TrainLayerInput): Layer[] {
-  const b = buildTrainBuffers(inp.trains, inp.scale, inp.isolatedCode, inp.selectedCode, inp.hoveredCode);
+  const b = buildTrainBuffers(inp.trains, inp.scale, inp.isolatedCode, inp.selectedCode, inp.hoveredCode, inp.style);
   const trig = inp.animTime + "|" + inp.scale;
-  return [...dotLayers("", b, { pickable: false, isolated: !!inp.isolatedCode, trigger: trig }), ringLayer("trainring", b.rings, trig)];
+  return [
+    ...dotLayers("", b, { pickable: false, isolated: !!inp.isolatedCode, trigger: trig, style: inp.style }),
+    ringLayer("trainring", b.rings, trig, inp.style),
+  ];
 }

@@ -14,7 +14,7 @@ export function modelState(M: MapCtx): ModelState {
     showInfra: P.current.showInfra,
     panelDest: P.current.panelDest,
     iso: P.current.isolatedTrainCode,
-    dark: P.current.dark,
+    style: P.current.style,
   };
 }
 

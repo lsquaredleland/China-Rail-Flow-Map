@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
     <title>China Rail Flow Map · 中国铁路客流图</title>
     <meta name="description" content="Minard-style passenger rail flow maps for China's top rail cities. Explore train frequencies, speeds, and direct connections across China's 48,000 km high-speed network." />
 
@@ -30,19 +30,33 @@
     <meta name="twitter:description" content="Minard-style passenger rail flow maps for China's top rail cities. Explore train frequencies, speeds, and direct connections across China's 48,000 km high-speed network." />
     <meta name="twitter:image" content="https://minard.lsquared.cc/og-image.png" />
 
-    <script>
-      (function () {
-        try {
-          var p = new URLSearchParams(window.location.search).get("theme");
-          var s = sessionStorage.getItem("crfa-theme");
-          var d = (p === "dark" || p === "night") ? true : (p === "light" || p === "day") ? false : s ? s === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.setAttribute("data-theme", d ? "dark" : "light");
-        } catch (e) {}
-      })();
-    </script>
     <style>
       /*__CSS__*/
     </style>
+    <script>
+      (function () {
+        // Mirrors lib/skin session.ts (resolveSession, requestedMode) and
+        // resolveMode, so the first paint has the page's skin and mode, and
+        // loads the skin's own stylesheet (after paper's <style> above, so it
+        // wins ties; document.write keeps it render-blocking). SKINS: per
+        // skin, its only mode ("" when it has both) and its stylesheet
+        // (bundle.mjs writes the hashed name).
+        var SKINS = { paper: ["", ""], terminal: ["dark", "__TERMINAL_CSS__"] };
+        var k = "paper", d = false;
+        try {
+          var q = new URLSearchParams(window.location.search);
+          var p = q.get("theme"), sk = q.get("skin");
+          var s = null;
+          try { s = sessionStorage.getItem("crfa-theme"); if (sk === null) sk = sessionStorage.getItem("crfa-skin"); } catch (e) {}
+          if (sk && Object.prototype.hasOwnProperty.call(SKINS, sk)) k = sk;
+          d = (p === "dark" || p === "night") ? true : (p === "light" || p === "day") ? false : (s === "dark") ? true : (s === "light") ? false : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (SKINS[k][0]) d = SKINS[k][0] === "dark";
+        } catch (e) {}
+        document.documentElement.setAttribute("data-skin", k);
+        document.documentElement.setAttribute("data-theme", d ? "dark" : "light");
+        if (SKINS[k][1]) document.write('<link rel="stylesheet" href="' + SKINS[k][1] + '" />');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

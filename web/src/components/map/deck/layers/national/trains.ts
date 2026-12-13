@@ -15,12 +15,18 @@ import type { Layer } from "@deck.gl/core";
 import { PathLayer } from "@deck.gl/layers";
 import type { DecodedAtlas, NationalTimeline } from "../../../../../types";
 import { natPositions, natXY } from "../../../../../lib";
+import type { MapStyle, RGBA } from "../../../../../lib";
 import { dotLayers, glowOf, isoDwellRings, ringLayer } from "../trains";
 import type { Disc, DotBuffers } from "../trains";
 import { maxDots } from "./timeline";
 
-/** Glow colour per NationalTimeline class: 0 G/D/C, 1 Z/T/K/S, 2 other. */
-const GLOW = [glowOf("G"), glowOf("K"), glowOf("")];
+/** Glow colour per NationalTimeline class in `style`: 0 G/D/C, 1 Z/T/K/S, 2 other. */
+const glowMemo = new WeakMap<MapStyle, RGBA[]>();
+function glowTable(style: MapStyle): RGBA[] {
+  let g = glowMemo.get(style);
+  if (!g) glowMemo.set(style, (g = [glowOf("G", style), glowOf("K", style), glowOf("", style)]));
+  return g;
+}
 
 interface NationalFrame extends DotBuffers {
   count: number;
@@ -35,7 +41,8 @@ interface NationalFrame extends DotBuffers {
 let pool: { tl: NationalTimeline; f: NationalFrame } | null = null;
 
 /** Fills the pooled frame buffers for display minute m (0..1440). */
-export function nationalFrame(tl: NationalTimeline, atlas: DecodedAtlas, m: number, scale: number, keep?: Uint8Array | null): NationalFrame {
+export function nationalFrame(tl: NationalTimeline, atlas: DecodedAtlas, m: number, scale: number, keep: Uint8Array | null | undefined, style: MapStyle): NationalFrame {
+  const GLOW = glowTable(style);
   if (!pool || pool.tl !== tl) {
     const cap = Math.max(1, maxDots(tl));
     pool = {
@@ -95,8 +102,8 @@ export function nationalFrame(tl: NationalTimeline, atlas: DecodedAtlas, m: numb
     objects every frame, so deck re-uploads the pooled buffers. Only the dots are pickable, and
     only while the clock is paused (P2.3 picks them). The isolated train's dot and tail are
     enlarged as in the origin view. */
-export function nationalLayers(f: NationalFrame, pickable: boolean, isolated = false): Layer[] {
-  return dotLayers("nat-", f, { pickable, isolated, trigger: f.count });
+export function nationalLayers(f: NationalFrame, pickable: boolean, isolated: boolean, style: MapStyle): Layer[] {
+  return dotLayers("nat-", f, { pickable, isolated, trigger: f.count, style });
 }
 
 /** The origin view's emphasis rings on the hovered / selected / isolated
@@ -107,8 +114,10 @@ export function nationalRings(
   tl: NationalTimeline,
   atlas: DecodedAtlas,
   codes: { hover: string | null; selected: string | null | undefined; isolated: string | null | undefined },
+  style: MapStyle,
 ): Layer[] {
   if (!codes.hover && !codes.selected && !codes.isolated) return [];
+  const GLOW = glowTable(style);
   const tt = atlas.data.train_table;
   const rings: Disc[] = [];
   for (let i = 0; i < f.count; i++) {
@@ -129,13 +138,13 @@ export function nationalRings(
       col: iso ? [g[0], g[1], g[2], 255] : [255, 255, 255, 255],
     });
   }
-  return rings.length ? [ringLayer("nat-train-rings", rings, f.count)] : [];
+  return rings.length ? [ringLayer("nat-train-rings", rings, f.count, style)] : [];
 }
 
 /** The isolated train's whole run as a line in its class colour (the origin
-    view's corridor): sampled along the run with natXY. */
+    view's corridor): sampled along the run with natXY, stroked with `style`. */
 const corridorMemo = new WeakMap<NationalTimeline, Map<number, number[]>>();
-export function nationalCorridor(tl: NationalTimeline, atlas: DecodedAtlas, q: number): Layer[] {
+export function nationalCorridor(tl: NationalTimeline, atlas: DecodedAtlas, q: number, style: MapStyle): Layer[] {
   let m = corridorMemo.get(tl);
   if (!m) corridorMemo.set(tl, (m = new Map()));
   let path = m.get(q);
@@ -150,7 +159,8 @@ export function nationalCorridor(tl: NationalTimeline, atlas: DecodedAtlas, q: n
     }
     m.set(q, path);
   }
-  const g = GLOW[tl.cls[q]] || GLOW[2];
+  const glow = glowTable(style);
+  const g = glow[tl.cls[q]] || glow[2];
   return [
     new PathLayer<number[]>({
       id: "nat-corridor",
@@ -160,8 +170,7 @@ export function nationalCorridor(tl: NationalTimeline, atlas: DecodedAtlas, q: n
       widthUnits: "pixels",
       getWidth: 2.5,
       getColor: [g[0], g[1], g[2], 255],
-      capRounded: true,
-      jointRounded: true,
+      ...style.line,
     } as object),
   ];
 }

@@ -6,7 +6,6 @@ import {
   fitExtentView,
   fitGuangzhouInitialView,
   fitHomeView,
-  palette as makePalette,
   stationT as stationTOf,
   zoomBounds,
 } from "../../lib";
@@ -221,10 +220,10 @@ export function resize(M: MapCtx) {
 export function frameTail(M: MapCtx) {
   const { S, P } = M;
   const st = S.current;
-  const pal = makePalette(P.current.dark);
+  const style = P.current.style;
   if (P.current.legendRef.current)
     P.current.legendRef.current.draw(
-      pal,
+      style,
       st.view.scale / st.fitScale,
       !P.current.national,
       P.current.showInfra,
