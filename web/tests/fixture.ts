@@ -12,18 +12,19 @@ import {
   prepAtlas,
   requireFmt,
 } from "../src/lib";
+import type { OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
 
 export const ASSETS = join(import.meta.dir, "../public/assets");
 
-export function loadJson<T = any>(name: string): T {
+export function loadJson<T>(name: string): T {
   return JSON.parse(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br"))).toString("utf8"));
 }
 
 function build() {
-  const shared = loadJson("atlas-v2-shared.json");
-  const map = loadJson("atlas-v2-out-map.json");
-  const tablesRaw = loadJson("atlas-v2-out-tables.json");
-  const schedules = loadJson("atlas-v2-schedules.json").schedules;
+  const shared = loadJson<SharedData>("atlas-v2-shared.json");
+  const map = loadJson<OutMapData>("atlas-v2-out-map.json");
+  const tablesRaw = loadJson<OutTablesPack>("atlas-v2-out-tables.json");
+  const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
   requireFmt(shared.fmt, "shared");
   requireFmt(map.fmt, "map");
   requireFmt(tablesRaw.fmt, "tables");
@@ -53,7 +54,7 @@ export function nationalTrains(): { source: "full" | "sample"; path: string; dat
     cands.push(join(dir, "staging/national-trains/dev", NATIONAL_TRAINS));
     if (dirname(dir) === dir) break;
   }
-  const full = process.env.CRFM_NATIONAL_SAMPLE === "1" ? undefined : cands.find((p) => existsSync(p));
+  const full = process.env["CRFM_NATIONAL_SAMPLE"] === "1" ? undefined : cands.find((p) => existsSync(p));
   const path = full ?? SAMPLE;
   if (!existsSync(path)) throw new Error(`national trains file missing: none of ${[...cands, SAMPLE].join(", ")}`);
   const data = JSON.parse(brotliDecompressSync(readFileSync(path)).toString("utf8"));
@@ -69,7 +70,7 @@ const NATIONAL_ENTRIES = "atlas-v2-national-entries.json.br";
     trains file is the one next to it when there is one (the entries are
     built from it), else the usual national trains file. */
 export function nationalEntries(): { path: string; data: any; trains: any } | undefined {
-  if (process.env.CRFM_NATIONAL_SAMPLE === "1") return undefined;
+  if (process.env["CRFM_NATIONAL_SAMPLE"] === "1") return undefined;
   const cands = [join(ASSETS, NATIONAL_ENTRIES)];
   for (let dir = join(import.meta.dir, ".."); ; dir = dirname(dir)) {
     cands.push(join(dir, "staging/national-entries/run3", NATIONAL_ENTRIES));
@@ -115,6 +116,11 @@ export function pack() {
   return (cached ??= build());
 }
 
+/** A deck.gl layer's resolved props; the accessors (getRadius, ...) are not in its static type. */
+export function propsOf(l: { props: unknown }): any {
+  return l.props;
+}
+
 export function originIndex(zh: string): number {
   const i = pack().map.origins.findIndex((o: any) => o.zh === zh);
   if (i < 0) throw new Error("origin not found: " + zh);
@@ -127,5 +133,6 @@ export function origin(zh: string) {
   const i = originIndex(zh);
   let o = origins.get(i);
   if (!o) origins.set(i, (o = buildOrigin(pack().atlas, i)));
-  return o;
+  // The pack's origins all have trains, so the timeline is always built.
+  return o as typeof o & { timeline: NonNullable<typeof o.timeline> };
 }

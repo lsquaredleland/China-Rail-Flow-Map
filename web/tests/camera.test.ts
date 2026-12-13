@@ -64,7 +64,7 @@ test("M8: viewToViewState projects like OrthographicViewport to 1e-6 px", () => 
     for (let i = 0; i < 1000; i++) {
       const lon = 70 + r() * 70;
       const lat = 15 + r() * 40;
-      const [x, y] = vp.project([lon, lat, 0]);
+      const [x, y] = vp!.project([lon, lat, 0]);
       worst = Math.max(worst, Math.abs(x - (lon * view.scale + view.tx)), Math.abs(y - (-lat * view.scale + view.ty)));
     }
   }

@@ -675,7 +675,7 @@ export interface NationalFlowsPack {
   total: number[];
   by_class: number[][];
   /** Trains starting / ending at each city (optional: older packs lack it). */
-  cities?: NationalCities;
+  cities?: NationalCities | undefined;
 }
 
 /** Per-city departures and arrivals of the national flows file: `idx[i]` is a
@@ -712,8 +712,8 @@ export interface NationalIndexPack {
   /** Optional (newer packs): per train, aligned with `dep` / `arr` (so not
       delta-coded), the minute of day 0..1439 of its departure from / arrival
       at that city. */
-  dep_min?: number[][];
-  arr_min?: number[][];
+  dep_min?: number[][] | undefined;
+  arr_min?: number[][] | undefined;
 }
 
 /** atlas-v2-national-entries.json (P3.3), as shipped: when each national

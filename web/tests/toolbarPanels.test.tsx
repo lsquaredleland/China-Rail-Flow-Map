@@ -2,6 +2,7 @@
 // badge, and both panels in the DOM (CSS shows / hides them; wide screens show
 // them inline).
 import { describe, expect, test } from "bun:test";
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Toolbar from "../src/components/Toolbar";
 
@@ -34,7 +35,7 @@ const props = (n: number, national = false) =>
     showFlows: true,
     onToggleFlows: () => {},
     activeFilterCount: n,
-  }) as never;
+  }) as unknown as ComponentProps<typeof Toolbar>;
 
 describe("toolbar panels", () => {
   test("no active filter: no badge; panels closed", () => {
@@ -74,7 +75,7 @@ describe("toolbar panels", () => {
   });
   test("a dot shows on the layers button only while a layer option is off its default", () => {
     expect(renderToStaticMarkup(<Toolbar {...props(0)} />)).not.toContain("tb-dot");
-    const changed = { ...(props(0) as object), showInfra: true } as never;
+    const changed = { ...props(0), showInfra: true };
     expect(renderToStaticMarkup(<Toolbar {...changed} />)).toContain("tb-dot");
   });
 });

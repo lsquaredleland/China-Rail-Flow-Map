@@ -7,7 +7,7 @@ import type { MapStyle, NatFilter } from "../src/lib";
 import { BoxLayer } from "../src/components/map/deck/BoxLayer";
 import { NAT_RIPPLE_MIN, nationalCityDots, nationalCityLayers } from "../src/components/map/deck/layers/national";
 import type { NationalFlowsPack, NationalIndexPack, RawTrain } from "../src/types";
-import { pack } from "./fixture";
+import { pack, propsOf } from "./fixture";
 
 const { atlas } = pack();
 const none: NatFilter = { classes: [], hours: [], distBins: [], durBins: [], trainCodes: [], unit: "km" };
@@ -121,7 +121,7 @@ describe("national city growth", () => {
     const ls = nationalCityLayers(d, box, h);
     expect(ls.map((l) => l.id)).toEqual(["nat-cities", "nat-city-ripples", "nat-city-hover"]);
     for (const l of ls) expect(l).toBeInstanceOf(BoxLayer);
-    const getR = ls[0].props.getRadius as (i: number) => number;
+    const getR = propsOf(ls[0]).getRadius as (i: number) => number;
     for (let i = 0; i < d.r.length; i++) expect(getR(i)).toBeCloseTo(boxSide(d.r[i]) / 2, 9);
   });
 });

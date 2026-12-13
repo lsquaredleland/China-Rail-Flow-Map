@@ -1,7 +1,7 @@
 // A plain click on a train row isolates the train (the timetable's "Isolate on
 // map" path); the train-number link still opens the timetable.
 import { describe, expect, test } from "bun:test";
-import React, { type ReactElement, type ReactNode } from "react";
+import { type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import DeparturesTable from "../src/components/DeparturesTable";
 import WindowedTable from "../src/components/departures/WindowedTable";

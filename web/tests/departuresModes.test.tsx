@@ -92,11 +92,10 @@ describe("DeparturesTable modes", () => {
       { t: 1, code: "D2", oZh: "广州", dZh: "深圳", oEn: "Guangzhou", dEn: "Shenzhen", depMins: 600, arrMins: 640, durMins: 40, distKm: 140, cls: "D", runsZh: "每日", runsEn: "Daily", hay: "" },
     ];
     const natData: NatData = {
-      list,
       rows: list as any,
       histRows: list.map((r) => ({ time: "08:00", distKm: r.distKm, dur: r.durMins, cls: r.cls })),
-      rawCount: list.length,
-      cityIndex: null,
+      sel: null,
+      classCounts: {},
       trainTable: atlas.data.train_table,
     };
 
