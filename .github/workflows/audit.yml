@@ -1,0 +1,43 @@
+name: Audit
+
+# Weekly dependency audit: RustSec advisories, licences, bans and sources for the
+# pipeline (cargo deny, configured in pipeline/deny.toml) and npm advisories for
+# the site (bun audit). Not a PR gate: a red run means a dependency needs a look.
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # rust-toolchain.toml pins the version
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: pipeline
+
+      - run: cargo install cargo-deny@0.22.3 --locked
+      - run: cargo deny --locked check
+
+  bun-audit:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/web-setup
+      - run: bun audit
