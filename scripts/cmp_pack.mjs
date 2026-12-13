@@ -16,7 +16,9 @@ if (!a || !b) {
 const PROV = new Set(["atlas-v2-shared.json.br", "china-flow-atlas-data-v2.json.br"]);
 // Not in both by design: the combined v2 file is never shipped, and the
 // outline comes from pipeline/outline, not rebuild_pack.sh.
-const ONE_SIDED = new Set(["china-flow-atlas-data-v2.json.br", "china-outline.json.br"]);
+// Committed files a pack rebuild does not produce: the outline (pipeline/outline) and
+// the octi schematic (scripts/octi/build.sh; web/tests/geom.test.ts checks it matches).
+const ONE_SIDED = new Set(["china-flow-atlas-data-v2.json.br", "china-outline.json.br", "atlas-v2-octi.json.br"]);
 const strip = (buf) => {
   const j = JSON.parse(brotliDecompressSync(buf));
   delete j.build;

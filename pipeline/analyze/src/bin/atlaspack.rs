@@ -217,6 +217,7 @@
 
 use analyze_rs::columns;
 use analyze_rs::entries;
+use analyze_rs::pack::DATA_FMT;
 use analyze_rs::provenance;
 use serde_json::{json, Map, Value};
 use std::io::Write;
@@ -576,8 +577,6 @@ fn verify(v1: &Value, v2: &Value) -> Result<(), String> {
 
 // ------- fmt 6: renumbering (O15) + path dedupe (O6) + throats (O1) -------
 
-const FMT: i64 = 6;
-
 /// Which per-direction fields to pack.
 struct Dir {
     out: bool,
@@ -821,7 +820,7 @@ fn pack_national_index(ix: &Value, perm: &[usize], n_trains: usize) -> Value {
     let lists =
         |k: &str| -> Vec<Vec<i64>> { arr(get(ix, k)).iter().map(|r| delta(ints(r))).collect() };
     let mut out = json!({
-        "fmt": FMT,
+        "fmt": DATA_FMT,
         "n_sec": perm.len(),
         "n_train": n,
         "hour": get(ix, "hour"),
@@ -866,8 +865,7 @@ fn pack_national(nat: &Value, perm: &[usize]) -> Value {
             "national section {s}: classes sum to {sum}, total {t}"
         );
     }
-    let mut out =
-        json!({ "fmt": FMT, "trains": get(nat, "trains"), "total": total, "by_class": by_class });
+    let mut out = json!({ "fmt": DATA_FMT, "trains": get(nat, "trains"), "total": total, "by_class": by_class });
     // per-city counts are indexed by city_table, which packing leaves alone
     if let Some(c) = nat
         .get("cities")
@@ -963,7 +961,7 @@ fn pack_national_trains(
         })
         .collect();
     json!({
-        "fmt": FMT,
+        "fmt": DATA_FMT,
         "n_sec": perm.len(),
         "n_thr": n_thr,
         "paths": paths,
@@ -985,7 +983,7 @@ fn pack_national_entries(shared: &Value, nt: &Value, schedules: &Value) -> Value
     let n_sec = arr(get(shared, "sections")).len();
     let by_class = entries::by_class(&trains, n_sec, ENTRY_TICKS_PER_MIN);
     json!({
-        "fmt": FMT,
+        "fmt": DATA_FMT,
         "n_sec": n_sec,
         "trains": trains.iter().filter(|t| !t.entries.is_empty()).count(),
         "ticks_per_min": ENTRY_TICKS_PER_MIN,
@@ -994,7 +992,7 @@ fn pack_national_entries(shared: &Value, nt: &Value, schedules: &Value) -> Value
 }
 
 fn with_fmt(mut m: Map<String, Value>) -> Value {
-    m.insert("fmt".into(), json!(FMT));
+    m.insert("fmt".into(), json!(DATA_FMT));
     Value::Object(m)
 }
 
@@ -1210,19 +1208,19 @@ fn main() {
     by_name.push(("atlas-v2-shared.json", shared5));
     by_name.push((
         "atlas-v2-out-map.json",
-        json!({ "fmt": FMT, "origins": out_map5 }),
+        json!({ "fmt": DATA_FMT, "origins": out_map5 }),
     ));
     by_name.push((
         "atlas-v2-out-tables.json",
-        json!({ "fmt": FMT, "paths": op, "stop_pos": osp, "chords": och, "origins": out_tables5 }),
+        json!({ "fmt": DATA_FMT, "paths": op, "stop_pos": osp, "chords": och, "origins": out_tables5 }),
     ));
     by_name.push((
         "atlas-v2-in-map.json",
-        json!({ "fmt": FMT, "origins": in_map5 }),
+        json!({ "fmt": DATA_FMT, "origins": in_map5 }),
     ));
     by_name.push((
         "atlas-v2-in-tables.json",
-        json!({ "fmt": FMT, "paths": ip, "chords": ich, "origins": in_tables5 }),
+        json!({ "fmt": DATA_FMT, "paths": ip, "chords": ich, "origins": in_tables5 }),
     ));
     by_name.push((
         "atlas-v2-schedules.json",
@@ -1372,7 +1370,7 @@ mod tests {
         let nat = json!({ "trains": 4, "total": [3, 1, 0], "by_class": by_class });
         // old 0 -> 2, old 1 -> 0, old 2 -> 1
         let p = pack_national(&nat, &[2, 0, 1]);
-        assert_eq!(p["fmt"], FMT);
+        assert_eq!(p["fmt"], DATA_FMT);
         assert_eq!(p["trains"], 4);
         assert_eq!(p["total"], json!([1, 0, 3]));
         assert_eq!(p["by_class"][0], json!([0, 0, 2]));

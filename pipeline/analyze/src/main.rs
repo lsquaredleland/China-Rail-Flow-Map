@@ -33,9 +33,10 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-// Shared routing module (src/graph.rs): each bin uses a different subset,
-// so per-bin dead-code warnings for the unused parts are expected.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "shared routing module (src/graph.rs): each bin uses a different subset"
+)]
 mod graph;
 use graph::{astar_ferry, attr, build_graph, hav};
 
@@ -115,7 +116,10 @@ type Retained = (
     Vec<Option<i64>>,
 );
 
-#[allow(clippy::needless_range_loop)]
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+)]
 fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let n = pts.len();
     let mut parent: Vec<usize> = (0..n).collect();

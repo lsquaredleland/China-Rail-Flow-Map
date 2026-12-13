@@ -93,7 +93,6 @@ pub fn dijkstra_chain(
 
 /// Resolve one leg to track node sequences: direct pair geometry, else a
 /// corridor chain (cached). None = honest chord.
-#[allow(clippy::too_many_arguments)]
 pub fn resolve_leg(
     key: &(String, String),
     path_map: &PathMap,
@@ -319,7 +318,10 @@ pub type VariantCache = HashMap<(String, String, String), Option<Vec<Vec<i64>>>>
 /// build), the variant falls back to the base pair's own resolution,
 /// so an override can never make a leg less resolved than it was
 /// without overrides. `stats` counts (variant-resolved, fallback).
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn resolve_leg3(
     key: &(String, String, String),
     path_map: &PathMap,

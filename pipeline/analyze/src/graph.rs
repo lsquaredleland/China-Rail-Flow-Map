@@ -424,7 +424,10 @@ pub fn astar_path(
 /// Dijkstra (radius-limited) with parent tracking. Fills dist/stamp/parent;
 /// `visited` returns reached node ids. Reconstruct a path to any visited
 /// node by walking parent[] back to src.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn dijkstra_parents(
     g: &Graph,
     src: u32,

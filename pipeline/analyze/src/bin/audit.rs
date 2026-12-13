@@ -12,7 +12,7 @@ use analyze_rs::geo::*;
 use analyze_rs::inputs;
 use analyze_rs::legs::*;
 use analyze_rs::names::*;
-use analyze_rs::pack;
+use analyze_rs::pack::{self, DATA_FMT};
 use analyze_rs::polyline::*;
 use analyze_rs::provenance;
 use analyze_rs::timetable::*;
@@ -214,7 +214,7 @@ fn check_columns(dir: &Path, out_t: &Value, in_t: &Value) -> bool {
     ok
 }
 
-/// Every table and map file carries `fmt: 6`.
+/// Every table and map file carries `fmt: DATA_FMT`.
 fn check_formats(
     shared: &Value,
     out_map: &Value,
@@ -227,7 +227,7 @@ fn check_formats(
     for (name, t) in [("out-tables", &out_t), ("in-tables", &in_t)] {
         let fmt = t.get("fmt").and_then(Value::as_i64);
         println!("AUDIT pack {name} fmt: {fmt:?}");
-        ok &= fmt == Some(6);
+        ok &= fmt == Some(DATA_FMT);
     }
     for (name, m) in [
         ("shared", &shared),
@@ -236,7 +236,7 @@ fn check_formats(
     ] {
         let fmt = m.get("fmt").and_then(Value::as_i64);
         println!("AUDIT pack {name} fmt: {fmt:?}");
-        ok &= fmt == Some(6);
+        ok &= fmt == Some(DATA_FMT);
     }
     ok
 }
@@ -788,7 +788,7 @@ fn audit_national(
         .map(|a| a.iter().map(ints).collect())
         .unwrap_or_default();
     let fmt = nat["fmt"].as_i64();
-    if fmt != Some(6)
+    if fmt != Some(DATA_FMT)
         || total.len() != n
         || by_class.len() != 8
         || by_class.iter().any(|c| c.len() != n)
@@ -1064,7 +1064,7 @@ fn check_national_index(
         ints(&ix["dur"]),
     );
     let n = tt.len();
-    let shaped = ix["fmt"].as_i64() == Some(6)
+    let shaped = ix["fmt"].as_i64() == Some(DATA_FMT)
         && ix["n_train"].as_u64() == Some(n as u64)
         && ix["n_sec"].as_u64() == Some(n_sec as u64)
         && [
@@ -1330,7 +1330,7 @@ fn read_national_trains<'a>(
     let train_table = shared["train_table"].as_array().unwrap();
     let scheds = sch["schedules"].as_array().unwrap();
     let fmt = nt["fmt"].as_i64();
-    let shape_ok = fmt == Some(6)
+    let shape_ok = fmt == Some(DATA_FMT)
         && nt["n_sec"].as_u64() == Some(n_sec as u64)
         && nt["n_thr"].as_u64() == Some(n_thr as u64)
         && paths.len() == train_table.len()
@@ -1650,7 +1650,7 @@ fn read_entry_rows(shared: &Value, ne: &Value) -> Option<(usize, i64, ClassRows)
                 .collect()
         })
         .collect();
-    let shape_ok = ne["fmt"].as_i64() == Some(6)
+    let shape_ok = ne["fmt"].as_i64() == Some(DATA_FMT)
         && ne["n_sec"].as_u64() == Some(n_sec as u64)
         && tpm > 0
         && rows.len() == 8
@@ -2100,8 +2100,10 @@ struct LegCaches {
 }
 
 // ---- per-city work ----
-// Mirrors atlas.rs's data model; the audit reads only the flow fields.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "mirrors atlas.rs's data model; the audit reads only the flow fields"
+)]
 struct DepRaw {
     code: String,
     class: String,
@@ -2114,7 +2116,10 @@ struct DepRaw {
     stops_after: u64,
     set: u8,
 }
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "mirrors atlas.rs's data model; the audit reads only the flow fields"
+)]
 struct CityWork {
     zh: String,
     outbound: u64,
@@ -2192,7 +2197,10 @@ fn outbound_works(
             let mut cum_ok = true;
             let mut last_k = cd_idx;
             // j walks cities/names/stops in lockstep; the index is the join.
-            #[allow(clippy::needless_range_loop)]
+            #[expect(
+                clippy::needless_range_loop,
+                reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+            )]
             for j in (cd_idx + 1)..cities.len() {
                 // extend cumulative track distance from stop last_k to stop j
                 while last_k < j {

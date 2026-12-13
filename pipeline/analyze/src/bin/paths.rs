@@ -11,9 +11,10 @@
 //
 // Usage: paths [--osm <path>] [--pairs <path>] [--stations <path>] [--out <path>]
 #[path = "../graph.rs"]
-// Shared routing module (src/graph.rs): each bin uses a different subset,
-// so per-bin dead-code warnings for the unused parts are expected.
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "shared routing module (src/graph.rs): each bin uses a different subset"
+)]
 mod graph;
 use graph::{astar_path, build_graph, dijkstra_parents, hav, reconstruct, Graph};
 use serde_json::Value;
@@ -115,7 +116,10 @@ fn main() {
     // per-train chosen clusters instead ----
     let st: Value =
         serde_json::from_str(&std::fs::read_to_string(&stations_path).unwrap()).unwrap();
-    #[allow(clippy::needless_range_loop)]
+    #[expect(
+        clippy::needless_range_loop,
+        reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+    )]
     fn clusters_of(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
         let n = pts.len();
         let mut parent: Vec<usize> = (0..n).collect();
@@ -399,7 +403,10 @@ fn main() {
             .or_default()
             .push(i);
     }
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+    )]
     fn stitch(
         pairs: &[Pair],
         results: &[Option<Segs>],

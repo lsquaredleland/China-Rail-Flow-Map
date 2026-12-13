@@ -793,7 +793,6 @@ fn outbound_works(
             let mut cum_ok = true;
             let mut last_k = cd_idx;
             // j walks cities/names/stops in lockstep; the index is the join.
-            #[allow(clippy::needless_range_loop)]
             for j in (cd_idx + 1)..cities.len() {
                 // extend cumulative track distance from stop last_k to stop j
                 while last_k < j {
@@ -1020,7 +1019,10 @@ fn inbound_works(
             let mut seen_src: HashSet<String> = HashSet::new();
             let mut src_list: Vec<(String, usize)> = Vec::new();
             // k walks cities/names in lockstep; the index is the join.
-            #[allow(clippy::needless_range_loop)]
+            #[expect(
+                clippy::needless_range_loop,
+                reason = "the index is used for more than one slice or for arithmetic; an iterator rewrite reads worse"
+            )]
             for k in 0..cities.len() {
                 if &cities[k] == home_city {
                     continue;
