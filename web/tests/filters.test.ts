@@ -63,6 +63,15 @@ describe("filtersReducer: hours", () => {
 });
 
 describe("filtersReducer: distance and duration bins", () => {
+  test("unitChanged drops the distance bins (sized in the old unit) and nothing else", () => {
+    const s = full();
+    const after = run(s, { type: "unitChanged" });
+    expect(after.distBins).toEqual([]);
+    expect({ ...after, distBins: s.distBins }).toEqual(s);
+    // nothing to drop: the same state object, so no re-render
+    const none = { ...s, distBins: [] };
+    expect(run(none, { type: "unitChanged" })).toBe(none);
+  });
   test("selectDistBin picks one bin, or clears the only one (matched by index)", () => {
     expect(run(emptyFilters(), { type: "selectDistBin", bin: bin(3) }).distBins).toEqual([bin(3)]);
     expect(run(full(), { type: "selectDistBin", bin: bin(1) }).distBins).toEqual([]);

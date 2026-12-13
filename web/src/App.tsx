@@ -276,6 +276,8 @@ export default function App() {
   const setDistUnit = (u: DistUnit) => {
     if (u === distUnit) return;
     prefs.setDistUnit(u);
+    // A selected distance bar was sized in the old unit; drop it rather than keep a stale range.
+    dispatchFilters({ type: "unitChanged" });
     // The open panel re-renders from state; refresh a visible tooltip too.
     if (mapRef.current) mapRef.current.refreshTooltip();
   };
