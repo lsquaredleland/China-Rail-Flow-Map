@@ -19,7 +19,7 @@ __pycache__
 # Local-only inputs and outputs: raw timetable dumps, OSM extracts, derived routing caches.
 # data/: the small curated inputs are tracked; only the large or generated dirs are ignored.
 # data/osm, data/raw and data/derived may be symlinks (worktrees), so no trailing slash.
-output
+/output
 data/raw
 data/osm
 data/derived
@@ -27,6 +27,8 @@ data/derived
 *.osm
 *.osm.gz
 *.pmtiles
+# ...but the synthetic test network is small and committed (pipeline/fixtures).
+!pipeline/fixtures/**/*.osm
 
 # Staged pipeline rebuilds (inputs copied read-only; outputs never live)
 staging
