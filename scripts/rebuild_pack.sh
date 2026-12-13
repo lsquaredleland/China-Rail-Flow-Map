@@ -23,7 +23,7 @@ export CRFM_SCHEDULE_SUPPLEMENTS=$X/train-operating-days.json
 export ATLAS_LEG_PATHS=$R/leg_paths.json
 export ATLAS_PAIR_PATHS=$ROOT/data/pair_path_fixes.json,$R/pair_paths_canonical.json
 cd "$ROOT/pipeline"
-cargo build --release -q
+cargo build --locked --release -q
 cd analyze
 if [ "$MODE" != "--audit-only" ]; then
   ATLAS_OUT=$OUT/china-flow-atlas-data.json ../target/release/atlas > "$OUT/atlas.log" 2>&1

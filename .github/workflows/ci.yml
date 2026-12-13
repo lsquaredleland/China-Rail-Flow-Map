@@ -35,6 +35,7 @@ jobs:
             pipeline:
               - 'pipeline/**'
               - 'web/public/assets/**'
+              - 'rust-toolchain.toml'
               - '.github/workflows/**'
 
   web:
@@ -48,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
 
       - uses: actions/cache@v4
         with:
@@ -79,6 +82,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
 
       - uses: actions/cache@v4
         with:
@@ -110,6 +115,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: web/package.json
 
       - uses: actions/cache@v4
         with:
@@ -135,7 +142,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      # rust-toolchain.toml pins the version
+      - run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -146,7 +154,7 @@ jobs:
         env:
           # audit reads the committed .json.br files directly
           AUDIT_PACK_DIR: ${{ github.workspace }}/web/public/assets
-        run: cargo run --release -p analyze-rs --bin audit -- --pack-only --goldens goldens.json
+        run: cargo run --locked --release -p analyze-rs --bin audit -- --pack-only --goldens goldens.json
 
   # O12: on a PR that changes the committed pack, diff it against the base
   # branch's and post a summary comment (updated in place). Skipped when the
@@ -181,7 +189,8 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: git worktree add "$RUNNER_TEMP/base" "origin/$BASE"
 
-      - uses: dtolnay/rust-toolchain@stable
+      # rust-toolchain.toml pins the version
+      - run: rustup toolchain install
         if: steps.changed.outputs.changed == 'true'
 
       - uses: Swatinem/rust-cache@v2
@@ -198,7 +207,7 @@ jobs:
             echo '<!-- pack-diff -->'
             echo "## Pack diff vs \`$BASE\`"
             echo
-            cargo run --release --manifest-path pipeline/Cargo.toml -p analyze-rs --bin secdiff -- \
+            cargo run --locked --release --manifest-path pipeline/Cargo.toml -p analyze-rs --bin secdiff -- \
               --packs "$RUNNER_TEMP/base/web/public/assets" web/public/assets
           } > "$RUNNER_TEMP/pack-diff.md"
           cat "$RUNNER_TEMP/pack-diff.md" >> "$GITHUB_STEP_SUMMARY"
@@ -235,14 +244,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      # rust-toolchain.toml pins the version and components
+      - run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: pipeline
 
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
