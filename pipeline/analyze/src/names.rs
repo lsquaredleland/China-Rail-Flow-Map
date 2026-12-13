@@ -1,8 +1,8 @@
 //! Station-name text helpers (language-neutral).
 
-pub fn clean(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
-}
+/// The station-name key (whitespace removed): the schedule crate's
+/// `normalize_name`, the one the router and the schedule loaders use.
+pub use crfm_schedule::normalize_name as clean;
 
 pub fn nchars(s: &str) -> usize {
     s.chars().count()

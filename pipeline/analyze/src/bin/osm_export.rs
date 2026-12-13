@@ -16,6 +16,7 @@
     reason = "shared routing module (src/graph.rs): each bin uses a different subset"
 )]
 mod graph;
+use analyze_rs::names::clean;
 use graph::{attr, hav};
 use quick_xml::events::Event;
 use quick_xml::Reader;
@@ -582,14 +583,7 @@ fn main() {
         // analyzer stripped whitespace for all matching, so do the same.
         let names: Vec<String> = stops
             .iter()
-            .map(|s| {
-                s["name"]
-                    .as_str()
-                    .unwrap_or("")
-                    .chars()
-                    .filter(|c| !c.is_whitespace())
-                    .collect()
-            })
+            .map(|s| clean(s["name"].as_str().unwrap_or("")))
             .collect();
         if names.len() < 2 {
             continue;

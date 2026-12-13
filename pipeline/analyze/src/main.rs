@@ -25,6 +25,7 @@
 //   china-rail-timetables-2026-10-21.json). --only-class: keep only trains
 //   whose code starts with the given class prefix (e.g. C). All defaults
 //   reproduce the trunk run exactly.
+use analyze_rs::names::clean;
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde::Deserialize;
@@ -76,12 +77,8 @@ struct Cand {
     train: String,
 }
 
-fn strip_ws(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
-}
-
 fn name_variants(name: &str) -> Vec<String> {
-    let n = strip_ws(name);
+    let n = clean(name);
     let mut v = vec![n.clone(), format!("{}站", n)];
     if let Some(rest) = n.strip_prefix("香港") {
         v.push(rest.to_string());
@@ -676,8 +673,8 @@ fn main() {
             }
             track_map
                 .entry((
-                    strip_ws(p["from"].as_str().unwrap()),
-                    strip_ws(p["to"].as_str().unwrap()),
+                    clean(p["from"].as_str().unwrap()),
+                    clean(p["to"].as_str().unwrap()),
                 ))
                 .or_default()
                 .push(TrackEntry {
@@ -779,11 +776,11 @@ fn main() {
             for i in 1..stop_names.len() {
                 if let (Some(a), Some(b)) = (pts[i - 1], pts[i]) {
                     let ch = hav(a, b);
-                    // strip_ws: a handful of 12306 stop lists typeset station
+                    // clean: a handful of 12306 stop lists typeset station
                     // names with internal spaces ("青  岛北") while the pair
                     // file carries the clean form (same station), and the
                     // chord check below still guards the match geographically.
-                    let key = (strip_ws(&stop_names[i - 1]), strip_ws(&stop_names[i]));
+                    let key = (clean(&stop_names[i - 1]), clean(&stop_names[i]));
                     if let Some(entries) = track_map.get(&key) {
                         let best = entries
                             .iter()

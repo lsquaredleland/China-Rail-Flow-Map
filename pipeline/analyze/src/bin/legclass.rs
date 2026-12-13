@@ -62,6 +62,7 @@
 // Usage: legclass [--d1 <path>] [--d2 <path>] [--pairs <path>]
 //                 [--pairs2 <path>] [--stations <path>]
 //                 [--out <path>] [--report <path>] [--dump-pair "A B"]
+use analyze_rs::names::clean;
 use analyze_rs::timetable::{travel_time, Train};
 use crfm_schedule::read_deliverable;
 use serde::{Deserialize, Serialize};
@@ -84,10 +85,6 @@ const SAME_CORRIDOR_FRAC: f64 = 0.03;
 fn argval(flag: &str) -> Option<String> {
     let a: Vec<String> = env::args().collect();
     a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
-}
-
-fn clean(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
 fn hav_km(a: [f64; 2], b: [f64; 2]) -> f64 {
