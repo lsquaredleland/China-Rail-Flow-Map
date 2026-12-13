@@ -68,8 +68,8 @@ export default function App() {
     outline,
     loadError,
     outTablesReady,
-    inMapReady,
     inTablesReady,
+    dataRev,
     inMapLoading,
     schedulesData,
     ensureOutTables,
@@ -95,12 +95,12 @@ export default function App() {
     },
   });
 
+  // The staged files merge into the origins in place (same objects), so the
+  // atlas plus dataRev (bumped on each merge) is the version buildOrigin reads.
+  const merged = useMemo(() => (atlas ? { atlas, rev: dataRev } : null), [atlas, dataRev]);
   const cur: OriginVM | null = useMemo(
-    () => (atlas && originIdx >= 0 ? buildOrigin(atlas, originIdx) : null),
-    // The ready flags flip as each staged file merges in (in place), so they
-    // are rebuild triggers, not inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [atlas, originIdx, outTablesReady, inMapReady, inTablesReady],
+    () => (merged && originIdx >= 0 ? buildOrigin(merged.atlas, originIdx) : null),
+    [merged, originIdx],
   );
 
   const filters = useFilters(cur, distUnit);
