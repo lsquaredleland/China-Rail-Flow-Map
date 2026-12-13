@@ -43,6 +43,7 @@ name = "analyze-rs"
 version = "0.1.0"
 dependencies = [
  "brotli",
+ "crfm-core",
  "crfm-schedule",
  "quick-xml",
  "rayon",
@@ -141,6 +142,10 @@ checksum = "0ba106e844045ddc02c20768ac4b0b7cb45f2cc2ecbd833ac9f5dacb183c2055"
 dependencies = [
  "cfg-if",
 ]
+
+[[package]]
+name = "crfm-core"
+version = "0.1.0"
 
 [[package]]
 name = "crfm-schedule"
@@ -385,6 +390,7 @@ dependencies = [
 name = "outline"
 version = "0.1.0"
 dependencies = [
+ "crfm-core",
  "osmpbf",
  "serde_json",
 ]
