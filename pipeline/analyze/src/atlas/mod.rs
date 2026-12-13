@@ -8,5 +8,6 @@ pub mod corridor;
 pub mod ctx;
 pub mod interner;
 pub mod output;
+pub mod sections;
 pub mod walks;
 pub mod works;
