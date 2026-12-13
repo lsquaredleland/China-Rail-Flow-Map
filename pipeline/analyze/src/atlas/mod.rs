@@ -4,6 +4,7 @@
 //! from these, so the audit recounts the same trains over the same corridor
 //! graph; what the audit re-derives on its own is listed in its module doc.
 
+pub mod assemble;
 pub mod corridor;
 pub mod ctx;
 pub mod interner;
