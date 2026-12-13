@@ -5,8 +5,8 @@ use crate::classes::{class_group, class_index, NGROUP};
 use crate::config::EvidenceConfig;
 use crate::legs::{pair_key, Key, PairInfo};
 use crate::model::{Cand, Shape};
-use crate::schedule::Train;
 use crate::stations::Stations;
+use crfm_schedule::Train;
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -26,7 +26,7 @@ pub fn service_counts(
     let spans: Vec<(usize, usize, Vec<bool>)> = trains
         .par_iter()
         .flat_map_iter(|t| {
-            let gidx = class_group(class_index(&t.class));
+            let gidx = class_group(class_index(&t.train_class));
             let names: Vec<&String> = t.stops.iter().map(|s| &s.name).collect();
             let mut out = Vec::new();
             for i in 0..names.len() {

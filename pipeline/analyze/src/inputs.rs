@@ -5,20 +5,31 @@
 //! Environment: `CRFM_DATA_DIR`, `CRFM_OUTPUT_DIR`, `CRFM_OSM_PATH`,
 //! `ATLAS_OVERRIDES`, `ATLAS_PAIR_PATHS`, `ATLAS_LEG_PATHS` (the last one is
 //! read by `legs::load_leg_paths`), and the timetable source:
-//! `CRFM_SCHEDULE` (a train export, `export.rs`) with
-//! `CRFM_SCHEDULE_SUPPLEMENTS`; unset, the deliverables in `CRFM_OUTPUT_DIR`.
+//! `CRFM_SCHEDULE` (a train export) with `CRFM_SCHEDULE_SUPPLEMENTS`; unset,
+//! the 12306 deliverables in `CRFM_OUTPUT_DIR`. Either way the schedule is
+//! loaded by the `crfm-schedule` crate, the router's loader.
+//!
+//! The schedule check: the router writes the fingerprint of the schedule it
+//! loaded (`schedule_trains`, `schedule_sha256`) into the `summary.json`
+//! next to its `leg_paths.json`. `load` compares that with its own load and
+//! panics when they differ, since the leg paths would then belong to other
+//! trains. A `summary.json` without the fields (written before the check
+//! existed) or no `summary.json` only warns, unless
+//! `ATLAS_SCHEDULE_CHECK=strict` (the e2e fixture test), which fails then
+//! too.
 
-use crate::cn::files::{GTFS_STOPS, OSM_EXTRACT, TIMETABLE_FILES};
-use crate::export::{self, Calendar};
+use crate::cn::files::{GTFS_STOPS, OSM_EXTRACT};
 use crate::geo::median;
 use crate::legs::*;
 use crate::names::clean;
 use crate::osm;
-use crate::timetable::{Deliverable, Train};
+use crate::timetable::Train;
+use crfm_schedule::{Calendar, Fingerprint, SourceKind, Spec};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Where the recipe's directories are.
 pub struct Paths {
@@ -143,6 +154,74 @@ pub fn pair_path_files(data_dir: &std::path::Path) -> Vec<PathBuf> {
     }
 }
 
+/// What the router's `summary.json` says about the schedule against this
+/// run's `own` fingerprint: `Ok(None)` when they agree, `Ok(Some(warning))`
+/// when the summary is missing or predates the fields (`Err` instead when
+/// `strict`), `Err` when they differ.
+pub fn schedule_check(
+    summary: Option<&Value>,
+    own: &Fingerprint,
+    strict: bool,
+) -> Result<Option<String>, String> {
+    let theirs = summary.and_then(|s| {
+        Some((
+            s.get("schedule_trains")?.as_u64()?,
+            s.get("schedule_sha256")?.as_str()?,
+        ))
+    });
+    match theirs {
+        Some((n, sha)) if n == own.trains as u64 && sha == own.sha256 => Ok(None),
+        Some((n, sha)) => Err(format!(
+            "the router loaded {n} trains (schedule_sha256 {sha}), this run loaded {} \
+             (schedule_sha256 {}): its leg paths belong to another schedule. Re-run the \
+             router on this schedule, or point ATLAS_LEG_PATHS at the run made from it",
+            own.trains, own.sha256
+        )),
+        None => {
+            let why = if summary.is_some() {
+                "has no schedule_sha256 (written before the schedule check)"
+            } else {
+                "is missing"
+            };
+            if strict {
+                Err(format!(
+                    "the router's summary.json {why} (ATLAS_SCHEDULE_CHECK=strict)"
+                ))
+            } else {
+                Ok(Some(format!(
+                    "the router's summary.json {why}; cannot check that it loaded the same \
+                     {} trains",
+                    own.trains
+                )))
+            }
+        }
+    }
+}
+
+/// The schedule check (module header) against the router run that wrote
+/// `leg_paths`; nothing to check when there is no leg-paths file.
+fn check_router_schedule(trains: &[Train], leg_paths: &Path) {
+    if !leg_paths.exists() {
+        return;
+    }
+    let path = leg_paths.with_file_name("summary.json");
+    let summary: Option<Value> = fs::read_to_string(&path).ok().map(|t| {
+        serde_json::from_str(&t).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()))
+    });
+    let own = crfm_schedule::fingerprint(&crfm_schedule::normalise(trains));
+    let strict = env::var("ATLAS_SCHEDULE_CHECK").is_ok_and(|v| v == "strict");
+    match schedule_check(summary.as_ref(), &own, strict) {
+        Ok(None) => println!(
+            "schedule check: {} trains, schedule_sha256 {}, as the router ({})",
+            own.trains,
+            own.sha256,
+            path.display()
+        ),
+        Ok(Some(w)) => println!("WARNING schedule check: {w} ({})", path.display()),
+        Err(e) => panic!("schedule check failed: {e} ({})", path.display()),
+    }
+}
+
 /// Load the recipe inputs (prints the same progress lines the binaries
 /// always printed).
 pub fn load() -> Inputs {
@@ -151,31 +230,30 @@ pub fn load() -> Inputs {
     load_leg_paths(&mut override_map, &paths.data_dir);
     let override_map = override_map;
 
-    let load_deliverable = |p: &PathBuf| -> Deliverable {
-        serde_json::from_str(&fs::read_to_string(p).unwrap()).unwrap()
+    // ---- schedule: the router's loader, chosen the router's way ----
+    let spec = match env::var("CRFM_SCHEDULE") {
+        // relative to the working directory, as always
+        Ok(p) => Spec {
+            source: SourceKind::Export,
+            export: std::path::absolute(&p).unwrap(),
+            supplements: env::var("CRFM_SCHEDULE_SUPPLEMENTS")
+                .map(|v| {
+                    v.split(',')
+                        .map(|s| std::path::absolute(s).unwrap())
+                        .collect()
+                })
+                .unwrap_or_default(),
+        },
+        Err(_) => Spec::default(),
     };
-    let (trains, d1_len, calendar) = match env::var("CRFM_SCHEDULE") {
-        Ok(p) => {
-            let sups: Vec<PathBuf> = env::var("CRFM_SCHEDULE_SUPPLEMENTS")
-                .map(|v| v.split(',').map(PathBuf::from).collect())
-                .unwrap_or_default();
-            let e = export::load(&PathBuf::from(&p), &sups);
-            println!(
-                "schedule export {p}: listed {}, kept {}, filled from a supplement {}, no stops {}, no run date {}",
-                e.counts[0], e.counts[1], e.counts[2], e.counts[3], e.counts[4]
-            );
-            let n = e.trains.len();
-            (e.trains, n, Some((e.calendars, e.window)))
-        }
-        Err(_) => {
-            let d1 = load_deliverable(&paths.files.join(TIMETABLE_FILES[0]));
-            let d2 = load_deliverable(&paths.files.join(TIMETABLE_FILES[1]));
-            let d1_len = d1.trains.len();
-            let mut trains = d1.trains;
-            trains.extend(d2.trains.iter().cloned());
-            (trains, d1_len, None)
-        }
-    };
+    let schedule = spec
+        .open(&paths.files)
+        .and_then(|src| src.load())
+        .unwrap_or_else(|e| panic!("schedule: {e}"));
+    println!("{}", schedule.note);
+    let (trains, d1_len) = (schedule.trains, schedule.per_file[0]);
+    let calendar = schedule.calendars.map(|c| (c.per_train, c.window));
+    check_router_schedule(&trains, &leg_paths_file(&paths.data_dir));
     println!("trains: {}", trains.len());
 
     let city_en: HashMap<String, String> =
@@ -237,5 +315,31 @@ pub fn load() -> Inputs {
         path_map,
         osm_data,
         coords,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn schedule_check_fails_on_a_mismatch_and_warns_on_an_old_summary() {
+        let own = Fingerprint {
+            trains: 2,
+            sha256: "ab".into(),
+        };
+        let same = json!({"schedule_trains": 2, "schedule_sha256": "ab"});
+        assert_eq!(schedule_check(Some(&same), &own, true), Ok(None));
+        let other = json!({"schedule_trains": 2, "schedule_sha256": "cd"});
+        assert!(schedule_check(Some(&other), &own, false).is_err());
+        let old = json!({"decisions": {}});
+        assert!(matches!(
+            schedule_check(Some(&old), &own, false),
+            Ok(Some(_))
+        ));
+        assert!(matches!(schedule_check(None, &own, false), Ok(Some(_))));
+        assert!(schedule_check(Some(&old), &own, true).is_err());
+        assert!(schedule_check(None, &own, true).is_err());
     }
 }

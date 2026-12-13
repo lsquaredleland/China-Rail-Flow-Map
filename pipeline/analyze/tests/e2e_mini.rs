@@ -13,7 +13,10 @@
 //!   `pipeline/fixtures/mini/expected.sha256`, so any change to what the
 //!   pipeline writes for the fixture shows up in the diff;
 //! - (d) the owner rules on the output: double track is one corridor, and a
-//!   train counts once per section even when it covers the track twice.
+//!   train counts once per section even when it covers the track twice;
+//! - (e) the router, atlas and audit load the same schedule: atlas and audit
+//!   run with `ATLAS_SCHEDULE_CHECK=strict` and fail unless the router's
+//!   `summary.json` carries the same `schedule_sha256` and train count.
 //!
 //! To accept an intended output change, regenerate the hashes and the
 //! fixture's audit goldens, then review the diff:
@@ -23,7 +26,7 @@
 //! ```
 //!
 //! `summary.json` (router timings) is the one output left out of (b) and
-//! (c). The corridor-router binary belongs to another crate, so Cargo does
+//! (c); (e) reads it. The corridor-router binary belongs to another crate, so Cargo does
 //! not build it for this test; the test builds it with the same cargo,
 //! profile and target directory first.
 
@@ -98,6 +101,9 @@ fn chain(router: &Path, dir: &Path, threads: u32) {
         ("ATLAS_PAIR_PATHS", r.join("pair_paths_canonical.json")),
         ("ATLAS_OUT", p.join("china-flow-atlas-data.json")),
         ("CRFM_PIPELINE_TREE", PathBuf::from("mini-fixture")),
+        // the router run is fresh, so its summary.json must carry the
+        // schedule fingerprint and match atlas's and audit's own load
+        ("ATLAS_SCHEDULE_CHECK", PathBuf::from("strict")),
         ("GIT_DIR", dir.join("no-git")),
     ];
     let cmd = |bin: &Path| {

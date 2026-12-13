@@ -10,8 +10,8 @@ use crate::graph::{hav, Graph};
 use crate::legs::{pair_key, Key, PairInfo};
 use crate::model::{self, Calibration, Cand, Shape};
 use crate::output::r1;
-use crate::schedule::{dwell, travel_time, Train};
 use crate::stations::Stations;
+use crfm_schedule::{dwell, travel_time, Train};
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -66,7 +66,7 @@ pub fn validate(inp: &Inputs, decide_cfg: &DecideConfig, ev: &EvidenceConfig) ->
     let tests: Vec<T> = trains
         .par_iter()
         .flat_map_iter(|t| {
-            let c = class_index(&t.class);
+            let c = class_index(&t.train_class);
             let mut out = Vec::new();
             for j in 0..t.stops.len().saturating_sub(2) {
                 let (a, b, cc) = (&t.stops[j].name, &t.stops[j + 1].name, &t.stops[j + 2].name);

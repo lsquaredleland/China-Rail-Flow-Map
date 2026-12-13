@@ -17,8 +17,8 @@ use crate::graph::{self, hav, Graph};
 use crate::infer::LegDecision;
 use crate::legs::{Key, Leg, PairInfo};
 use crate::model::{Calibration, Cand};
-use crate::schedule::Train;
 use crate::validate::Validation;
+use crfm_schedule::{Fingerprint, Train};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -94,7 +94,7 @@ pub fn write_legs(
         };
         leg_rows.push(
             json!({
-                "train_no": t.train_no, "code": t.code, "class": t.class,
+                "train_no": t.train_no, "code": t.code, "class": t.train_class,
                 "from": from, "to": to, "minutes": l.minutes,
                 "decision": d.outcome.as_str(), "chosen": kdesc(d.chosen), "production": kdesc(d.base),
             })
@@ -217,15 +217,21 @@ pub fn write_validation(out: &Path, v: &Validation) {
 }
 
 /// summary.json (timings vary run to run; everything else is stable).
+/// `schedule_trains` / `schedule_sha256` identify the schedule the run
+/// loaded (`crfm_schedule::fingerprint`); atlas checks its own load
+/// against them.
 pub fn write_summary(
     out: &Path,
     stats: &LegStats,
     cal: &Calibration,
     validation: &Value,
+    schedule: &Fingerprint,
     timings: &[(String, f64)],
     total_s: f64,
 ) {
     let summary = json!({
+        "schedule_trains": schedule.trains,
+        "schedule_sha256": schedule.sha256,
         "decisions": stats.counts,
         "trains_with_changed_legs": stats.trains_changed,
         "leg_paths": stats.leg_paths,
