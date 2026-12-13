@@ -30,6 +30,15 @@ unused_must_use = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
+# Pedantic lints the code is clean of; keep it that way.
+uninlined_format_args = "warn"
+explicit_iter_loop = "warn"
+redundant_closure_for_method_calls = "warn"
+manual_let_else = "warn"
+semicolon_if_nothing_returned = "warn"
+redundant_clone = "warn"
+map_unwrap_or = "warn"
+cast_lossless = "warn"
 # Never apply these suggestions: fused multiply-add (mul_add) and hypot round
 # differently from the plain expressions, which changes float bits and
 # therefore the pack bytes.
@@ -38,3 +47,5 @@ imprecise_flops = "allow"
 
 [profile.release]
 opt-level = 3
+# Integer overflow panics in release too: a silent wrap would corrupt the pack.
+overflow-checks = true

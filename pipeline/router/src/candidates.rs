@@ -107,7 +107,7 @@ pub fn gen_candidates(
                 match g.index_of(*id) {
                     Some(i) => {
                         if nodes.last() != Some(&i) {
-                            nodes.push(i)
+                            nodes.push(i);
                         }
                     }
                     None => ok = false,

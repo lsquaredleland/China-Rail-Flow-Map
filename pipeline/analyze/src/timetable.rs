@@ -48,9 +48,8 @@ pub fn travel_time(stops: &[Stop], from: usize, to: usize) -> Option<i64> {
     let mut clock = start;
     let mut prev_tod = start;
     for j in (from + 1)..=to {
-        let arr = match mins(&stops[j].arrive) {
-            Some(a) => a,
-            None => continue,
+        let Some(arr) = mins(&stops[j].arrive) else {
+            continue;
         };
         let mut abs = clock - prev_tod + arr;
         while abs < clock {

@@ -358,7 +358,7 @@ mod tests {
         ]
         .into_iter()
         .filter(|o| o.draws_own_path())
-        .map(|o| o.as_str())
+        .map(super::Outcome::as_str)
         .collect();
         assert_eq!(own, ["switched", "bridge-fix", "filled"]);
     }

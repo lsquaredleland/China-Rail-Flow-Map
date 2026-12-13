@@ -23,7 +23,7 @@ fn decode(s: &str) -> Vec<[f64; 2]> {
     let next = |i: &mut usize| -> i64 {
         let (mut r, mut sh) = (0i64, 0);
         loop {
-            let c = b[*i] as i64 - 63;
+            let c = i64::from(b[*i]) - 63;
             *i += 1;
             r |= (c & 0x1f) << sh;
             sh += 5;

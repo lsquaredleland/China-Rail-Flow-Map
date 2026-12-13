@@ -27,10 +27,10 @@ pub fn decode_poly4(s: &str) -> Vec<[f64; 2]> {
     let mut pts = Vec::new();
     while i < bytes.len() {
         let mut vals = [0i64; 2];
-        for v in vals.iter_mut() {
+        for v in &mut vals {
             let (mut shift, mut acc) = (0u32, 0i64);
             loop {
-                let b = (bytes[i] - 63) as i64;
+                let b = i64::from(bytes[i] - 63);
                 i += 1;
                 acc |= (b & 0x1f) << shift;
                 shift += 5;

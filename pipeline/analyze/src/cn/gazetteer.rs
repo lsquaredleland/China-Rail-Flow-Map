@@ -577,7 +577,7 @@ pub fn city2(name: &str) -> (String, &'static str) {
     for core in CORE {
         if base.starts_with(core)
             && nchars(&base) > nchars(core)
-            && best.map(|b| nchars(core) > nchars(b)).unwrap_or(true)
+            && best.is_none_or(|b| nchars(core) > nchars(b))
         {
             best = Some(core);
         }

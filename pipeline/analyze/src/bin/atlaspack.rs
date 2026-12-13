@@ -240,11 +240,11 @@ fn polyline_decode(s: &str) -> Vec<[i64; 2]> {
     let mut i = 0usize;
     while i < bytes.len() {
         let mut vals = [0i64; 2];
-        for v in vals.iter_mut() {
+        for v in &mut vals {
             let mut shift = 0u32;
             let mut acc = 0i64;
             loop {
-                let b = (bytes[i] - 63) as i64;
+                let b = i64::from(bytes[i] - 63);
                 i += 1;
                 acc |= (b & 0x1f) << shift;
                 shift += 5;
@@ -668,7 +668,7 @@ fn pack_flows(rows: &Value, perm: &[usize]) -> Value {
         .collect();
     r.sort_by_key(|f| f[0].as_u64().unwrap());
     let mut prev = 0u64;
-    for f in r.iter_mut() {
+    for f in &mut r {
         let id = f[0].as_u64().unwrap();
         f[0] = json!(id - prev);
         prev = id;
@@ -792,7 +792,7 @@ fn delta(mut v: Vec<i64>) -> Vec<i64> {
     v.sort_unstable();
     v.dedup();
     let mut prev = 0;
-    for x in v.iter_mut() {
+    for x in &mut v {
         let cur = *x;
         *x = cur - prev;
         prev = cur;
@@ -804,7 +804,7 @@ fn delta(mut v: Vec<i64>) -> Vec<i64> {
 /// header): the v1 `national_index` with section ids in the shared file's
 /// order. Per train `secs` / `dep` / `arr` are ascending and delta-coded.
 fn pack_national_index(ix: &Value, perm: &[usize], n_trains: usize) -> Value {
-    let n = ix["hour"].as_array().map_or(0, |a| a.len());
+    let n = ix["hour"].as_array().map_or(0, std::vec::Vec::len);
     assert_eq!(n, n_trains, "national index: one row per train_table train");
     let secs: Vec<Vec<i64>> = arr(get(ix, "secs"))
         .iter()
@@ -1294,7 +1294,7 @@ fn main() {
         .collect();
 
     for (name, raw, br) in results {
-        println!("{name}: raw {} bytes, brotli {}", raw, br);
+        println!("{name}: raw {raw} bytes, brotli {br}");
     }
 }
 
@@ -1339,7 +1339,7 @@ mod tests {
         let perm = renumber(&[o], &OUT, &secs(4));
         // section 1 first; 0, 2, 3 on no path -> by "g" ascending = id descending
         assert_eq!(perm, vec![3, 0, 2, 1]);
-        let mut sorted = perm.clone();
+        let mut sorted = perm;
         sorted.sort();
         assert_eq!(sorted, vec![0, 1, 2, 3]);
     }

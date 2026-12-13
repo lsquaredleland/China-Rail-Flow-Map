@@ -56,7 +56,7 @@ impl Pieces {
         for s in polys {
             let pts: Vec<[f64; 2]> = decode_poly4(s)
                 .into_iter()
-                .map(|q| [q[0] as f32 as f64, q[1] as f32 as f64])
+                .map(|q| [f64::from(q[0] as f32), f64::from(q[1] as f32)])
                 .collect();
             assert!(!pts.is_empty(), "empty path piece");
             p.len
@@ -180,7 +180,7 @@ impl Motion {
                 let dep = if i + 1 == n || r[2] < 0 {
                     -1.0
                 } else {
-                    ((r[3] + (r[2] < r[1]) as i64) * 1440 + r[2]) as f64
+                    ((r[3] + i64::from(r[2] < r[1])) * 1440 + r[2]) as f64
                 };
                 Stop {
                     dist: tp.stop_dist[i],
@@ -257,7 +257,7 @@ fn leg_time(d: f64, d0: f64, t0: f64, d1: f64, t1: f64) -> f64 {
 /// and wrapped into `[0, 1440 * ticks_per_min)`.
 pub fn day_tick(a: f64, ticks_per_min: u32) -> u32 {
     let day = 1440 * ticks_per_min;
-    let t = (a.rem_euclid(1440.0) * ticks_per_min as f64 - 1e-6)
+    let t = (a.rem_euclid(1440.0) * f64::from(ticks_per_min) - 1e-6)
         .ceil()
         .max(0.0) as u32;
     t % day
@@ -375,7 +375,7 @@ pub fn by_class(trains: &[TrainEntries], n_sec: usize, ticks_per_min: u32) -> Ve
             out[tr.cls][s].push(day_tick(a, ticks_per_min));
         }
     }
-    for c in out.iter_mut() {
+    for c in &mut out {
         for s in c.iter_mut() {
             s.sort_unstable();
         }

@@ -64,14 +64,13 @@ fn main() {
     } else {
         PathBuf::from("../data")
     };
-    let pairs_path = env::args()
-        .nth(1)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("derived/pair_distances.json"));
+    let pairs_path = env::args().nth(1).map_or_else(
+        || data_dir.join("derived/pair_distances.json"),
+        PathBuf::from,
+    );
     let stops_path = env::args()
         .nth(2)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| data_dir.join("raw/stops.jsonl"));
+        .map_or_else(|| data_dir.join("raw/stops.jsonl"), PathBuf::from);
 
     let mut doc: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&pairs_path).unwrap()).unwrap();
@@ -144,18 +143,16 @@ fn main() {
         }
         let names: Vec<&str> = tr.stops.iter().map(|s| s.station_name.as_str()).collect();
         for i in 0..names.len() {
-            let dep_i = match abs[i].1.or(abs[i].0) {
-                Some(v) => v,
-                None => continue,
+            let Some(dep_i) = abs[i].1.or(abs[i].0) else {
+                continue;
             };
             for j in (i + 2)..names.len() {
                 let key = (names[i].to_string(), names[j].to_string());
                 if !target.contains(&key) {
                     continue;
                 }
-                let arr_j = match abs[j].0.or(abs[j].1) {
-                    Some(v) => v,
-                    None => continue,
+                let Some(arr_j) = abs[j].0.or(abs[j].1) else {
+                    continue;
                 };
                 let intermediate_dwells: i64 = (i + 1..j)
                     .map(|k| match (abs[k].0, abs[k].1) {
@@ -167,17 +164,17 @@ fn main() {
                 if dur <= 0 {
                     continue;
                 }
-                let better = best_chain
-                    .get(&key)
-                    .map(|c| dur < c.duration_min)
-                    .unwrap_or(true);
+                let better = best_chain.get(&key).is_none_or(|c| dur < c.duration_min);
                 if better {
                     best_chain.insert(
                         key,
                         Chain {
                             duration_min: dur,
                             train: tr.code.clone(),
-                            via: names[i + 1..j].iter().map(|s| s.to_string()).collect(),
+                            via: names[i + 1..j]
+                                .iter()
+                                .map(std::string::ToString::to_string)
+                                .collect(),
                             subs: (i..j)
                                 .map(|k| (names[k].to_string(), names[k + 1].to_string()))
                                 .collect(),
@@ -201,9 +198,8 @@ fn main() {
     let mut corrections: Vec<(f64, String)> = Vec::new();
     let mut updates: Vec<(usize, f64, String, Vec<String>, String, i64)> = Vec::new();
     for (key, ch) in &best_chain {
-        let &pi = match idx_of.get(key) {
-            Some(i) => i,
-            None => continue,
+        let Some(&pi) = idx_of.get(key) else {
+            continue;
         };
         let p = &pairs[pi];
         // chain sum from usable sub-pairs
@@ -270,9 +266,7 @@ fn main() {
                         ch.via.join("·"),
                         ch.train,
                         ch.duration_min,
-                        fastest_nonstop
-                            .map(|m| format!("{} min", m))
-                            .unwrap_or_else(|| "?".to_string())
+                        fastest_nonstop.map_or_else(|| "?".to_string(), |m| format!("{m} min"))
                     ),
                 ));
             }
@@ -286,10 +280,9 @@ fn main() {
             ));
         }
     }
-    corrections.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    corrections.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!(
-        "chains applied: {} repairs, {} corrections; {} chains unusable (sub-pair not ok/bridged), {} rejected by sanity checks",
-        applied_repair, applied_correction, unusable, rejected
+        "chains applied: {applied_repair} repairs, {applied_correction} corrections; {unusable} chains unusable (sub-pair not ok/bridged), {rejected} rejected by sanity checks"
     );
     for (d, msg) in corrections.iter().take(12) {
         println!("  correction {:+.1}%  {}", d * 100.0, msg);

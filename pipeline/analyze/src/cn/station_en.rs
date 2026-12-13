@@ -85,22 +85,22 @@ pub fn station_en(name: &str, city_en: &HashMap<String, String>) -> String {
     };
     if let Some(b) = name.strip_suffix("国际机场") {
         if let Some(e) = base_en(b) {
-            return format!("{} International Airport", e);
+            return format!("{e} International Airport");
         }
     }
     if let Some(b) = name.strip_suffix("机场北") {
         if let Some(e) = base_en(b) {
-            return format!("{} Airport North", e);
+            return format!("{e} Airport North");
         }
     }
     if let Some(b) = name.strip_suffix("机场南") {
         if let Some(e) = base_en(b) {
-            return format!("{} Airport South", e);
+            return format!("{e} Airport South");
         }
     }
     if let Some(b) = name.strip_suffix("机场") {
         if let Some(e) = base_en(b) {
-            return format!("{} Airport", e);
+            return format!("{e} Airport");
         }
     }
     for (suf, word) in [
@@ -111,7 +111,7 @@ pub fn station_en(name: &str, city_en: &HashMap<String, String>) -> String {
     ] {
         if let Some(b) = name.strip_suffix(suf) {
             if let Some(e) = base_en(b) {
-                return format!("{} {}", e, word);
+                return format!("{e} {word}");
             }
         }
     }

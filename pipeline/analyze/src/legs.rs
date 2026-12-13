@@ -122,7 +122,7 @@ pub fn resolve_leg(
                     continue;
                 }
                 let mut seqs: Vec<Vec<i64>> = Vec::new();
-                for k in pair_chain.iter() {
+                for k in &pair_chain {
                     if let Some((_, ss)) = path_map.get(k) {
                         for s in ss {
                             if s.len() >= 2 {
@@ -205,9 +205,10 @@ pub static LEG_PATHS: std::sync::OnceLock<LegPathMap> = std::sync::OnceLock::new
 
 /// The router leg-path file: `ATLAS_LEG_PATHS`, else the default corridor-v3 one.
 pub fn leg_paths_file(data_dir: &Path) -> PathBuf {
-    env::var("ATLAS_LEG_PATHS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| data_dir.join("derived/corridor-v3/leg_paths.json"))
+    env::var("ATLAS_LEG_PATHS").map_or_else(
+        |_| data_dir.join("derived/corridor-v3/leg_paths.json"),
+        PathBuf::from,
+    )
 }
 
 /// Load ATLAS_LEG_PATHS (or default corridor-v3 leg_paths) into the override map and LEG_PATHS.
@@ -250,7 +251,7 @@ pub fn override_via<'m>(map: &'m OverrideMap, t: &Train, a: &str, b: &str) -> Op
         }
     }
     map.get(&(t.code.clone(), a.to_string(), b.to_string()))
-        .map(|v| v.as_slice())
+        .map(std::vec::Vec::as_slice)
 }
 
 /// Leg key: unordered station pair plus the via chain (in key.0 -> key.1
@@ -264,7 +265,7 @@ pub fn leg_key3(map: &OverrideMap, t: &Train, a: &str, b: &str) -> (String, Stri
             via.map(|v| v.join(">")).unwrap_or_default(),
         )
     } else {
-        let mut rev: Vec<String> = via.map(|v| v.to_vec()).unwrap_or_default();
+        let mut rev: Vec<String> = via.map(<[std::string::String]>::to_vec).unwrap_or_default();
         rev.reverse();
         (b.to_string(), a.to_string(), rev.join(">"))
     }
@@ -295,7 +296,7 @@ pub fn leg_km(
     match override_via(map, t, a, b) {
         Some(via) if !via.is_empty() => {
             let mut pts: Vec<&str> = vec![a];
-            pts.extend(via.iter().map(|s| s.as_str()));
+            pts.extend(via.iter().map(std::string::String::as_str));
             pts.push(b);
             let mut total = 0.0;
             for w in pts.windows(2) {
@@ -418,7 +419,7 @@ mod tests {
     }
 
     fn via(xs: &[&str]) -> Vec<String> {
-        xs.iter().map(|s| s.to_string()).collect()
+        xs.iter().map(std::string::ToString::to_string).collect()
     }
 
     fn key(a: &str, b: &str, v: &str) -> (String, String, String) {

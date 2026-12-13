@@ -130,7 +130,7 @@ fn resolve_train(
     let mut j = dp
         .iter()
         .enumerate()
-        .min_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+        .min_by(|a, b| a.1.total_cmp(b.1))
         .map(|(i, _)| i)
         .unwrap();
     let mut picks = vec![0usize; seq.len()];
@@ -277,7 +277,7 @@ fn main() {
                 a.iter()
                     .map(|s| {
                         s.as_array()
-                            .map(|x| x.iter().filter_map(|n| n.as_u64()).collect())
+                            .map(|x| x.iter().filter_map(serde_json::Value::as_u64).collect())
                             .unwrap_or_default()
                     })
                     .collect()
@@ -296,7 +296,7 @@ fn main() {
     }
     println!(
         "pair path entries: {}",
-        pair_map.values().map(|v| v.len()).sum::<usize>()
+        pair_map.values().map(std::vec::Vec::len).sum::<usize>()
     );
 
     // ---------- stream china-rail.osm: coords, rail ways, station elements ----------
@@ -325,13 +325,13 @@ fn main() {
                 let mut keys: HashSet<String> = HashSet::new();
                 for n in names {
                     keys.insert(n.clone());
-                    keys.insert(format!("{}站", n));
+                    keys.insert(format!("{n}站"));
                     if let Some(bare) = n.strip_suffix("站") {
                         keys.insert(bare.to_string());
                     }
                     if let Some(rest) = n.strip_prefix("香港") {
                         keys.insert(rest.to_string());
-                        keys.insert(format!("{}站", rest));
+                        keys.insert(format!("{rest}站"));
                     }
                 }
                 for k in keys {
@@ -423,7 +423,7 @@ fn main() {
                     }
                 }
                 Ok(Event::Eof) => break,
-                Err(e) => panic!("XML error: {:?}", e),
+                Err(e) => panic!("XML error: {e:?}"),
                 _ => {}
             }
             buf.clear();
@@ -499,7 +499,7 @@ fn main() {
         for i in 0..nodes.len().saturating_sub(1) {
             let (a, b) = (nodes[i], nodes[i + 1]);
             let key = if a < b { (a, b) } else { (b, a) };
-            let cands: &[u64] = edge_ways.get(&key).map(|v| v.as_slice()).unwrap_or(&[]);
+            let cands: &[u64] = edge_ways.get(&key).map_or(&[], std::vec::Vec::as_slice);
             if cands.is_empty() {
                 uncovered += 1;
                 cur = None;
@@ -517,13 +517,13 @@ fn main() {
                 for j in i..nodes.len().saturating_sub(1).min(i + 200) {
                     let (x, y) = (nodes[j], nodes[j + 1]);
                     let k2 = if x < y { (x, y) } else { (y, x) };
-                    if edge_ways.get(&k2).map(|v| v.contains(&w)).unwrap_or(false) {
+                    if edge_ways.get(&k2).is_some_and(|v| v.contains(&w)) {
                         len += 1;
                     } else {
                         break;
                     }
                 }
-                if best.map(|(bl, _)| len > bl).unwrap_or(true) {
+                if best.is_none_or(|(bl, _)| len > bl) {
                     best = Some((len, w));
                 }
             }
@@ -549,8 +549,7 @@ fn main() {
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = writeln!(
         xml,
-        "<!-- China rail service layer (PTv2) generated from the 12306 timetables of {}.",
-        date
+        "<!-- China rail service layer (PTv2) generated from the 12306 timetables of {date}."
     );
     xml.push_str("     Overlay file: relations reference EXISTING OSM station node/way ids and railway=rail way ids\n");
     xml.push_str("     from the China extract — merge with infrastructure data (e.g. in JOSM) before any use or upload.\n");
@@ -626,9 +625,7 @@ fn main() {
             (Some(a), Some(b)) if b >= a => Some(b - a),
             _ => None,
         };
-        let overnight_long = duration_min
-            .map(|d| d >= 300 && end_abs.unwrap_or(0) >= 1440)
-            .unwrap_or(false);
+        let overnight_long = duration_min.is_some_and(|d| d >= 300 && end_abs.unwrap_or(0) >= 1440);
 
         // station members
         let mut members = String::new();
@@ -641,7 +638,7 @@ fn main() {
                     pool = elems.iter().collect();
                 }
                 pool.into_iter()
-                    .min_by(|a, b| hav(a.pt, pt).partial_cmp(&hav(b.pt, pt)).unwrap())
+                    .min_by(|a, b| hav(a.pt, pt).total_cmp(&hav(b.pt, pt)))
                     .filter(|e| hav(e.pt, pt) <= 2.5)
                     .cloned()
             })();
@@ -681,7 +678,7 @@ fn main() {
                             _ => 1e8,
                         }
                     };
-                    score(x).partial_cmp(&score(y)).unwrap()
+                    score(x).total_cmp(&score(y))
                 })
             });
             match chosen_pp {
@@ -711,13 +708,10 @@ fn main() {
             routes_full_ways += 1;
         }
         for w in &way_ids {
-            let _ = writeln!(members, "  <member type=\"way\" ref=\"{}\" role=\"\"/>", w);
+            let _ = writeln!(members, "  <member type=\"way\" ref=\"{w}\" role=\"\"/>");
         }
         // master key: class + number pair (1,2),(3,4),...
-        let digits: String = code
-            .chars()
-            .skip_while(|c| c.is_ascii_alphabetic())
-            .collect();
+        let digits: String = code.chars().skip_while(char::is_ascii_alphabetic).collect();
         let master_key = if let Ok(num) = digits.parse::<i64>() {
             if num >= 1 {
                 // pair (1,2),(3,4),... keyed by the pair's odd base number
@@ -732,7 +726,7 @@ fn main() {
         next_id -= 1;
         let from = names.first().cloned().unwrap_or_default();
         let to = names.last().cloned().unwrap_or_default();
-        let _ = writeln!(xml, "<relation id=\"{}\" version=\"1\">", rel_id);
+        let _ = writeln!(xml, "<relation id=\"{rel_id}\" version=\"1\">");
         xml.push_str(&members);
         let _ = writeln!(xml, "  <tag k=\"type\" v=\"route\"/>");
         let _ = writeln!(xml, "  <tag k=\"route\" v=\"train\"/>");
@@ -741,7 +735,7 @@ fn main() {
         let _ = writeln!(
             xml,
             "  <tag k=\"name\" v=\"{}\"/>",
-            esc(&format!("{}: {} → {}", code, from, to))
+            esc(&format!("{code}: {from} → {to}"))
         );
         let _ = writeln!(xml, "  <tag k=\"from\" v=\"{}\"/>", esc(&from));
         let _ = writeln!(xml, "  <tag k=\"to\" v=\"{}\"/>", esc(&to));
@@ -843,7 +837,7 @@ fn main() {
             .unwrap_or_default();
         let rel_id = next_id;
         next_id -= 1;
-        let _ = writeln!(xml, "<relation id=\"{}\" version=\"1\">", rel_id);
+        let _ = writeln!(xml, "<relation id=\"{rel_id}\" version=\"1\">");
         for &i in idxs {
             let _ = writeln!(
                 xml,
@@ -858,7 +852,7 @@ fn main() {
         let _ = writeln!(
             xml,
             "  <tag k=\"name\" v=\"{}\"/>",
-            esc(&format!("{}: {} ↔ {}", refname, a, b))
+            esc(&format!("{refname}: {a} ↔ {b}"))
         );
         let _ = writeln!(xml, "  <tag k=\"operator\" v=\"中国铁路\"/>");
         let _ = writeln!(xml, "  <tag k=\"network\" v=\"中国国家铁路\"/>");
@@ -919,27 +913,23 @@ fn main() {
         );
     }
     std::fs::write(gtfs_dir.join("stops.txt"), stops_txt).unwrap();
-    std::fs::write(gtfs_dir.join("routes.txt"), format!("route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color\n{}", gtfs_routes)).unwrap();
+    std::fs::write(gtfs_dir.join("routes.txt"), format!("route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color\n{gtfs_routes}")).unwrap();
     std::fs::write(
         gtfs_dir.join("trips.txt"),
         format!(
-            "trip_id,route_id,service_id,trip_short_name,trip_headsign,direction_id\n{}",
-            gtfs_trips
+            "trip_id,route_id,service_id,trip_short_name,trip_headsign,direction_id\n{gtfs_trips}"
         ),
     )
     .unwrap();
     std::fs::write(
         gtfs_dir.join("stop_times.txt"),
-        format!(
-            "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n{}",
-            gtfs_stop_times
-        ),
+        format!("trip_id,arrival_time,departure_time,stop_id,stop_sequence\n{gtfs_stop_times}"),
     )
     .unwrap();
     let dnum = date.replace('-', "");
     std::fs::write(
         gtfs_dir.join("calendar_dates.txt"),
-        format!("service_id,date,exception_type\nD{},{},1\n", dnum, dnum),
+        format!("service_id,date,exception_type\nD{dnum},{dnum},1\n"),
     )
     .unwrap();
 
@@ -950,20 +940,13 @@ fn main() {
     );
     println!("route masters: {}", masters.len());
     println!(
-        "legs: {} total, {} with track path, {} bridged (gap)",
-        legs_total, legs_with_path, legs_bridged
+        "legs: {legs_total} total, {legs_with_path} with track path, {legs_bridged} bridged (gap)"
     );
-    println!(
-        "stop members missing (no OSM station element within 2.5 km): {}",
-        stop_members_missing
-    );
+    println!("stop members missing (no OSM station element within 2.5 km): {stop_members_missing}");
     let mut mn: Vec<(&String, &usize)> = missing_names.iter().collect();
     mn.sort_by(|a, b| b.1.cmp(a.1));
     println!("missing by name (top 20): {:?}", &mn[..mn.len().min(20)]);
-    println!(
-        "uncovered path edges (no way contains them): {}",
-        uncovered_edges
-    );
+    println!("uncovered path edges (no way contains them): {uncovered_edges}");
     println!(
         "wrote {} ({:.1} MB) and GTFS in {}",
         osm_out.display(),

@@ -122,7 +122,7 @@ impl TrainExport {
                 n.no_stops += 1;
                 continue;
             }
-            if t.run_dates.as_ref().is_some_and(|d| d.is_empty()) {
+            if t.run_dates.as_ref().is_some_and(std::vec::Vec::is_empty) {
                 n.not_running += 1;
                 continue;
             }

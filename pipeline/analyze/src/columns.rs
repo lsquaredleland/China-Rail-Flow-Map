@@ -66,9 +66,9 @@ struct Col {
 
 fn values(name: &str, width: usize, vals: Vec<i64>) -> Col {
     let fits = |lo: i64, hi: i64| vals.iter().all(|&v| v >= lo && v <= hi);
-    let dtype = if fits(i16::MIN as i64, i16::MAX as i64) {
+    let dtype = if fits(i64::from(i16::MIN), i64::from(i16::MAX)) {
         "I16"
-    } else if fits(i32::MIN as i64, i32::MAX as i64) {
+    } else if fits(i64::from(i32::MIN), i64::from(i32::MAX)) {
         "I32"
     } else {
         panic!("columns: {name} does not fit i32")
@@ -82,7 +82,7 @@ fn values(name: &str, width: usize, vals: Vec<i64>) -> Col {
 }
 
 fn offsets(name: &str, vals: Vec<i64>) -> Col {
-    assert!(vals.iter().all(|&v| (0..=u32::MAX as i64).contains(&v)));
+    assert!(vals.iter().all(|&v| (0..=i64::from(u32::MAX)).contains(&v)));
     Col {
         name: name.into(),
         dtype: "U32",
@@ -260,9 +260,9 @@ pub fn read(bytes: &[u8]) -> Result<Columns, String> {
         let vals = raw
             .chunks_exact(sz)
             .map(|x| match dtype {
-                "I16" => i16::from_le_bytes([x[0], x[1]]) as i64,
-                "I32" => i32::from_le_bytes(x.try_into().unwrap()) as i64,
-                _ => u32::from_le_bytes(x.try_into().unwrap()) as i64,
+                "I16" => i64::from(i16::from_le_bytes([x[0], x[1]])),
+                "I32" => i64::from(i32::from_le_bytes(x.try_into().unwrap())),
+                _ => i64::from(u32::from_le_bytes(x.try_into().unwrap())),
             })
             .collect();
         let width = t["shape"].get(1).and_then(Value::as_u64).unwrap_or(1) as usize;
