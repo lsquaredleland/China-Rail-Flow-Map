@@ -11,20 +11,34 @@
    returns the same object, so layer caches and deck updateTriggers may key on
    identity. Callers must not mutate it (its objects are frozen; its arrays,
    such as the RGBA tuples, are shared and must be treated as read-only). */
+import { SKIN_MANIFEST } from "./manifest";
 import { PAPER } from "./skins/paper";
 import { TERMINAL } from "./skins/terminal";
-import type { Fx, MapStyle, Mode, SkinDef, SkinId } from "./types";
+import type { Fx, MapStyle, Mode, SkinDef, SkinId, SkinLook } from "./types";
 
-/** Every skin by id. */
-export const SKINS: Readonly<Record<SkinId, SkinDef>> = { paper: PAPER, terminal: TERMINAL };
+/* Each manifest skin's look (its file in skins/); typed by SkinId, so a
+   skin added to the manifest fails the typecheck until it is listed here. */
+const LOOKS: Readonly<Record<SkinId, SkinLook>> = { paper: PAPER, terminal: TERMINAL };
+
+const SKIN_IDS = Object.keys(SKIN_MANIFEST) as SkinId[];
+
+/** Every skin by id: its manifest entry (modes, screen effect) plus its look. */
+export const SKINS: Readonly<Record<SkinId, SkinDef>> = Object.fromEntries(
+  SKIN_IDS.map((id): [SkinId, SkinDef] => {
+    const { mode, fx } = SKIN_MANIFEST[id];
+    return [id, { id, modes: mode ? [mode] : ["light", "dark"], defaultMode: mode ?? "light", fx, ...LOOKS[id] }];
+  }),
+) as Record<SkinId, SkinDef>;
 
 /** The skin used when nothing else selects one. */
 export const DEFAULT_SKIN: SkinId = "paper";
 
 /** Hosts whose default skin is not DEFAULT_SKIN (docs/HOSTING.md): one build
     serves every host, and the hostname only picks the skin a visit starts in.
-    The pre-paint script in index.template.html lists the same hosts. */
-export const HOST_SKINS: Readonly<Record<string, SkinId>> = { "terminal.lsquared.cc": "terminal" };
+    From the manifest's `hosts`, as is the pre-paint script's HOSTS table. */
+export const HOST_SKINS: Readonly<Record<string, SkinId>> = Object.fromEntries(
+  SKIN_IDS.flatMap((id) => SKIN_MANIFEST[id].hosts.map((h): [string, SkinId] => [h, id])),
+);
 
 /** The default skin on `hostname`. */
 export function hostSkin(hostname: string): SkinId {
