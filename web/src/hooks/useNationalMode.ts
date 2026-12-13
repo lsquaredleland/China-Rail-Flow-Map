@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import type { DecodedAtlas, NatLayers } from "../types";
+import type { DecodedAtlas, NationalFlowsPack, NationalIndexPack, NatLayers } from "../types";
+import { natCityCounts, natFlowCounts } from "../lib";
+import type { NatFilter } from "../lib";
 import { initialNatFlows, writeNatFlowsParam } from "./useUrlState";
 
 export interface NationalModeInput {
@@ -106,4 +108,59 @@ export function useNationalMode(i: NationalModeInput) {
     natLoadError,
     retryNatLoad,
   };
+}
+
+export interface NationalViewInput {
+  national: boolean;
+  atlas: DecodedAtlas | null;
+  nationalFlows: NationalFlowsPack | null;
+  nationalIndex: NationalIndexPack | null;
+  natFilter: NatFilter;
+  /** The trains the filters select (useNationalTable), null for all. */
+  natSel: Uint8Array | null;
+  natCity: { idx: number; dep: number; arr: number } | null;
+  natCityRow: { zh: string; en: string } | null;
+}
+
+/** National numbers under every active filter: per-city departures / arrivals,
+    trains per section, the header's three stats, and the city card's text. */
+export function useNationalView(i: NationalViewInput) {
+  const { national, atlas, nationalFlows, nationalIndex, natFilter, natSel, natCity, natCityRow } = i;
+  const natCityLive = useMemo(
+    () => (national && nationalFlows ? natCityCounts(nationalFlows, nationalIndex, natFilter, natSel) : null),
+    [national, nationalFlows, nationalIndex, natFilter, natSel],
+  );
+  const natStats = useMemo(() => {
+    if (!national || !nationalFlows) return null;
+    let trains = atlas ? atlas.data.train_table.length : 0;
+    if (natSel) {
+      trains = 0;
+      for (let t = 0; t < natSel.length; t++) trains += natSel[t];
+    }
+    let cities = 0;
+    if (natCityLive)
+      for (let c = 0; c < natCityLive.dep.length; c++) if (natCityLive.dep[c] + natCityLive.arr[c] > 0) cities++;
+    const flows = natFlowCounts(nationalFlows, nationalIndex, natFilter, natSel);
+    let maxFlow = 0;
+    for (let f = 0; f < flows.length; f++) if (flows[f] > maxFlow) maxFlow = flows[f];
+    return { trains, cities: nationalFlows.cities ? cities : null, maxFlow };
+  }, [national, nationalFlows, nationalIndex, natFilter, natSel, natCityLive, atlas]);
+  // The national city card: the same panel as the origin view's, with its own rows.
+  const natCityNow = (() => {
+    if (!natCity || !natCityLive) return natCity;
+    const c = natCityLive.idx.indexOf(natCity.idx);
+    return c < 0
+      ? { ...natCity, dep: 0, arr: 0 }
+      : { idx: natCity.idx, dep: natCityLive.dep[c], arr: natCityLive.arr[c] };
+  })();
+  const natPoint =
+    natCityNow && natCityRow ? { idx: natCityNow.idx, zh: natCityRow.zh, en: natCityRow.en, trains: 0 } : null;
+  const natRows: [string, string][] | undefined = natCityNow
+    ? [
+        ["Departures", String(natCityNow.dep)],
+        ["Arrivals", String(natCityNow.arr)],
+      ]
+    : undefined;
+  const natSub = natCityNow ? `${natCityNow.dep} departures · ${natCityNow.arr} arrivals` : undefined;
+  return { natStats, natPoint, natRows, natSub };
 }

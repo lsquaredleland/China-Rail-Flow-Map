@@ -31,3 +31,11 @@ export function track(name: string, params?: Params): void {
   const g = window.gtag;
   if (g) g("event", name, params ?? {});
 }
+
+/** A handler that sends one event, then runs `fn`. */
+export function tracked(name: string, params: Params, fn: () => void): () => void {
+  return () => {
+    track(name, params);
+    fn();
+  };
+}
