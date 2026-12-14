@@ -1,0 +1,154 @@
+//! File-level checks on the pack: every file carries the data format, the
+//! safetensors tables decode to their JSON, city points sit inside China,
+//! train rows carry the class bucket the client reads, flow rows' class
+//! columns add up to their total, and `shared.about` is what the calendar
+//! derives.
+
+use serde_json::Value;
+use std::path::Path;
+
+use super::json::*;
+use super::pack_pass::PackFiles;
+use crate::cn;
+use crate::columns;
+use crate::pack::{self, DATA_FMT};
+use crate::provenance;
+
+/// `shared.about` is optional; when present it must be what the calendar
+/// derives (`provenance::about_block`). Returns 1 on a mismatch, else 0.
+pub fn check_about(shared: &Value) -> i64 {
+    let calendar: Vec<String> = arr(&shared["calendar"])
+        .iter()
+        .filter_map(|d| d.as_str().map(String::from))
+        .collect();
+    let bad = shared
+        .get("about")
+        .is_some_and(|a| Some(a) != provenance::about_block(&calendar).as_ref());
+    println!(
+        "AUDIT pack about: {} ({} calendar dates)",
+        match shared.get("about") {
+            None => "none",
+            Some(_) if bad => "MISMATCH with the calendar",
+            Some(_) => "matches the calendar",
+        },
+        calendar.len()
+    );
+    i64::from(bad)
+}
+
+/// The safetensors tables (what the client loads) decode to exactly the JSON
+/// tables every other check reads (columns.rs).
+pub fn check_columns(dir: &Path, out_t: &Value, in_t: &Value) -> bool {
+    let mut ok = true;
+    for (name, t) in [
+        ("atlas-v2-out-tables.safetensors", out_t),
+        ("atlas-v2-in-tables.safetensors", in_t),
+    ] {
+        let same = pack::exists(dir, name)
+            && columns::decode_tables(&pack::read_bytes(dir, name)).as_ref() == Ok(t);
+        println!(
+            "AUDIT pack {name}: {}",
+            if same {
+                "PASS (equals its JSON)"
+            } else {
+                "FAIL (missing or differs from its JSON)"
+            }
+        );
+        ok &= same;
+    }
+    ok
+}
+
+/// Every table and map file carries `fmt: DATA_FMT`.
+pub fn check_formats(
+    shared: &Value,
+    out_map: &Value,
+    in_map: &Value,
+    out_t: &Value,
+    in_t: &Value,
+) -> bool {
+    let mut ok = true;
+
+    for (name, t) in [("out-tables", &out_t), ("in-tables", &in_t)] {
+        let fmt = t.get("fmt").and_then(Value::as_i64);
+        println!("AUDIT pack {name} fmt: {fmt:?}");
+        ok &= fmt == Some(DATA_FMT);
+    }
+    for (name, m) in [
+        ("shared", &shared),
+        ("out-map", &out_map),
+        ("in-map", &in_map),
+    ] {
+        let fmt = m.get("fmt").and_then(Value::as_i64);
+        println!("AUDIT pack {name} fmt: {fmt:?}");
+        ok &= fmt == Some(DATA_FMT);
+    }
+    ok
+}
+
+/// Every city point is a real place in China's box (a [0,0] point once
+/// stretched the client's fitted extent to the Gulf of Guinea).
+pub fn check_city_points(shared: &Value) -> bool {
+    let bad_city_pts: Vec<String> = arr(&shared["city_table"])
+        .iter()
+        .filter(|c| {
+            let (lon, lat) = (c["pt"][0].as_f64(), c["pt"][1].as_f64());
+            !matches!((lon, lat), (Some(x), Some(y))
+                if (70.0..=140.0).contains(&x) && (15.0..=56.0).contains(&y))
+        })
+        .map(|c| c["zh"].as_str().unwrap_or("?").to_string())
+        .collect();
+    println!(
+        "AUDIT pack city points outside lon 70-140 / lat 15-56: {} {bad_city_pts:?}",
+        bad_city_pts.len()
+    );
+    bad_city_pts.is_empty()
+}
+
+/// Every `train_table` row carries `ci` = `cn::classes::class_idx(class)`, the
+/// flow-class bucket the client reads instead of classifying itself.
+pub fn check_train_classes(shared: &Value) -> bool {
+    let rows = arr(&shared["train_table"]);
+    let mut mismatched = 0usize;
+    for r in &rows {
+        let cls = r.get("class").and_then(|c| c.as_str()).unwrap_or("");
+        let expected_ci = cn::classes::class_idx(cls);
+        let actual_ci = r
+            .get("ci")
+            .and_then(serde_json::Value::as_u64)
+            .map(|ci| ci as usize);
+        if actual_ci != Some(expected_ci) {
+            mismatched += 1;
+        }
+    }
+    println!(
+        "AUDIT train classes: {} rows, {} mismatched",
+        rows.len(),
+        mismatched
+    );
+    !rows.is_empty() && mismatched == 0
+}
+
+/// Flow rows: `[sec, total, g, d, c, s, z, t, k, plain]`; the class columns
+/// must add up to the total (a wrong class split under a right total passes
+/// every other check).
+pub fn check_flow_classes(f: &PackFiles) -> bool {
+    let (out_map, in_map) = (&f.out_map, &f.in_map);
+
+    let (mut class_rows, mut class_bad) = (0u64, 0u64);
+    for (m, key) in [(&out_map, "flows"), (&in_map, "in_flows")] {
+        for o in &arr(&m["origins"]) {
+            for r in &arr(&o[key]) {
+                let r: Vec<i64> = arr(r).iter().map(int).collect();
+                class_rows += 1;
+                if r.len() < 2 || r.len() > 10 || r[2..].iter().sum::<i64>() != r[1] {
+                    class_bad += 1;
+                }
+            }
+        }
+    }
+    println!(
+        "AUDIT pack flow class columns: {class_rows} rows, {class_bad} where sum(classes) != total"
+    );
+    class_bad == 0
+}

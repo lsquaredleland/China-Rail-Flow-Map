@@ -182,16 +182,6 @@ fn build_sections(
 ) -> SectionSet {
     let (coords, city_en) = (&cx.inp.coords, &cx.inp.city_en);
 
-    let nearest_station = |pt: [f64; 2]| -> String {
-        let mut best: Option<(&String, f64)> = None;
-        for (nm, sp) in station_pts_all {
-            let d = equirect_km_china(LonLat(pt), LonLat(*sp));
-            if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {
-                best = Some((nm, d));
-            }
-        }
-        best.map(|(nm, _)| nm.clone()).unwrap_or_default()
-    };
     // directed edge -> (section, travelled against the section's stored
     // point order); built here, where sec_idx is known (chains with too
     // few points are skipped, so chain and section indices drift).
@@ -218,8 +208,8 @@ fn build_sections(
             edge_dir_to_sec.insert((win[0], win[1]), (sec_idx, false));
             edge_dir_to_sec.insert((win[1], win[0]), (sec_idx, true));
         }
-        let a_nm = nearest_station(simp[0]);
-        let b_nm = nearest_station(*simp.last().unwrap());
+        let a_nm = nearest_station(station_pts_all, simp[0]);
+        let b_nm = nearest_station(station_pts_all, *simp.last().unwrap());
         let a_i = if a_nm.is_empty() {
             -1
         } else {

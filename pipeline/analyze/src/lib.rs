@@ -26,9 +26,12 @@
 //!   assembly, schedules, close-ups) and its shared front end (context, origin
 //!   cities, principal points, corridor graph, leg caches), which `audit`
 //!   uses too.
+//! - `audit`: the audit's checks (the pack pass, the full-run recount and
+//!   the goldens gate), which `bin/audit.rs` runs.
 //! - `cn`: China-specific data (gazetteer, corrections, train classes).
 
 pub mod atlas;
+pub mod audit;
 pub mod chains;
 pub mod cn;
 pub mod columns;
