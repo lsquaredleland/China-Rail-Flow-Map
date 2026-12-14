@@ -60,7 +60,7 @@ const st = (over: Partial<ModelState> = {}): ModelState => ({
 
 describe("buildPassData", () => {
   const [pass] = flowPasses(st(), newModelCaches());
-  const items = pass.items.filter((f) => !isFerrySection(set.bb, f.s));
+  const items = pass.items.filter((f) => !isFerrySection(set, f.s));
   const pd = buildPassData(set, items, style, 1, pass.maxN);
 
   test("one path per item with n > 0, in items order", () => {

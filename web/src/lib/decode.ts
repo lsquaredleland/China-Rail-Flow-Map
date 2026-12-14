@@ -56,11 +56,14 @@ export function decodeFlat(str: string): number[] {
 
 /** Decode a list of encoded strings once into one typed array + offsets +
     bboxes, with the per-polyline HSR flag and posted speed limit (km/h, 0 =
-    untagged) when given. */
+    untagged) when given, and the pack's facts about the polylines: their
+    cumulative track km per point (`cum`) and ferry water legs (`ferry`,
+    `[index, k...]` rows). */
 export function decodeSet(
   strings: string[],
   hsrFlags?: ArrayLike<number>,
   speeds?: ArrayLike<number | undefined>,
+  facts?: { cum?: number[][]; ferry?: number[][] },
 ): DecodedSet {
   const flats = new Array<number[]>(strings.length);
   let total = 0;
@@ -103,7 +106,10 @@ export function decodeSet(
     bb[i * 4 + 3] = y1;
     pos += f.length;
   }
-  return { pts, off, len, bb, hsr, speed };
+  const cum = facts?.cum ? facts.cum.map((c) => Float64Array.from(c)) : null;
+  const ferry = new Map<number, number[]>();
+  for (const [s, ...water] of facts?.ferry ?? []) ferry.set(s, water);
+  return { pts, off, len, bb, hsr, speed, cum, ferry };
 }
 
 export function flatBB(f: number[]): BBox {
@@ -126,14 +132,16 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
     data.sections.map((s) => s.g),
     data.sections.map((s) => (s.h ? 1 : 0)),
     data.sections.map((s) => s.v),
+    { cum: data.sec_cum, ferry: data.ferry.sections },
   );
   const inSec = decodeSet(
     data.in_sections.map((s) => s.g),
     data.in_sections.map((s) => (s.h ? 1 : 0)),
     data.in_sections.map((s) => s.v),
+    { ferry: data.ferry.in_sections },
   );
-  const net = decodeSet(data.network);
-  const thr = decodeSet(data.throats || []);
+  const net = decodeSet(data.network, undefined, undefined, { ferry: data.ferry.network });
+  const thr = decodeSet(data.throats || [], undefined, undefined, { cum: data.thr_cum });
   const e = { lon0: 1e9, lat0: 1e9, lon1: -1e9, lat1: -1e9 };
   for (let i = 0; i < data.network.length; i++) {
     if (net.bb[i * 4] < e.lon0) e.lon0 = net.bb[i * 4];

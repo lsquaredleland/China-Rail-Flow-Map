@@ -155,6 +155,19 @@ export interface RawOrigin {
   arrs?: RawArr[];
   arr_secs?: number[][];
   arr_chord_legs?: ChordLeg[][];
+  /** out-map: `[city, km]`, the crow-flies km from this origin to each city
+      that has a departure row without a known km (the row's distance). */
+  crow_km?: [number, number][];
+  /** in-map: the same for the source cities of arrival rows without a known km. */
+  in_crow_km?: [number, number][];
+}
+
+/** Per polyline list, `[index, k...]` for each ferry corridor polyline: step
+    k (point k - 1 to k) is the water leg (pipeline `cn::ferry`). */
+export interface FerryFacts {
+  sections: number[][];
+  in_sections: number[][];
+  network: number[][];
 }
 
 /** atlas-v2-shared.json: the tables and geometry every origin shares. */
@@ -172,6 +185,15 @@ export interface SharedData {
   /** fmt 6 (O1): station-throat pieces, geometry only. Path entry `n + j`
       (n = that direction's section count) is throat j; never a flow. */
   throats: string[];
+  /** Per section / throat: cumulative track km at each point (first 0), the
+      animation's distance space. */
+  sec_cum: number[][];
+  thr_cum: number[][];
+  /** The ferry corridor polylines and their water legs. */
+  ferry: FerryFacts;
+  /** The class bucket names in index order (`ci`, the flow rows' class
+      columns); the client checks it equals FLOW_CLASSES at load. */
+  class_buckets: string[];
   /** Train-export packs only: the schedule window's dates (ISO, in order). */
   calendar?: string[];
   /** Train-export packs: the timetable source sentence and the schedule
@@ -224,6 +246,8 @@ export interface NationalTrainsPack {
   chords: [number, ChordLeg[]][];
   extra: string[];
   on_sec: [number, number][];
+  /** Cumulative track km at each point of each extra piece (as `sec_cum`). */
+  extra_cum: number[][];
 }
 
 /** What national mode loads: the trains file, checked against the shared
@@ -252,6 +276,7 @@ export interface OutTablesData {
 interface InMapOrigin {
   srcs: RawSrc[];
   in_flows: RawFlow[];
+  in_crow_km: [number, number][];
 }
 
 /** atlas-v2-in-map.json: origins parallel by index. */
@@ -303,6 +328,12 @@ export interface DecodedSet {
   hsr: Uint8Array; // 1 for high-speed rail (HSR), 0 for conventional rail
   /** Posted speed limit per polyline, km/h (the pack's `v`); 0 = untagged. */
   speed: Uint16Array;
+  /** Cumulative track km at each point of each polyline, from the pack; null
+      for sets the animation never measures (backdrop, outline). */
+  cum: Float64Array[] | null;
+  /** Ferry corridor polylines: index -> water-leg steps (step k runs from
+      point k - 1 to k), from the pack. */
+  ferry: Map<number, number[]>;
 }
 
 export interface Extent {
@@ -405,7 +436,7 @@ export interface DepVM {
   tcZh: string;
   tcEn: string;
   km: number; // rail journey distance to the final stop, -1 when unrouted
-  distKm: number; // journey distance for binning: km when routed, else crow-flies origin → terminus city
+  distKm: number; // journey distance for binning: km when routed, else the pack's crow-flies km to the terminus city (`crow_km`)
   hay: string; // lowercase search haystack
   secs: number[]; // flow section ids traversed by this train, in travel order (no throats)
   secRevs: Uint8Array; // 1 where the section is walked end to start
@@ -447,7 +478,7 @@ export interface ArrVM {
   tsZh: string; // arrival station in the selected city
   tsEn: string;
   km: number; // rail journey km from the origin; -1 when unknown
-  distKm: number; // journey distance for binning: km when known, else crow-flies source city → selected city
+  distKm: number; // journey distance for binning: km when known, else the pack's crow-flies km from the source city (`in_crow_km`)
   hay: string; // lowercase search haystack
   secs: number[]; // flow section ids traversed by this train, in travel order (no throats)
   secRevs: Uint8Array; // 1 where the section is walked end to start

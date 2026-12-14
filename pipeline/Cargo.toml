@@ -27,6 +27,10 @@ sha2 = "0.11"
 # versions with the paths, so cargo deny does not count them as wildcards
 crfm-core = { path = "core", version = "0.1.0" }
 crfm-schedule = { path = "schedule", version = "0.1.0" }
+# The client-matching geometry facts (analyze `facts`): musl/fdlibm maths, the same
+# bits on every platform (docs/DECISIONS.md, 2026-12-13). Exact pin: a bump can
+# change the pack bytes.
+libm = "=0.2.16"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

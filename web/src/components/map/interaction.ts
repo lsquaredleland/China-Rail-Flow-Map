@@ -254,7 +254,7 @@ export function showTooltip(M: MapCtx, hit: Hit, px: number, py: number) {
     distUnit: P.current.distUnit,
     panelDest: P.current.panelDest,
     style: P.current.style,
-    ferry: hit.kind === "seg" && !!set && isFerrySection(set.bb, hit.s),
+    ferry: hit.kind === "seg" && !!set && isFerrySection(set, hit.s),
     ...(hit.kind === "seg" ? sectionInfo(atlas, P.current, hit.s) : {}),
   });
   tooltip.innerHTML = html;

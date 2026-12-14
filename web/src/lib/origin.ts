@@ -4,11 +4,26 @@ import type { ArrVM, DayTimelineVM, DecodedAtlas, DepVM, DestVM, OriginVM, SrcVM
 import { decodeFlat, decodeSecs, flatBB } from "./decode";
 import { ARR, CALL, DEP, FLOW, IN_CALL } from "./pack/columns";
 import { enName, fmtClock } from "./format";
-import { haversineKm } from "./geo";
 import { buildDayTimeline } from "./timeline";
 
 /* ---------- per-origin view-model ---------- */
 
+/** A row's journey distance: its km when known, else the pack's crow-flies
+    km for its city (`crow_km` / `in_crow_km`). */
+function rowDist(km: number, city: number, crow: Map<number, number>): number {
+  if (km > 0) return km;
+  const d = crow.get(city);
+  if (d === undefined) {
+    const err = new Error(`no distance for a row to city ${city}; rebuild the data pack`);
+    err.name = "FmtError";
+    throw err;
+  }
+  return d;
+}
+
+/** The class bucket names in index order, as the UI labels them. The pack
+    owns the classification (`train_table[].ci`) and states this order
+    (shared `class_buckets`, checked at load by requireShared). */
 export const FLOW_CLASSES = ["G", "D", "C", "S", "Z", "T", "K", "plain"] as const;
 
 /** Bucket index of a class name chosen in the UI (a FLOW_CLASSES entry; -1 if none). */
@@ -44,6 +59,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   // v2 deps rows are positional:
   // [train, from-station, dep minutes, to-station, to-city, arr minutes,
   //  duration, stops, km].
+  const crow = new Map(o.crow_km);
   const deps: DepVM[] = (o.deps || []).map((d, di) => {
     const t = data.train_table[d[DEP.train]];
     const fs = data.station_table[d[DEP.fromSta]];
@@ -70,7 +86,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
       tcZh: tc.zh,
       tcEn: enName(tc.en),
       km: d[DEP.km],
-      distKm: d[DEP.km] > 0 ? d[DEP.km] : haversineKm(o.pt, tc.pt),
+      distKm: rowDist(d[DEP.km], d[DEP.toCity], crow),
       hay: "",
       secs: ds.secs,
       secRevs: ds.revs,
@@ -189,6 +205,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
   // v2 arrs rows are positional:
   // [train, origin-station, origin-city, dep minutes, arrival-station,
   //  arr minutes, duration, stops, km].
+  const inCrow = new Map(o.in_crow_km);
   const arrs: ArrVM[] = (o.arrs || []).map((a, ai) => {
     const t = data.train_table[a[ARR.train]];
     const fs = data.station_table[a[ARR.fromSta]];
@@ -216,7 +233,7 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
       tsZh: ts.zh,
       tsEn: ts.en,
       km: a[ARR.km],
-      distKm: a[ARR.km] > 0 ? a[ARR.km] : haversineKm(fc.pt, o.pt),
+      distKm: rowDist(a[ARR.km], a[ARR.fromCity], inCrow),
       hay: "",
       secs: as.secs,
       secRevs: as.revs,

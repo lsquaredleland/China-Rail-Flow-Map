@@ -1,21 +1,11 @@
-/* The Guangdong-Hainan train ferry across the Qiongzhou Strait: which
-   sections are the ferry corridor and where their water leg is. */
+/* The train ferry: which polylines of a set are the ferry corridor and
+   where their water leg is. Both are pack facts (shared `ferry`, the
+   pipeline's `cn::ferry`); this only cuts the polylines at the shipped steps. */
+import type { DecodedSet } from "../types";
 
-/** True when section `s` (bounding boxes `bb`, 4 floats per section:
-    lon0 lat0 lon1 lat1) spans the strait. */
-export function isFerrySection(bb: ArrayLike<number>, s: number): boolean {
-  return bb[s * 4 + 1] < 20.15 && bb[s * 4 + 3] > 20.2 && bb[s * 4] > 110.0 && bb[s * 4 + 2] < 110.3;
-}
-
-/** A step between two consecutive points is the open-water crossing. */
-function isWaterCross(prevLon: number, prevLat: number, lon: number, lat: number): boolean {
-  return (
-    ((prevLat < 20.1 && lat > 20.18) || (prevLat > 20.18 && lat < 20.1)) &&
-    prevLon > 109.9 &&
-    prevLon < 110.4 &&
-    lon > 109.9 &&
-    lon < 110.4
-  );
+/** True when polyline `s` of `set` is a ferry corridor polyline. */
+export function isFerrySection(set: Pick<DecodedSet, "ferry">, s: number): boolean {
+  return set.ferry.has(s);
 }
 
 interface FerryPiece {
@@ -25,33 +15,26 @@ interface FerryPiece {
   pts: number[];
 }
 
-/** Splits every ferry section of `set` into overland pieces and the water
-    leg, using the same rule as the canvas "landOnly"/"waterOnly" tracing. */
-export function splitFerry(set: {
-  pts: ArrayLike<number>;
-  off: ArrayLike<number>;
-  len: ArrayLike<number>;
-  bb: ArrayLike<number>;
-}): { landPieces: FerryPiece[]; waterPieces: FerryPiece[] } {
+/** Splits every ferry polyline of `set` into overland pieces and the water
+    leg at the shipped water steps, in the pack's order (the canvas "landOnly"/"waterOnly" rule). */
+export function splitFerry(set: Pick<DecodedSet, "pts" | "off" | "len" | "ferry">): {
+  landPieces: FerryPiece[];
+  waterPieces: FerryPiece[];
+} {
   const landPieces: FerryPiece[] = [];
   const waterPieces: FerryPiece[] = [];
-  const n = set.len.length;
-  for (let s = 0; s < n; s++) {
-    if (!isFerrySection(set.bb, s)) continue;
+  for (const [s, water] of set.ferry) {
     const off = set.off[s];
     const count = set.len[s];
+    const isWater = new Set(water);
     let cur: number[] = [];
     for (let i = 0; i < count; i++) {
       const lon = set.pts[off + i * 2];
       const lat = set.pts[off + i * 2 + 1];
-      if (i > 0) {
-        const pLon = set.pts[off + (i - 1) * 2];
-        const pLat = set.pts[off + (i - 1) * 2 + 1];
-        if (isWaterCross(pLon, pLat, lon, lat)) {
-          if (cur.length >= 4) landPieces.push({ s, pts: cur });
-          cur = [];
-          waterPieces.push({ s, pts: [pLon, pLat, lon, lat] });
-        }
+      if (isWater.has(i)) {
+        if (cur.length >= 4) landPieces.push({ s, pts: cur });
+        cur = [];
+        waterPieces.push({ s, pts: [set.pts[off + (i - 1) * 2], set.pts[off + (i - 1) * 2 + 1], lon, lat] });
       }
       cur.push(lon, lat);
     }

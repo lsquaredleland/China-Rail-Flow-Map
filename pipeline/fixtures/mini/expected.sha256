@@ -1,7 +1,7 @@
 # SHA-256 of every e2e_mini output (pipeline/analyze/tests/e2e_mini.rs).
 # Regenerate: UPDATE_MINI_GOLDENS=1 cargo test -p analyze-rs --test e2e_mini
-4fd7b9266c2109d085a28a26c061bbbf814fad9bc7bb17402e5b77d5b7ef5689  pack/atlas-v2-in-map.json
-1e3b82ebc781e7413449ba5e5b78b5d4260214c74842a91123fa512fdfb6b891  pack/atlas-v2-in-map.json.br
+b89ee669b02a8f2df8d3fcc81b090789683be08e0979668b8cfc41d55cd83940  pack/atlas-v2-in-map.json
+8b21672c7a84f1e80aeddcdf9eb9373c371337316c57c0a332f11cddac627969  pack/atlas-v2-in-map.json.br
 e8b8cdfd982e95035da39631c2f5b4a4cb922aa81457c1863988d46ceee10f17  pack/atlas-v2-in-tables.json
 84015ad4abbdda7cd5e7b837a658806b09f9994a0bcfa29a6c8bfc1a2cec7924  pack/atlas-v2-in-tables.json.br
 88de2674b00240739999c0dace633948b7f47a4d562d4d416eeb3348711e3592  pack/atlas-v2-in-tables.safetensors
@@ -10,20 +10,20 @@ e8b8cdfd982e95035da39631c2f5b4a4cb922aa81457c1863988d46ceee10f17  pack/atlas-v2-
 49f80fcf199234b9b61b841fdd94a60400d8584e9b152d7823bbce833720f38b  pack/atlas-v2-national-entries.json.br
 4cf34d3eeabb5a7a6819bf03ef0aa06db793a962421afcec13b3aa2a125f7ae1  pack/atlas-v2-national-index.json
 b928475c7412cb2ac9c3432451d1d36c5c7a99e3b9c089942c3378971b01f9d8  pack/atlas-v2-national-index.json.br
-9e657dd08613877ef8e16936759dc3ec88422db3a647f6852905f3005eb3a4fa  pack/atlas-v2-national-trains.json
-7f95037575ac6b06593b14b0c3c7e95a24f9e750a3ffb0029fa0b4a41353cbee  pack/atlas-v2-national-trains.json.br
+8b68e3990e18d85d11ee13775e4509dfbdd33cf44b8f3248b8d9505ebfc7c931  pack/atlas-v2-national-trains.json
+f9e560867f63f869a04404d71f2cec3fd044cff9fa8fe4074d7852a164e6d76e  pack/atlas-v2-national-trains.json.br
 cdd86a1e3ca8049c5f0d9a2bafd153ecb61fae8d0399efb507ad15cca8679170  pack/atlas-v2-national.json
 266a47555011d89dae2d435422071fcb3400828c33a13e8cc9259b0cda6c8a1b  pack/atlas-v2-national.json.br
-c1edb91a4d87ef6e9cd93fb59f7edcf777bc251a39d9cdf2e51080e948975a06  pack/atlas-v2-out-map.json
-1354d37ca62834b732411478cd33cc130aa9fcd045cc7aa086c0234b26f58adf  pack/atlas-v2-out-map.json.br
+c8b26f09c6be43b52308ac945bf4c600277f817fb9ad58b1a6b98bdd1e76ee40  pack/atlas-v2-out-map.json
+46194f6de2e98438d0efeed122c10e405b4977cf0224d6f8f9801751f227a550  pack/atlas-v2-out-map.json.br
 0a4ad711eed84e909d2cc7209613072fa562ba490c44a3aaee0a17ce695bd7b2  pack/atlas-v2-out-tables.json
 1effb046a14fffcdd81573546e286ad0f9fcd2cfa4f9f2ea42f168f8af97f577  pack/atlas-v2-out-tables.json.br
 0e3824ce58a5367ac05c405b38730a1145fe40ee0c746949eb437d22caec5ead  pack/atlas-v2-out-tables.safetensors
 3b6dd0cb4bc5d9ebf0379ee903faddd874a3209ceaf48c21f916642df8c865cd  pack/atlas-v2-out-tables.safetensors.br
 6cb4194ffa13ba4133271394d236998bd476bcbd0b9853ca9cd64a87efb61a67  pack/atlas-v2-schedules.json
 65988783d3090a19bdbb417539223624cf48efb42f4505acbbe79138720d55cd  pack/atlas-v2-schedules.json.br
-55d8adcc7dc8fc2b5807dbd47557df3b70002def25818aac99b897c009452ee8  pack/atlas-v2-shared.json
-de3bd7982278f19d29551c403aa610a627a6bf0f55a12b6f646e04096fd8c664  pack/atlas-v2-shared.json.br
+6c559a9e7b9197105ecfafd4fe177ea00878f9ca6c93ecf95dd5d24ec0ad35d9  pack/atlas-v2-shared.json
+a08bb88d574a0a715b9469618eda740319dc5f00654706d7824f3dd0b486d3ad  pack/atlas-v2-shared.json.br
 b2d71622daadbdf37bf16c9aa968c764db5906ec1741a2623c2cde9ddc8bf511  pack/china-flow-atlas-data-v2.json
 bb050290c19fd7ba1d52bb7ab66dbbcf97655ed988aca7b886b48a1bb2e53656  pack/china-flow-atlas-data-v2.json.br
 bf661ad217c05afefce7e6e453b710b77e18e2ba9821490e54111cbe396d404e  pack/china-flow-atlas-data.json

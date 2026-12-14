@@ -189,6 +189,7 @@ that the committed partition no longer fits, the build stops at step 1 and says 
 | `sections[s]`, `in_sections[s]` | encoded polyline (precision 1e4, lat/lon order, like `g`), same ids as the pack |
 | `network` | the drawn section polylines (backdrop only) |
 | `throats[t]`, `extra[t]` | station throats of the shared pack and of the national trains' `extra` (≤ 2 octilinear legs between the images of their ends) |
+| `sec_cum[s]`, `thr_cum[t]`, `extra_cum[e]` | cumulative km at each schematic point of each section, throat and extra piece (as the shared pack's `sec_cum`, [`PACK_FORMAT.md`](PACK_FORMAT.md)): the animation's distance space on the schematic, measured on the encoded points as the client decodes them |
 | `station_pt[i]`, `city_pt[i]` | schematic points (`null` keeps the pack point) |
 | `origin_pt[i]` | one point per out-map origin, same order: the point of the first city with the origin's `zh` (an origin without one would keep its own point) |
 | `outline` | `{rings, lines}`: `china-outline.json` on the plane, encoded like it (1e4, lat/lon order) |
@@ -205,6 +206,8 @@ through one transform: the nearest section within 0.05°, by fraction along that
 schematic polyline, else the offset of the nearest mapped vertex. Each city sits on one of its
 stations: the one at the city's own point (its main station), else the most central one.
 Origins (out-map) take their city's point (`origin_pt`); the client assigns them by index.
+The schematic has no ferry polylines (no drawn polyline spans the strait), so the client's
+octi adapter swaps in empty `ferry` facts with the geometry.
 
 ## Numbers
 
