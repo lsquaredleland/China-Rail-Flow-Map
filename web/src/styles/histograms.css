@@ -45,21 +45,13 @@
 .hist-key .swatch:first-child {
   margin-left: 0;
 }
-.hist-key .swatch-h-sub {
-  background: var(--rust);
-}
-.hist-key .swatch-h-muted {
-  background: var(--context-grey);
-}
-.hist-key .swatch-d-sub {
-  background: var(--rust);
-}
-.hist-key .swatch-d-muted {
-  background: var(--context-grey);
-}
+.hist-key .swatch-h-sub,
+.hist-key .swatch-d-sub,
 .hist-key .swatch-t-sub {
   background: var(--rust);
 }
+.hist-key .swatch-h-muted,
+.hist-key .swatch-d-muted,
 .hist-key .swatch-t-muted {
   background: var(--context-grey);
 }
@@ -93,35 +85,19 @@
 .hist .hist-col.is-dimmed .hist-bar {
   opacity: 0.32;
 }
-.hist .bar-h {
+.hist .bar-h,
+.hist .bar-h-sub,
+.hist .bar-d,
+.hist .bar-d-sub,
+.hist .bar-t,
+.hist .bar-t-sub {
   fill: var(--rust);
 }
-.hist .bar-h.muted {
-  fill: var(--context-grey);
-  fill-opacity: 1;
-}
-.hist .bar-h-sub {
-  fill: var(--rust);
-}
-.hist .bar-d {
-  fill: var(--rust);
-}
-.hist .bar-d.muted {
-  fill: var(--context-grey);
-  fill-opacity: 1;
-}
-.hist .bar-d-sub {
-  fill: var(--rust);
-}
-.hist .bar-t {
-  fill: var(--rust);
-}
+.hist .bar-h.muted,
+.hist .bar-d.muted,
 .hist .bar-t.muted {
   fill: var(--context-grey);
   fill-opacity: 1;
-}
-.hist .bar-t-sub {
-  fill: var(--rust);
 }
 .hist .bar-t-petrol {
   fill: var(--teal);

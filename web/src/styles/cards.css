@@ -4,11 +4,9 @@
    --btn-on, so night is the same structure on #1A1B1E with a paper-white
    button. Compact: about 44px tall. */
 .map-card {
-  --mc-h: 44px;
   display: flex;
   align-items: stretch;
-  box-sizing: border-box;
-  min-height: var(--mc-h);
+  min-height: 44px;
   background: var(--card-frame);
   border: 2px solid var(--card-frame);
   border-top-width: 4px;
@@ -126,7 +124,6 @@
   justify-content: center;
   min-width: 16px;
   height: 16px;
-  box-sizing: border-box;
   padding: 0 2px;
   border: 1.5px solid var(--ink);
   font-size: 10px;
@@ -204,9 +201,6 @@
   overflow-y: auto;
 }
 @media (pointer: coarse) {
-  .map-card {
-    --mc-h: 44px;
-  }
   .mc-btn,
   .mc-close {
     min-height: 44px;

@@ -1,5 +1,11 @@
-/* The page's closing text (the about line and the OSM attribution): one
-   style, so the two read as one block. */
+/* The page's closing text (Footnote, the about line in App): the about line
+   and the OSM attribution share one style, so the two read as one block. */
+#pageFooter,
+#legendNotes .note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
 #pageFooter {
   max-width: 1240px;
   margin: 0 auto;
@@ -10,30 +16,15 @@
   margin: 0 auto;
   padding: 2px 24px 28px;
 }
-#pageFooter,
 #legendNotes .note {
   max-width: 880px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-soft);
-}
-#pageFooter {
-  max-width: 1240px;
-}
-#legendNotes .note {
   margin: 0 0 5px;
 }
 #legendNotes .note:last-child {
   margin-bottom: 0;
 }
 @media (max-width: 640px) {
-  footer {
-    padding: 8px 14px;
-  }
   #legendNotes {
     padding: 2px 14px calc(24px + env(safe-area-inset-bottom, 0px));
-  }
-  footer {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 }

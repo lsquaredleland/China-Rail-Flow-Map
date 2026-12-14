@@ -69,7 +69,6 @@
     top: calc(100% + 6px);
     z-index: 50;
     width: 300px;
-    box-sizing: border-box;
     flex-direction: column;
     align-items: stretch;
     flex-wrap: nowrap;
@@ -90,12 +89,8 @@
     margin-top: 4px;
   }
 }
-/* Segmented km | mi switcher */
-.toolbar .units {
-  display: inline-flex;
-  gap: 0;
-}
-/* Segmented Day | Night switcher */
+/* The segmented switches (direction, km | mi, day | night) */
+.toolbar .units,
 .toolbar .theme-toggle {
   display: inline-flex;
   gap: 0;
@@ -188,11 +183,15 @@
   }
   .toolbar .units[aria-label="Direction"] {
     display: none;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .toolbar .tb-mob-btn {
     flex: 0 0 36px;
     width: 36px;
     height: 36px;
+    min-height: 36px;
+    padding: 0;
   }
   .toolbar .tb-dir-btn {
     flex-direction: column;
@@ -254,17 +253,14 @@
   .tb-panel.open {
     display: flex;
   }
-  .toolbar .units[aria-label="Direction"] {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  .toolbar .units[aria-label="Direction"] button {
-    flex: 1 1 0;
-  }
   .toolbar button {
     min-width: 40px;
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 13px;
   }
   .toolbar .units[aria-label="Direction"] button {
+    flex: 1 1 0;
     min-width: 0;
   }
   /* The origin picker is one framed row: FROM, the city in bold, a chevron. */
@@ -326,14 +322,5 @@
   }
   #originList .opt {
     padding: 13px 12px;
-  }
-  .toolbar button {
-    min-height: 36px;
-    padding: 4px 10px;
-    font-size: 13px;
-  }
-  .toolbar .tb-mob-btn {
-    min-height: 36px;
-    padding: 0;
   }
 }

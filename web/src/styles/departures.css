@@ -134,10 +134,8 @@
   font-style: italic;
 }
 .dep-scroll {
-  overflow-x: auto;
-  overflow-y: auto;
+  overflow: auto;
   max-height: 50dvh;
-  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--rule);
 }
 #depTable {

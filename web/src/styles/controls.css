@@ -46,19 +46,14 @@ button:disabled {
 .units button {
   min-width: 42px;
 }
-.units button:first-child {
-  border-radius: 3px 0 0 3px;
-}
-.units button:last-child {
-  border-radius: 0 3px 3px 0;
-  margin-left: -1.5px;
-}
 .theme-toggle button {
   min-width: 44px;
 }
+.units button:first-child,
 .theme-toggle button:first-child {
   border-radius: 3px 0 0 3px;
 }
+.units button:last-child,
 .theme-toggle button:last-child {
   border-radius: 0 3px 3px 0;
   margin-left: -1.5px;

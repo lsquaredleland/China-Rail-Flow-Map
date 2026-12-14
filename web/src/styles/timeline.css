@@ -57,9 +57,8 @@
   flex-direction: column;
   gap: 6px;
   z-index: 10;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-system);
   user-select: none;
-  box-sizing: border-box;
 }
 /* collapsed, in-place variant */
 .timeline-collapsed-bar {
@@ -72,7 +71,6 @@
   border-top: var(--tl-collapsed-edge);
   border-bottom: var(--tl-collapsed-edge);
   user-select: none;
-  box-sizing: border-box;
 }
 /* pill that expands the bar (in the collapsed bar and over the map) */
 .tl-expand-btn {
@@ -209,7 +207,6 @@
   min-width: 76px;
   justify-content: center;
   padding: 0 10px;
-  box-sizing: border-box;
   border: 1.5px solid var(--tl-line);
   border-radius: 0;
   background: transparent;
@@ -231,7 +228,6 @@
 .tb-btn-action {
   height: 28px;
   padding: 0;
-  box-sizing: border-box;
   border: 1.5px solid var(--tl-line);
   background: transparent;
   color: var(--tl-ink);
@@ -306,7 +302,6 @@
 .tb-zone.is-rush {
   background: var(--tl-rush);
   padding: 0 4px;
-  box-sizing: border-box;
 }
 /* 07:00-09:30 and 17:30-20:30 of a 24h day that spans 75% of the track */
 .tb-zone.is-morning {
@@ -539,12 +534,6 @@
     font-size: 22px;
     font-weight: 800;
     line-height: 1;
-  }
-  .tb-speed-select small {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--tl-muted);
   }
   .tb-right .tb-btn-action.is-icon {
     grid-column: 4;
