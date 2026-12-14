@@ -10,5 +10,8 @@ license.workspace = true
 # analyze and outline can all use it without depending on each other.
 [dependencies]
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true

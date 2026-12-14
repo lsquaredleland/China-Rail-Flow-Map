@@ -24,6 +24,8 @@ quick-xml = "0.42"
 rayon = "1.12"
 osmpbf = "0.3"
 sha2 = "0.11"
+# Property-based tests (dev-dependency only).
+proptest = "1.12"
 # versions with the paths, so cargo deny does not count them as wildcards
 crfm-core = { path = "core", version = "0.1.0" }
 crfm-schedule = { path = "schedule", version = "0.1.0" }
