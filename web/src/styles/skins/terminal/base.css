@@ -16,7 +16,7 @@
   font-weight: 400 !important;
   border-radius: 0 !important;
 }
-:where(:root[data-skin="terminal"]) :is(button, select, input, textarea) {
+:where(:root[data-skin="terminal"]) :is(button, input) {
   font-family: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -27,7 +27,7 @@
 }
 
 /* ---------- buttons: default / hover / pressed / disabled ---------- */
-:where(:root[data-skin="terminal"]) :is(button, select) {
+:where(:root[data-skin="terminal"]) button {
   font-size: 13px;
   color: var(--t-ink);
   background: transparent;
@@ -35,7 +35,7 @@
   padding: 4px 12px;
   line-height: 1.3;
 }
-:where(:root[data-skin="terminal"]) :is(button, select):hover {
+:where(:root[data-skin="terminal"]) button:hover {
   background: var(--t-hover);
   border-color: var(--t-frame);
   color: var(--t-active);
@@ -51,7 +51,7 @@
   color: var(--t-dim);
   background: transparent;
 }
-:where(:root[data-skin="terminal"]) :is(button, select, input, a, [tabindex]):focus-visible {
+:where(:root[data-skin="terminal"]) :is(button, input, a, [tabindex]):focus-visible {
   outline: 1px solid var(--t-frame);
   outline-offset: 2px;
 }

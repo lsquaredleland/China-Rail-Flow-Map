@@ -14,9 +14,6 @@
   cursor: grab;
   transition: opacity 0.22s ease;
 }
-#map.switching {
-  opacity: 0.25;
-}
 #deckcv {
   transition: opacity 0.22s ease;
 }
@@ -336,20 +333,10 @@
   fill-opacity: 0.3;
   stroke: var(--ink);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) #legend .lg-dot {
-    fill: var(--ink);
-    fill-opacity: 1;
-    stroke: var(--ink);
-  }
-}
 :root[data-theme="dark"] #legend .lg-dot {
   fill: var(--ink);
   fill-opacity: 1;
   stroke: var(--ink);
-}
-:root[data-theme="light"] #legend .lg-dot {
-  fill-opacity: 0.3;
 }
 /* The page's closing text (the about line and the OSM attribution): one
    style, so the two read as one block. */

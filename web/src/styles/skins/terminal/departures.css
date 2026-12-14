@@ -200,14 +200,6 @@
 
 /* ---------- timetable dialog, page footer ---------- */
 :root[data-skin="terminal"] .tsm-backdrop {
-  --tsm-bg: var(--t-cell);
-  --tsm-ink: var(--t-ink);
-  --tsm-muted: var(--t-soft);
-  --tsm-faint: var(--t-dim);
-  --tsm-edge: var(--t-edge);
-  --tsm-code-conv: transparent;
-  --tsm-code-hs: transparent;
-  --tsm-code-ink: var(--t-cyan);
   --tsm-scrim: rgba(4, 6, 12, 0.72);
 }
 :root[data-skin="terminal"] .tsm-dialog {

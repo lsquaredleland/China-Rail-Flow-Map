@@ -201,9 +201,6 @@
   .tb-panel.open {
     display: flex;
   }
-  .tb-panel .spacer {
-    display: none;
-  }
   .toolbar .units[aria-label="Direction"] {
     flex: 1 1 0;
     min-width: 0;
@@ -235,9 +232,6 @@
   #depTable td {
     padding: 6px 8px;
   }
-  .hint {
-    display: none;
-  }
   .filter-pill {
     font-size: 11.5px;
   }
@@ -264,9 +258,6 @@
     text-shadow:
       0 0 3px var(--paper),
       0 0 3px var(--paper);
-  }
-  .stats:empty {
-    display: none;
   }
   /* The pill sits right after KEY (not centred): the scale bar at the right grows
      to ~130px at the phone default zoom and a centred pill ran into it. */

@@ -119,9 +119,6 @@ h1 .zh {
   align-items: center;
   flex-wrap: wrap;
 }
-.toolbar .spacer {
-  flex: 1;
-}
 /* ?fps=1 meter (lib/fpsMeter.ts) */
 #fpsMeter {
   position: fixed;
