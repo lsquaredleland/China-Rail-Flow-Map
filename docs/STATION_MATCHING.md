@@ -1,6 +1,6 @@
 # Station matching in the router (proposal, 2026-12-13)
 
-Status: **proposed**, not started. The first step toward retiring the older
+Status: **approved in part** (2026-12-13: commit the baseline and the timetable export; see DECISIONS). PRs 1 to 5 and 7 are byte-identical; 6 and 8 still need the owner. The first step toward retiring the older
 analyzer pipeline and toward a second country. Owner decisions are marked.
 
 ## Why
@@ -56,7 +56,7 @@ not a China change.
 | # | PR | Proof | Merge |
 |---|---|---|---|
 | 1 | commit the untracked station inputs (`station_resolution_cs.json`, the GTFS stop points); a missing station file fails the router | router outputs, pack-cmp | byte-identical |
-| 2 | frozen baseline in `data/baseline/`, loader, provenance | router outputs, pack-cmp | **owner: 4.3 MB in git** |
+| 2 | frozen baseline in `data/baseline/`, loader, provenance (owner approved 2026-12-13) | router outputs, pack-cmp | byte-identical |
 | 3 | router writes `stations.json`; atlas reads it | pack-cmp, e2e_mini | byte-identical |
 | 4 | `StationSource` layers and `[stations]` / `[baseline]` config | router outputs, `--dump-config`, pack-cmp | byte-identical |
 | 5 | OSM station stream, matcher, `derive` layer (off), `stationdiff` | router outputs, fixture tests | byte-identical |
