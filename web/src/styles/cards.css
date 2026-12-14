@@ -105,7 +105,6 @@
   outline: 2px solid var(--ink);
   outline-offset: -4px;
 }
-
 /* train card: band + class box + number */
 .mc-id {
   flex: none;
@@ -160,7 +159,6 @@
 .train-card.is-isolated .mc-id {
   border-right-color: var(--card-time);
 }
-
 /* placement: one reserved column in the map's top-right corner (#mapCards).
    Collapsed cards come first, then the filter bar, and the expanded city
    panel flows below them, so nothing covers anything. The legend, scale bar,
@@ -205,28 +203,6 @@
   min-height: 0;
   overflow-y: auto;
 }
-
-@media (max-width: 640px) {
-  .map-cards {
-    top: 10px;
-    right: 10px;
-    width: calc(100% - 20px);
-    max-height: calc(100% - 20px);
-  }
-  .mc-btn-t {
-    display: none;
-  }
-  .mc-btn {
-    padding: 0 14px;
-    font-size: 16px;
-  }
-  .mc-close {
-    width: 44px;
-  }
-  .map-cards #destPanel {
-    box-shadow: var(--shadow-pop);
-  }
-}
 @media (pointer: coarse) {
   .map-card {
     --mc-h: 44px;
@@ -236,7 +212,6 @@
     min-height: 44px;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .map-card,
   .map-cards,
@@ -245,7 +220,6 @@
     animation: none;
   }
 }
-
 /* ---------- the filter card ----------
    Same frame as the city and train cards: "FILTERED", each active filter
    as an outlined chip you tap to remove (the class boxed as on the train
@@ -300,4 +274,28 @@
 }
 .filter-clear-all {
   min-height: 0;
+}
+@media (max-width: 640px) {
+  .map-cards {
+    top: 10px;
+    right: 10px;
+    width: calc(100% - 20px);
+    max-height: calc(100% - 20px);
+  }
+  .mc-btn-t {
+    display: none;
+  }
+  .mc-btn {
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  .mc-close {
+    width: 44px;
+  }
+  .map-cards #destPanel {
+    box-shadow: var(--shadow-pop);
+  }
+  .filter-pill {
+    font-size: 11.5px;
+  }
 }

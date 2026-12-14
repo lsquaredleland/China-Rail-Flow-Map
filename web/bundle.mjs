@@ -140,17 +140,21 @@ for (const ph of ["/*__BUNDLE__*/", "/*__CSS__*/"]) {
 // in this order (later files win ties, so the mobile overrides come last),
 // minified like the JS so the source comments stay out of the served page.
 const CSS_ORDER = [
-  "theme.css",
+  "tokens.css",
   "base.css",
   "controls.css",
+  "header.css",
+  "toolbar.css",
   "map.css",
-  "panels.css",
+  "legend.css",
+  "tooltip.css",
+  "destination.css",
   "departures.css",
-  "modal.css",
+  "histograms.css",
+  "schedule.css",
   "timeline.css",
-  "overlays.css",
   "cards.css",
-  "responsive.css",
+  "footer.css",
 ];
 // The skin manifest (src/lib/skin/manifest.ts) and the pre-paint table
 // writer (prepaint.ts), bundled for Node and imported here.

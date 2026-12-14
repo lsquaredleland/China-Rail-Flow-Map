@@ -1,3 +1,7 @@
+/* Design tokens: the page palette and shadows, light and dark, as custom
+   properties every other file reads. Component palettes (--tl-*, --tsm-*,
+   --dep-*) sit with their component. A skin re-points these in its own
+   tokens file (styles/skins/<id>/tokens.css). */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
@@ -54,4 +58,3 @@
   --card-time: #f0b85a;
   --card-live: #f07a63;
 }
-/* The terminal skin's tokens and rules live in styles/skins/terminal, loaded only for that skin. */

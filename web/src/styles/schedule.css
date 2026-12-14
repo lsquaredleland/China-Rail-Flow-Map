@@ -1,6 +1,5 @@
-/* ---------- train schedule modal and its minimized HUD ----------
-   Colours are variables on the two roots so the dark theme is one block
-   instead of a ternary at every use. */
+/* The train timetable dialog (TrainScheduleModal, schedule/). Its own
+   colours are variables on the backdrop, so the dark theme is one block. */
 .tsm-backdrop {
   --tsm-scrim: rgba(0, 0, 0, 0.45);
   --tsm-on-ink: #fff;
@@ -8,7 +7,6 @@
 :root[data-theme="dark"] .tsm-backdrop {
   --tsm-leg-bg: rgba(200, 48, 42, 0.12);
 }
-
 .tsm-backdrop {
   position: fixed;
   inset: 0;
@@ -47,7 +45,6 @@
   color: var(--ink-soft);
   font-size: 13px;
 }
-
 .sg-head {
   display: flex;
   align-items: flex-start;
@@ -118,7 +115,6 @@
 .sg-win button:hover {
   background: var(--row-hover);
 }
-
 .sg-actions {
   display: flex;
   gap: 12px;
@@ -167,7 +163,6 @@
 .sg-kicker.is-red {
   color: var(--rust);
 }
-
 .sg-now {
   padding: 14px 18px 12px;
   background: var(--paper);
@@ -258,7 +253,6 @@
   font-size: 12px;
   font-weight: 600;
 }
-
 .sg-scroll {
   flex: 1 1 auto;
   min-height: 160px;
@@ -414,7 +408,6 @@
   font-size: 13px;
   color: var(--ink-soft);
 }
-
 @media (max-width: 640px) {
   .tsm-backdrop {
     padding: 8px;
