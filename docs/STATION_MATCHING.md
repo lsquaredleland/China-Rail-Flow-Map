@@ -1,0 +1,76 @@
+# Station matching in the router (proposal, 2026-12-13)
+
+Status: **proposed**, not started. The first step toward retiring the older
+analyzer pipeline and toward a second country. Owner decisions are marked.
+
+## Why
+
+The live pack build (`scripts/rebuild_pack.sh`: router, atlas, atlaspack, audit)
+still reads files only the older analyzer pipeline produced:
+
+| Artifact | Written by | Read by | In git |
+|---|---|---|---|
+| `data/osm_stations.json` (16,113 names) | nothing in the tree (a pre-port snapshot) | router `china.rs`, atlas `inputs.rs` | yes |
+| `data/station_resolution.json` (30 names) | `analyze-rs` per-train picks | router | yes |
+| `data/derived/cs_out/station_resolution.json` (11 names) | `analyze-rs --out-dir cs_out` | router | **no** |
+| `gtfs-2026-10-21/stops.txt` (1,955 stops) | `osm_export` | atlas station points | **no** (staging) |
+| `derived/pair_distances.json`, `pair_paths.json` (+ `cs_out`) | `analyze-rs --route`, `chainfill`, `paths` | router baseline | **no** |
+| `data/leg_overrides.json` | `legclass` | atlas | yes |
+
+Two problems follow. A fresh clone cannot rebuild the pack, because three inputs
+are untracked; and `china.rs` skips a missing station-resolution file silently,
+so station points change without an error. Freezing today's files is not enough
+on its own either: the first new 12306 station would have no point.
+
+## Design
+
+**Layered stations in the router**, highest precedence first:
+
+1. `data/station_fixes.json` (curated overrides)
+2. frozen chosen clusters (`station_resolution*.json`)
+3. frozen gazetteer (`osm_stations.json`)
+4. derived from the OSM stream: names absent from 1 to 3 only, off by default
+5. coordinates from the schedule source (GTFS stops)
+
+The router streams `railway=station|halt` nodes and ways with their name tags,
+ports the analyzer's name variants (as config), 3 km clusters (already
+`stations::cluster`) and per-train choice for multi-cluster names. It writes a
+`stations.json` that atlas reads instead of `osm_stations.json` and GTFS stops,
+so atlas holds no matching logic. A `stationdiff` tool lists every station whose
+point would move, by distance and legs per day.
+
+With layers 1 to 3 frozen and layer 4 restricted to unknown names, the outputs
+stay byte-identical. A full re-derivation would move some stations; measure it
+with `stationdiff` and `secdiff` before adopting any of it.
+
+**Baseline:** freeze it (option a): the four baseline files slimmed and
+brotli-compressed under `data/baseline/` with a provenance note, about 4.3 MB
+once in git. Add `[baseline] source = "frozen" | "none"`. About 85,000 of
+98,000 legs are keyed to the baseline today, so dropping it (option b) is a
+large map change: measure it (router run with `source = "none"`, `secdiff`
+against the committed pack) and treat it as calibration for a second country,
+not a China change.
+
+## PR sequence
+
+| # | PR | Proof | Merge |
+|---|---|---|---|
+| 1 | commit the untracked station inputs (`station_resolution_cs.json`, the GTFS stop points); a missing station file fails the router | router outputs, pack-cmp | byte-identical |
+| 2 | frozen baseline in `data/baseline/`, loader, provenance | router outputs, pack-cmp | **owner: 4.3 MB in git** |
+| 3 | router writes `stations.json`; atlas reads it | pack-cmp, e2e_mini | byte-identical |
+| 4 | `StationSource` layers and `[stations]` / `[baseline]` config | router outputs, `--dump-config`, pack-cmp | byte-identical |
+| 5 | OSM station stream, matcher, `derive` layer (off), `stationdiff` | router outputs, fixture tests | byte-identical |
+| 6 | turn on `derive = "unknown"` (4 unknown names today) | secdiff, audit | **owner: data change** |
+| 7 | delete `analyze-rs` main, `chainfill`, `paths`, `legclass`, `osm_export`, `analyze/src/graph.rs` (about 4,740 lines; net about -4,200) | `just check`, pack-cmp | byte-identical, after 1 to 3 |
+| 8 | measure dropping the baseline; post, do not merge | secdiff report | **owner decision** |
+
+After PR 7, `leg_overrides.json` and `pair_path_fixes.json` become curated data
+(no generator), as does the baseline.
+
+## Second country
+
+Inside PRs 3 to 5: the station layers including coordinates, optional station
+records on `crfm_schedule::Schedule`, `[baseline] source = "none"`. Later: a
+GTFS `ScheduleSource`, the class table as config, a per-country equivalent of
+`analyze/src/cn/` (gazetteer, English names, ferry, featured origins), its own
+goldens, and the client's China settings as config.

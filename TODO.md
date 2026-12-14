@@ -29,7 +29,9 @@ how the paper look renders.
 
 The first step toward retiring the older analyzer pipeline (`analyze-rs` main,
 `chainfill`, `paths`, `legclass`, `osm_export` and its separate rail graph, about
-7,000 to 9,000 lines) and toward a second country.
+4,740 lines; the rest of `analyze/src` is still used by atlas, audit and secdiff)
+and toward a second country. Design and PR sequence:
+[`docs/STATION_MATCHING.md`](docs/STATION_MATCHING.md).
 
 - Today the router still reads two analyzer outputs: the baseline geometry
   (`pair_paths.json`, `pair_distances.json`) and the station points

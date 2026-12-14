@@ -19,6 +19,7 @@ Start with [`../AGENTS.md`](../AGENTS.md) (how to work here) and [`DECISIONS.md`
 | Doc | What it covers |
 |---|---|
 | [`THIN_CLIENT.md`](THIN_CLIENT.md) | The pipeline / client split and what remains to move into the pipeline. |
+| [`STATION_MATCHING.md`](STATION_MATCHING.md) | Proposal: the router owns station matching, the baseline frozen; the PR sequence to retire the older analyzer pipeline. |
 | [`features.md`](features.md) | The feature backlog of October 2026. |
 | [`corridor-v3-report.md`](corridor-v3-report.md) | The corridor-v3 router evaluation (shipped 2026-10-23). |
 | [`research/`](research/) | Routing evidence behind the corridor router. |
