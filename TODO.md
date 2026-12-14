@@ -25,6 +25,26 @@ how the paper look renders.
    into modules, `clap` and `anyhow`, one schedule crate, the router config passed
    explicitly, typed coordinates, then the crate split.
 
+## Next: the router owns station matching (after wave 4)
+
+The first step toward retiring the older analyzer pipeline (`analyze-rs` main,
+`chainfill`, `paths`, `legclass`, `osm_export` and its separate rail graph, about
+7,000 to 9,000 lines) and toward a second country.
+
+- Today the router still reads two analyzer outputs: the baseline geometry
+  (`pair_paths.json`, `pair_distances.json`) and the station points
+  (`osm_stations.json`, `station_resolution.json`). Freezing them would break on
+  the first new 12306 station, so the matching has to move, not freeze.
+- The router resolves station names (or GTFS stop coordinates) to OSM station
+  nodes itself, with `data/station_fixes.json` as the curated overrides.
+- The baseline becomes optional: frozen for China, or dropped, with the re-routed
+  corridors shown section by section (`secdiff`) and approved as a data change.
+- Then the analyzer-only code goes.
+- A second country then needs: an OSM extract (`filter` is generic), a GTFS
+  `ScheduleSource` (one module in `pipeline/schedule`), per-country train
+  classes and special cases (today `analyze/src/cn/`), its own goldens, and the
+  client's China settings (class list, names, outline, start view) as config.
+
 ## Needs an owner decision
 
 - Branch protection on `main` (required checks, squash only).
@@ -33,8 +53,6 @@ how the paper look renders.
 - `data/README.md`, and deleting or archiving the six data files nothing reads
   (`bad_stations.json`, `china.poly`, `pairs_c.json`, `probes.txt`,
   `station_candidates.tsv`, `want_names.txt`).
-- Moving the remaining client-side facts into the pipeline (`docs/THIN_CLIENT.md`):
-  a ferry flag per section, section lengths, km always present. A pack swap.
 - Em dashes inside on-screen text.
 - Whether to stop committing `atlas-v2-*-tables.json.br` (used by tests and tools
   only; about 4 MB per pack rebuild in git history).
