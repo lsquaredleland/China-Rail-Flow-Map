@@ -1,7 +1,7 @@
 //! Calibration sampling, bridge selection and per-train inference: the
 //! glue between the candidates, the run-time model (`model`) and the
 //! decision policy (`decide`).
-use crate::config::{CalibrationConfig, DecideConfig};
+use crate::config::{CalibrationConfig, DecideConfig, ModelConfig};
 use crate::decide::{decide, Outcome};
 use crate::evidence::SvcCounts;
 use crate::graph::Snap;
@@ -18,6 +18,7 @@ pub fn calibration_samples(
     pair_idx: &HashMap<&Key, usize>,
     cands: &[Vec<Cand>],
     cfg: &CalibrationConfig,
+    mc: &ModelConfig,
 ) -> Vec<(usize, f64)> {
     legs.iter()
         .filter_map(|l| {
@@ -26,7 +27,7 @@ pub fn calibration_samples(
             let preds: Vec<f64> = cands[pi]
                 .iter()
                 .filter(|k| k.gap_km == 0.0)
-                .filter_map(|k| k.predict(l.class))
+                .filter_map(|k| k.predict(l.class, mc))
                 .collect();
             if preds.is_empty() {
                 return None;
@@ -47,6 +48,7 @@ pub fn needs_bridge(
     pair_legs: &HashMap<Key, Vec<usize>>,
     legs: &[Leg],
     cal: &Calibration,
+    mc: &ModelConfig,
 ) -> Vec<usize> {
     (0..pairs.len())
         .filter(|&pi| {
@@ -60,7 +62,7 @@ pub fn needs_bridge(
                 let l = &legs[li];
                 l.minutes.is_some_and(|m| {
                     cands[pi].iter().all(|k| {
-                        k.predict(l.class)
+                        k.predict(l.class, mc)
                             .is_none_or(|p| !cal.is_feasible(l.class, (m / p).ln()))
                     })
                 })
@@ -82,6 +84,10 @@ pub struct LegDecision {
 /// legs that have candidates, score each leg (run-time likelihood +
 /// length prior + demonstrated-corridor prior), run forward-backward per
 /// chain and decide each leg. Output is in train, then leg order.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
 pub fn infer(
     trains: &[Train],
     legs: &[Leg],
@@ -90,6 +96,7 @@ pub fn infer(
     svc: &[SvcCounts],
     cal: &Calibration,
     cfg: &DecideConfig,
+    mc: &ModelConfig,
 ) -> Vec<LegDecision> {
     let mut train_legs: Vec<Vec<usize>> = vec![Vec::new(); trains.len()];
     for (i, l) in legs.iter().enumerate() {
@@ -113,10 +120,10 @@ pub fn infer(
                         let pi = pair_idx[&l.key];
                         let gidx = model::class_group(l.class);
                         let compat: Vec<u32> = svc[pi].0.iter().map(|x| x[gidx]).collect();
-                        let sp = model::service_logprior(&compat, svc[pi].1[gidx]);
+                        let sp = model::service_logprior(&compat, svc[pi].1[gidx], mc);
                         let emit = match l.minutes {
-                            Some(m) => model::emissions(cal, pc, l.class, m),
-                            None => model::shape_priors(pc),
+                            Some(m) => model::emissions(cal, pc, l.class, m, mc),
+                            None => model::shape_priors(pc, mc),
                         };
                         let emit: Vec<f64> = emit.iter().zip(&sp).map(|(e, p)| e + p).collect();
                         let t = &trains[l.train];
@@ -128,7 +135,7 @@ pub fn infer(
                         }
                     })
                     .collect();
-                let posts = model::posteriors(&obs);
+                let posts = model::posteriors(&obs, mc);
                 for (k, &li) in chain.iter().enumerate() {
                     let post = posts[k].clone();
                     let d = decide(&obs[k], &post, cfg);

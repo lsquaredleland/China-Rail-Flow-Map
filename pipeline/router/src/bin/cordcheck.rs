@@ -4,8 +4,9 @@
 // geometries (production pair_paths, router leg paths) feed it.
 // Usage: cordcheck --atlas <v1.json> --origin <zh> --at <lon,lat>
 //                  [--radius <km>] [--project <dir>] [--legs <leg_paths.json>]
+use corridor_router::china;
+use corridor_router::config::NetworkConfig;
 use corridor_router::graph::{self, hav, FineIndex, Graph, LatLon};
-use corridor_router::{china, config};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -179,7 +180,7 @@ fn main() {
         },
         PathBuf::from,
     );
-    let g: Graph = graph::build(&osm_path, &config::get().network);
+    let g: Graph = graph::build(&osm_path, &NetworkConfig::default());
     let fine = FineIndex::new(&g);
     let mut node_sets: Vec<HashSet<u32>> = Vec::new();
     for (si, n, pts) in &near {

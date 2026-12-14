@@ -20,12 +20,6 @@ pub use crate::classes::{class_group, class_index, class_metric, CLASS_NAMES, NC
 use crate::classes::{CAP, CONVENTIONAL};
 use crate::config::ModelConfig;
 
-/// The run-time model parameters (`Config::model`) of the installed
-/// configuration; see `config` for defaults and the CV3_* overrides.
-pub fn params() -> &'static ModelConfig {
-    &crate::config::get().model
-}
-
 /// Speed (km/h) reachable `d_km` from a standstill at rate `accel` m/s^2.
 fn brake_curve_kmh(d_km: f64, accel: f64) -> f64 {
     3.6 * (2.0 * accel * d_km * 1000.0).sqrt()
@@ -39,9 +33,9 @@ const GRID_STEP: f64 = 0.005;
 /// Demonstrated-corridor log-prior for one leg: `compat[k]` stopping
 /// services of the leg's routing group between the same two stations
 /// fit candidate k (all their intermediate stops lie on it) out of `n`
-/// such services. Laplace-smoothed rate, weighted by CV3_SERVICE_PRIOR.
-pub fn service_logprior(compat: &[u32], n: u32) -> Vec<f64> {
-    let w = params().service_prior;
+/// such services. Laplace-smoothed rate, weighted by `mc.service_prior`.
+pub fn service_logprior(compat: &[u32], n: u32, mc: &ModelConfig) -> Vec<f64> {
+    let w = mc.service_prior;
     compat
         .iter()
         .map(|&k| w * ((f64::from(k) + 1.0) / (f64::from(n) + 2.0)).ln())
@@ -52,10 +46,9 @@ pub fn service_logprior(compat: &[u32], n: u32) -> Vec<f64> {
 /// intermediate station (braking + re-accelerating from a typical
 /// cruising speed), plus the fixed overhead. Used to turn a stopping
 /// A->B->C run into an equivalent nonstop A->C time.
-pub fn stop_loss_min(c: usize) -> f64 {
-    let p = params();
+pub fn stop_loss_min(c: usize, mc: &ModelConfig) -> f64 {
     let v = CAP[c].min(300.0) / 3.6;
-    v / p.accel / 60.0 + p.overhead
+    v / mc.accel / 60.0 + mc.overhead
 }
 
 /// A candidate corridor for one unordered station pair, stored in
@@ -86,8 +79,8 @@ pub struct Cand {
 impl Cand {
     /// Measure a node path on the graph. Consecutive nodes that are not
     /// adjacent are a gap jump (bridged geometry).
-    pub fn measure(g: &Graph, nodes: Vec<u32>, source: &str) -> Cand {
-        let accel = params().accel;
+    pub fn measure(g: &Graph, nodes: Vec<u32>, source: &str, mc: &ModelConfig) -> Cand {
+        let accel = mc.accel;
         // pass 1: per-step length, edge (None = gap jump)
         let steps: Vec<(f64, Option<&crate::graph::Edge>)> = nodes
             .windows(2)
@@ -128,7 +121,7 @@ impl Cand {
                 None => {
                     gap_km += d;
                     gaps_at.push(i);
-                    params().gap_kmh
+                    mc.gap_kmh
                 }
             };
             for (c, r) in run.iter_mut().enumerate() {
@@ -137,7 +130,7 @@ impl Cand {
         }
         if ferry {
             for r in &mut run {
-                *r += params().ferry_handling_min;
+                *r += mc.ferry_handling_min;
             }
         }
         let mut lines: Vec<(u32, String, f64)> = by_line
@@ -150,13 +143,8 @@ impl Cand {
         lines.truncate(3);
         let (head_start, head_end) = end_bearings(g, &nodes);
         let pts: Vec<[f64; 2]> = nodes.iter().map(|&i| g.coords[i as usize]).collect();
-        let reversals = inner_reversals(
-            &nodes,
-            &pts,
-            &g.at_station,
-            &gaps_at,
-            params().inner_reversal_km,
-        );
+        let reversals =
+            inner_reversals(&nodes, &pts, &g.at_station, &gaps_at, mc.inner_reversal_km);
         Cand {
             nodes,
             km,
@@ -175,11 +163,11 @@ impl Cand {
 
     /// Predicted scheduled-free minutes for class `c`, or None when the
     /// class cannot use this corridor.
-    pub fn predict(&self, c: usize) -> Option<f64> {
-        if CONVENTIONAL[c] && self.hsr_km > params().conv_hsr_km {
+    pub fn predict(&self, c: usize, mc: &ModelConfig) -> Option<f64> {
+        if CONVENTIONAL[c] && self.hsr_km > mc.conv_hsr_km {
             return None;
         }
-        Some(self.run_min[c] + params().overhead)
+        Some(self.run_min[c] + mc.overhead)
     }
 }
 
@@ -447,14 +435,14 @@ impl Calibration {
     }
 
     /// Learned log density of x; on the slow side of the median it never
-    /// falls faster than an exponential tail of scale CV3_TAIL_TAU
+    /// falls faster than an exponential tail of scale `mc.tail_tau`
     /// (running slow is weak evidence, running fast is strong).
-    pub fn loglik(&self, c: usize, x: f64) -> f64 {
+    pub fn loglik(&self, c: usize, x: f64, mc: &ModelConfig) -> f64 {
         if x < self.x_min[c] {
-            return params().infeasible_loglik;
+            return mc.infeasible_loglik;
         }
         let base = self.grid_logpdf(c, x);
-        let tau = params().tail_tau;
+        let tau = mc.tail_tau;
         if tau > 0.0 && x > self.median[c] {
             base.max(self.med_logpdf[c] - (x - self.median[c]) / tau)
         } else {
@@ -469,26 +457,32 @@ impl Calibration {
 
 /// Shape log-prior of each candidate, timetable-free: length prior per
 /// ln(length / shortest) plus the inner-reversal penalty per turn-back.
-pub fn shape_priors(cands: &[Cand]) -> Vec<f64> {
+pub fn shape_priors(cands: &[Cand], mc: &ModelConfig) -> Vec<f64> {
     let kmin = cands.iter().map(|k| k.km).fold(f64::INFINITY, f64::min);
     cands
         .iter()
         .map(|k| {
-            -params().length_prior * (k.km / kmin).ln()
-                - params().inner_reversal_penalty * f64::from(k.reversals)
+            -mc.length_prior * (k.km / kmin).ln()
+                - mc.inner_reversal_penalty * f64::from(k.reversals)
         })
         .collect()
 }
 
 /// Emission log-score of each candidate for one leg (scheduled minutes
 /// `m`, class `c`): learned run-time likelihood + shape prior.
-pub fn emissions(cal: &Calibration, cands: &[Cand], c: usize, m: f64) -> Vec<f64> {
+pub fn emissions(
+    cal: &Calibration,
+    cands: &[Cand],
+    c: usize,
+    m: f64,
+    mc: &ModelConfig,
+) -> Vec<f64> {
     cands
         .iter()
-        .zip(shape_priors(cands))
-        .map(|(k, prior)| match k.predict(c) {
-            Some(p) if p > 0.0 && m > 0.0 => cal.loglik(c, (m / p).ln()) + prior,
-            _ => params().infeasible_loglik * 2.0,
+        .zip(shape_priors(cands, mc))
+        .map(|(k, prior)| match k.predict(c, mc) {
+            Some(p) if p > 0.0 && m > 0.0 => cal.loglik(c, (m / p).ln(), mc) + prior,
+            _ => mc.infeasible_loglik * 2.0,
         })
         .collect()
 }
@@ -529,8 +523,8 @@ fn log_sum_exp(v: &[f64]) -> f64 {
     m + v.iter().map(|x| (x - m).exp()).sum::<f64>().ln()
 }
 
-fn transition(a: &LegObs, ka: usize, b: &LegObs, kb: usize) -> f64 {
-    if a.dwell_end >= params().reversal_dwell_min {
+fn transition(a: &LegObs, ka: usize, b: &LegObs, kb: usize, mc: &ModelConfig) -> f64 {
+    if a.dwell_end >= mc.reversal_dwell_min {
         return 0.0;
     }
     let hin = heading_in(&a.cands[ka], a.forward);
@@ -538,7 +532,7 @@ fn transition(a: &LegObs, ka: usize, b: &LegObs, kb: usize) -> f64 {
     let diff = (hin - hout).rem_euclid(360.0);
     let diff = diff.min(360.0 - diff);
     if diff > 150.0 {
-        -params().reversal_penalty
+        -mc.reversal_penalty
     } else {
         0.0
     }
@@ -546,7 +540,7 @@ fn transition(a: &LegObs, ka: usize, b: &LegObs, kb: usize) -> f64 {
 
 /// Forward-backward over a chain of consecutive legs; returns each leg's
 /// posterior probability per candidate.
-pub fn posteriors(chain: &[LegObs]) -> Vec<Vec<f64>> {
+pub fn posteriors(chain: &[LegObs], mc: &ModelConfig) -> Vec<Vec<f64>> {
     let n = chain.len();
     if n == 0 {
         return Vec::new();
@@ -557,7 +551,7 @@ pub fn posteriors(chain: &[LegObs]) -> Vec<Vec<f64>> {
         let row: Vec<f64> = (0..chain[i].emit.len())
             .map(|kb| {
                 let terms: Vec<f64> = (0..chain[i - 1].emit.len())
-                    .map(|ka| fwd[i - 1][ka] + transition(&chain[i - 1], ka, &chain[i], kb))
+                    .map(|ka| fwd[i - 1][ka] + transition(&chain[i - 1], ka, &chain[i], kb, mc))
                     .collect();
                 log_sum_exp(&terms) + chain[i].emit[kb]
             })
@@ -571,7 +565,7 @@ pub fn posteriors(chain: &[LegObs]) -> Vec<Vec<f64>> {
             .map(|ka| {
                 let terms: Vec<f64> = (0..chain[i + 1].emit.len())
                     .map(|kb| {
-                        transition(&chain[i], ka, &chain[i + 1], kb)
+                        transition(&chain[i], ka, &chain[i + 1], kb, mc)
                             + chain[i + 1].emit[kb]
                             + bwd[i + 1][kb]
                     })
@@ -662,7 +656,7 @@ mod tests {
                 dwell_end: 0,
             },
         ];
-        let p = posteriors(&chain);
+        let p = posteriors(&chain, &ModelConfig::default());
         assert!((p[0].iter().sum::<f64>() - 1.0).abs() < 1e-9);
         assert!(p[0][0] > 0.95);
         assert!((p[1][0] - 1.0).abs() < 1e-9);
@@ -689,9 +683,9 @@ mod tests {
                 },
             ]
         };
-        let short = posteriors(&mk(2));
+        let short = posteriors(&mk(2), &ModelConfig::default());
         assert!(short[1][1] > 0.95);
-        let long = posteriors(&mk(10));
+        let long = posteriors(&mk(10), &ModelConfig::default());
         assert!((long[1][0] - 0.5).abs() < 1e-9);
     }
 
@@ -699,7 +693,58 @@ mod tests {
     fn conventional_barred_from_hsr() {
         let mut k = cand(300.0, 80.0, 0.0, 0.0);
         k.hsr_km = 250.0;
-        assert!(k.predict(class_index("G")).is_some());
-        assert!(k.predict(class_index("Z")).is_none());
+        let mc = ModelConfig::default();
+        assert!(k.predict(class_index("G"), &mc).is_some());
+        assert!(k.predict(class_index("Z"), &mc).is_none());
+    }
+
+    #[test]
+    fn two_model_configs_in_one_process() {
+        // no global config: each call sees only the config it is given
+        let base = ModelConfig::default();
+        let other = ModelConfig {
+            overhead: base.overhead + 5.0,
+            conv_hsr_km: 300.0,
+            inner_reversal_penalty: 3.0,
+            reversal_dwell_min: 0,
+            ..ModelConfig::default()
+        };
+        let mut k = cand(300.0, 80.0, 0.0, 0.0);
+        k.hsr_km = 250.0;
+        let g = class_index("G");
+        let z = class_index("Z");
+        assert_eq!(k.predict(g, &base), Some(80.0 + base.overhead));
+        assert_eq!(k.predict(g, &other), Some(85.0 + base.overhead));
+        assert!(k.predict(z, &base).is_none());
+        assert!(k.predict(z, &other).is_some());
+        // the inner-reversal penalty enters the shape prior per turn-back
+        k.reversals = 2;
+        let flat = cand(300.0, 80.0, 0.0, 0.0);
+        let cs = [flat, k];
+        assert_eq!(
+            shape_priors(&cs, &base)[1],
+            -base.inner_reversal_penalty * 2.0
+        );
+        assert_eq!(shape_priors(&cs, &other)[1], -6.0);
+        // a reversal on a 2-minute dwell: penalised under one config, not
+        // under one that treats every dwell as long enough to turn
+        let c1 = vec![cand(10.0, 10.0, 90.0, 90.0)];
+        let c2 = vec![cand(10.0, 10.0, 270.0, 270.0), cand(10.0, 10.0, 90.0, 90.0)];
+        let chain = [
+            LegObs {
+                cands: &c1,
+                forward: true,
+                emit: vec![0.0],
+                dwell_end: 2,
+            },
+            LegObs {
+                cands: &c2,
+                forward: true,
+                emit: vec![0.0, 0.0],
+                dwell_end: 0,
+            },
+        ];
+        assert!(posteriors(&chain, &base)[1][1] > 0.95);
+        assert!((posteriors(&chain, &other)[1][0] - 0.5).abs() < 1e-9);
     }
 }

@@ -1,7 +1,7 @@
 //! Candidate corridors per station pair: fastest per class group present,
 //! shortest, penalty-diversified alternatives, plus the baseline geometry.
 use crate::classes::CLASS_NAMES;
-use crate::config::CandidateConfig;
+use crate::config::{CandidateConfig, ModelConfig};
 use crate::graph::{route, Buffers, FineIndex, Graph, Metric, Snap};
 use crate::legs::PairInfo;
 use crate::model::{self, Cand, Shape};
@@ -21,6 +21,7 @@ pub fn gen_candidates(
     sb: &Snap,
     base: Option<&(String, Vec<Vec<u64>>)>,
     cfg: &CandidateConfig,
+    mc: &ModelConfig,
 ) -> Vec<Cand> {
     let mut cands: Vec<Cand> = Vec::new();
     let mut sets: Vec<Shape> = Vec::new();
@@ -65,7 +66,7 @@ pub fn gen_candidates(
             time_cap
         };
         if let Some((_, path)) = route(g, buf, sa, sb, p.pb, *m, &no_pen, cap) {
-            accept(Cand::measure(g, path, name), &mut cands, &mut sets);
+            accept(Cand::measure(g, path, name, mc), &mut cands, &mut sets);
         }
     }
     // penalty-diversified alternatives under the dominant class's metric
@@ -89,7 +90,7 @@ pub fn gen_candidates(
         let before = cands.len();
         if let Some((_, path)) = route(g, buf, sa, sb, p.pb, dm, &pen, time_cap * 2.0) {
             accept(
-                Cand::measure(g, path, &format!("alt-{}", r + 1)),
+                Cand::measure(g, path, &format!("alt-{}", r + 1), mc),
                 &mut cands,
                 &mut sets,
             );
@@ -115,7 +116,7 @@ pub fn gen_candidates(
             }
         }
         if ok && nodes.len() >= 2 {
-            let mut bc = Cand::measure(g, nodes, "production");
+            let mut bc = Cand::measure(g, nodes, "production", mc);
             bc.is_base = true;
             let sh = Shape::of(g, &bc);
             let same = sets.iter().position(|s| {

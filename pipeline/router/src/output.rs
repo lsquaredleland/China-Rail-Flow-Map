@@ -13,6 +13,7 @@
 //! part of the contract (the gate `cmp`s them against the committed run).
 use crate::baseline::BasePaths;
 use crate::classes::{CLASS_NAMES, NCLASS};
+use crate::config::ModelConfig;
 use crate::graph::{self, hav, Graph, LatLon};
 use crate::infer::LegDecision;
 use crate::legs::{Key, Leg, PairInfo};
@@ -70,6 +71,7 @@ pub fn write_legs(
     pair_idx: &HashMap<&Key, usize>,
     decisions: &[LegDecision],
     drawn: &HashMap<(usize, usize), Cand>,
+    mc: &ModelConfig,
 ) -> LegStats {
     let mut counts: BTreeMap<&str, usize> = Default::default();
     let mut leg_rows: Vec<String> = Vec::with_capacity(decisions.len());
@@ -87,7 +89,7 @@ pub fn write_legs(
                     let k = &cands[pi][i];
                     json!({
                         "cand": i, "source": k.source, "km": r1(k.km),
-                        "pred_min": k.predict(l.class).map(r1),
+                        "pred_min": k.predict(l.class, mc).map(r1),
                         "post": d.post.get(i).map(|p| (p * 1000.0).round() / 1000.0),
                         "lines": k.lines.iter().map(|x| &x.0).collect::<Vec<_>>(),
                     })
@@ -170,7 +172,7 @@ pub fn write_pair_paths_canonical(
 }
 
 /// candidates.json.
-pub fn write_candidates(out: &Path, pairs: &[PairInfo], cands: &[Vec<Cand>]) {
+pub fn write_candidates(out: &Path, pairs: &[PairInfo], cands: &[Vec<Cand>], mc: &ModelConfig) {
     let cand_rows: Vec<Value> = pairs
         .iter()
         .zip(cands)
@@ -182,7 +184,7 @@ pub fn write_candidates(out: &Path, pairs: &[PairInfo], cands: &[Vec<Cand>]) {
                     "source": k.source, "km": r1(k.km), "gap_km": r1(k.gap_km),
                     "hsr_km": r1(k.hsr_km), "production": k.is_base,
                     "lines": k.lines.iter().map(|x| json!([x.0, r1(x.1)])).collect::<Vec<_>>(),
-                    "pred_min": (0..NCLASS).map(|c| k.predict(c).map(r1)).collect::<Vec<_>>(),
+                    "pred_min": (0..NCLASS).map(|c| k.predict(c, mc).map(r1)).collect::<Vec<_>>(),
                 })).collect::<Vec<_>>(),
             })
         })
