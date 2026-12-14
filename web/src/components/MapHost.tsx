@@ -86,24 +86,31 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
     window.__draw = () => M.render();
   }, [M]);
 
-  // The canvas labels' web font (style.font.load; none for paper): the browser
+  // The canvas labels' web fonts (style.font.load; none for paper): the browser
   // fetches a face only once text uses it, and canvas text does not wait for
-  // it, so ask for it and redraw (re-measuring every label) once it is in.
+  // it, so ask for them and redraw (re-measuring every label) once they are in.
+  // Faces the list cannot name ahead (the CJK fallback's unicode-range slices,
+  // fetched when CJK text first draws) arrive later: re-measure on every
+  // finished font load too, or a label keeps the width of the fallback face.
   const fontLoad = props.style.font.load;
   useEffect(() => {
     if (fontLoad.length === 0 || typeof document === "undefined" || !document.fonts) return;
+    const fonts = document.fonts;
     let live = true;
-    Promise.all(fontLoad.map((f) => document.fonts.load(f)))
-      .then(() => {
-        if (!live) return;
-        M.S.current.labelWidthCache.clear();
-        M.render();
-      })
+    const remeasure = () => {
+      if (!live) return;
+      M.S.current.labelWidthCache.clear();
+      M.render();
+    };
+    Promise.all(fontLoad.map((f) => fonts.load(f)))
+      .then(remeasure)
       .catch(() => {
         // The fallback face stays; nothing to redo.
       });
+    fonts.addEventListener("loadingdone", remeasure);
     return () => {
       live = false;
+      fonts.removeEventListener("loadingdone", remeasure);
     };
   }, [M, fontLoad]);
 
