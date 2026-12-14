@@ -17,6 +17,7 @@ crfm-schedule.workspace = true
 libm.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 # Reference reader: tests check our hand-written files against it.
 safetensors = "0.8"
 

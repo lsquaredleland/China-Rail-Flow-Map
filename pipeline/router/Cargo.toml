@@ -14,5 +14,8 @@ crfm-core.workspace = true
 crfm-schedule.workspace = true
 toml = { version = "1", default-features = false, features = ["parse", "serde", "display"] }
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
