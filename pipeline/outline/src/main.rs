@@ -1,6 +1,8 @@
 // Extract China, Taiwan, Hainan, and South China Sea boundary geometry from the OSM PBF.
 // Chains member ways into closed rings + open lines, Douglas-Peucker simplifies at ~1 km (0.009 deg),
 // and writes Google-polyline-encoded geometry at 1e4 precision to china-outline.json.
+#![warn(clippy::iter_over_hash_type)] // byte-identical output: never loop over a hash container
+
 use crfm_core::geo::LonLat;
 use crfm_core::polyline::encode_lonlat;
 use osmpbf::{Element, ElementReader, RelMemberType};
@@ -168,8 +170,13 @@ fn chain(
     way_refs: &HashMap<i64, Vec<i64>>,
     coords: &HashMap<i64, [f64; 2]>,
 ) -> Vec<Vec<[f64; 2]>> {
+    // Walk the ways in id order, never in hash order: the start way decides where each
+    // chain (and so each ring) begins, and the push order below decides which neighbour
+    // a junction picks. Both feed Douglas-Peucker, so hash order changed the output.
+    let mut ids: Vec<i64> = way_ids.iter().copied().collect();
+    ids.sort_unstable();
     let mut by_end: HashMap<i64, Vec<i64>> = HashMap::new();
-    for id in way_ids {
+    for id in &ids {
         if let Some(refs) = way_refs.get(id) {
             if refs.len() >= 2 {
                 by_end.entry(refs[0]).or_default().push(*id);
@@ -179,7 +186,7 @@ fn chain(
     }
     let mut used: HashSet<i64> = HashSet::new();
     let mut chains: Vec<Vec<i64>> = Vec::new();
-    for id in way_ids {
+    for id in &ids {
         if used.contains(id) {
             continue;
         }
@@ -488,4 +495,63 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         txt.len() as f64 / 1024.0
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A synthetic boundary: an open line of 12 ways (node ids 0..=12) and a closed ring of
+    /// 6 ways (nodes 100..=105). Each node sits at (id, id).
+    type WayRefs = HashMap<i64, Vec<i64>>;
+    type Coords = HashMap<i64, [f64; 2]>;
+
+    fn fixture() -> (Vec<i64>, WayRefs, Coords) {
+        let mut way_refs = HashMap::new();
+        let mut ids = Vec::new();
+        for w in 0..12i64 {
+            // Alternate directions so chaining has to reverse some ways.
+            let refs = if w % 2 == 0 {
+                vec![w, w + 1]
+            } else {
+                vec![w + 1, w]
+            };
+            way_refs.insert(1000 + w, refs);
+            ids.push(1000 + w);
+        }
+        for w in 0..6i64 {
+            way_refs.insert(2000 + w, vec![100 + w, 100 + (w + 1) % 6]);
+            ids.push(2000 + w);
+        }
+        let coords = (0..=12i64)
+            .chain(100..=105)
+            .map(|n| (n, [n as f64, n as f64]))
+            .collect();
+        (ids, way_refs, coords)
+    }
+
+    /// The chaining result must not depend on the hash order of its input set: build the
+    /// set many times (each `HashSet` gets its own random hasher keys) and in different
+    /// insertion orders, then chain and snap, and compare with the first result.
+    #[test]
+    fn chain_and_snap_are_independent_of_hash_order() {
+        let (ids, way_refs, coords) = fixture();
+        let run = |order: &[i64]| {
+            let set: HashSet<i64> = order.iter().copied().collect();
+            snap_chains(chain(&set, &way_refs, &coords), 5.0)
+        };
+        let first = run(&ids);
+        let mut rev = ids.clone();
+        rev.reverse();
+        for k in 0..64 {
+            let order = if k % 2 == 0 { &ids } else { &rev };
+            assert_eq!(run(order), first, "run {k} differs");
+        }
+        // And the result is the expected shape: one ring (6 ways), one line (12 ways).
+        let (rings, lines) = first;
+        assert_eq!(rings.len(), 1);
+        assert_eq!(rings[0].len(), 7);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].len(), 13);
+    }
 }

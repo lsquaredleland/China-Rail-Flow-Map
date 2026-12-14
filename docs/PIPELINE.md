@@ -379,6 +379,11 @@ goldens gate. None of that reads the build's final aggregation.
 **Verify against the goldens (§7) before trusting any rebuild.** The country outline comes from the
 `outline` crate (`pipeline/outline`) → `china-outline.json`. (The old `flowmap` / `flowstations`
 binaries no longer exist in this repo.)
+Run it from the repo root as `pipeline/target/release/outline [<pbf> [<out.json>]]` (defaults:
+`data/osm/china-latest.osm.pbf` and `$CRFM_OUTPUT_DIR/china-outline.json`, i.e. `output/`). It is
+deterministic: the same extract gives the same bytes, because ways are chained in way-id order,
+never in hash order (before 2026-12-13 the ring start points, and so the simplified point counts,
+varied run to run). The crate warns on `clippy::iter_over_hash_type` to keep it that way.
 
 
 ### Step 7: the corridor-routing fix (§4) as a STAGED rebuild
