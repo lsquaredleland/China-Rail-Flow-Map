@@ -9,7 +9,10 @@ recipe, especially step 5)** and **§7 (the goldens)**. Binaries:
 `pipeline/filter` (main, `probe`), `pipeline/router`
 (main, `cordcheck`, `splitcheck`) and `pipeline/outline` (main), over
 `pipeline/core` (`crfm-core`: the polyline codec and the `LatLon` / `LonLat`
-coordinate types they share).
+coordinate types they share). Every program prints its flags, positionals,
+environment variables and defaults with `--help` (`clap`), and stops with
+an error naming the file when an input is missing or unparsable (exit 1; a
+bad argument exits 2; `audit` keeps exit 1 for a failed gate).
 
 Engineering rules:
 
