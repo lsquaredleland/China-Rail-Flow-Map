@@ -47,6 +47,24 @@ and toward a second country. Design and PR sequence:
   classes and special cases (today `analyze/src/cn/`), its own goldens, and the
   client's China settings (class list, names, outline, start view) as config.
 
+## Performance
+
+- **First paint is over budget: 1.96 MB brotli against M16's 1.1 MB**
+  (`docs/THIN_CLIENT.md`). Shared 1,376 KB + out-map 549 KB + outline 32 KB. It
+  was 1.23 MB before #212, whose full-precision track lengths (`sec_cum`,
+  `thr_cum`) added about 730 KB. Fix: move the lengths into a file loaded with
+  the timeline (only the animation reads them), then add a first-paint size
+  check next to the JS build budget.
+- The `docs/THIN_CLIENT.md` plan: T1 manifest and pack id; the rest of T2
+  (romanised names, `pStart`, `boardAbs`, `firstVisit`) and T3; T4 the binary
+  columnar pack (JS heap estimated 25 to 30 MB of typed arrays against about
+  175 MB of JSON objects); T6b per-origin files or range requests.
+- Budgets to hold: M15 JS heap after both directions at most 60 MB (owner
+  question 9: confirm on a real phone), M16 first paint at most 1.1 MB, deck
+  chunk at most 300 KB (240.8 KB now).
+- Checks: skip the atlas stage when its inputs are unchanged (cache its output
+  keyed by inputs and binary).
+
 ## Needs an owner decision
 
 - Branch protection on `main` (required checks, squash only).
