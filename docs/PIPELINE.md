@@ -5,7 +5,8 @@
 How the data pack in `web/public/assets/` is built from OpenStreetMap and a
 timetable, and how to check a rebuild. The maintained parts are **§3 (the
 recipe, especially step 5)** and **§7 (the goldens)**. Binaries:
-`pipeline/analyze/src/bin/{atlas,atlaspack,audit,secdiff}.rs`,
+`pipeline/analyze/src/bin/{atlas,atlaspack,audit}.rs`,
+`pipeline/pack/src/bin/secdiff.rs`,
 `pipeline/filter` (main, `probe`), `pipeline/router`
 (main, `cordcheck`, `splitcheck`) and `pipeline/outline` (main), over
 `pipeline/core` (`crfm-core`: the polyline codec and the `LatLon` / `LonLat`
@@ -289,7 +290,7 @@ unset), and a timetables build is unchanged byte for byte.
   build). The 12306 pack's baseline is kept as a reference in
   `docs/history/goldens-12306fix.reference.json` (not gated in CI).
 
-**Pack format `fmt: 6`** (`pack::DATA_FMT` in `pipeline/analyze/src/pack.rs`; every one of shared / out-map / in-map /
+**Pack format `fmt: 6`** (`pack::DATA_FMT` in `pipeline/pack/src/pack.rs`; every one of shared / out-map / in-map /
 out-tables / in-tables carries `fmt: 6`; the client refuses anything else.
 Documented in the `atlaspack.rs` header; 5 = 4 plus renumbered sections, delta
 map flows and per-train paths, O15 + O6; 6 = 5 plus station throats in the
@@ -375,15 +376,44 @@ largest changes, changed per-train paths and schedules). The CI `pack-diff` job
 runs it on PRs that change `web/public/assets/atlas-v2-*.json.br` and posts the
 result as a PR comment (updated in place; skipped when the pack is unchanged).
 
-**`analyze` crate layout.** `atlas` (builder), `atlaspack` (packer) and
+**Crate layout.** The pack build is three crates over the two leaves
+(`crfm-core`: polyline codec, coordinate types; `crfm-schedule`: the schedule
+loaders). No cycles: `core` and `schedule` depend on nothing in the
+workspace, `pack` only on `core`, `cn` on `pack` (the ferry is a
+`facts::Crossing`) and `schedule`, and `analyze` on all of them; only
+`analyze` uses `cn`.
+
+| Crate | Holds | Bins |
+|---|---|---|
+| `pipeline/pack` (`crfm-pack`) | The pack format: `pack` (`DATA_FMT`, the readers, flow-row and table expansion), `columns` (the safetensors table columns), `provenance` (hash, pipeline tree, `shared.about`), `facts` (the client-matching geometry facts), `packdiff` (secdiff's engine). No country data, nothing from the atlas build. | `secdiff` |
+| `pipeline/cn` (`crfm-cn`) | China: the city gazetteer and its corrections (`gazetteer`), English names (`station_en`), train-class letters (`classes`), the Qiongzhou Strait ferry (`ferry`), featured origins, the timetable source and the dated input file names (`files`). | none |
+| `pipeline/analyze` (`analyze-rs`) | The atlas build and the audit, and the `Country` seam (`country.rs`) through which both reach the country's data. | `atlas`, `atlaspack`, `audit` |
+
+`atlaspack` stays in `analyze`: it fills the pack from the v1 atlas with the
+country's classes, ferry and timetable source and with `entries` (the motion
+model the audit recomputes), so in `pack` it would pull the country and the
+build into the format crate. `secdiff` only reads packs and atlases, so it is
+`pack`'s bin.
+
+**The country seam.** `analyze::country::Country` is a trait of exactly what
+the build, the packer and the audit ask of a country: `city_of`,
+`city_point_override`, `station_en`, `class_idx`, `class_buckets`,
+`featured_origins`, `ferry`, `timetable_source`, `stations_file` and
+`osm_extract`. `China` implements it by forwarding to `crfm-cn`, and
+`analyze/src/country.rs` is the only file that names `crfm_cn`. Each `main`
+picks the country (`&China`) and passes it down: `inputs::load(country)`
+keeps it in `Inputs::country` for the atlas stages and the full audit, the
+`Interner` keeps it for station names and class buckets, and the pack-only
+audit checks and `entries::from_pack` take it as an argument. A second
+country adds its own data crate and one `impl Country`.
+
+**`analyze` layout.** `atlas` (builder), `atlaspack` (packer) and
 `audit` share the library in `pipeline/analyze/src/`: `inputs` (env-driven
 recipe paths, loaded once), `legs` (pair paths, router leg paths, overrides,
 leg resolution, `dijkstra_chain`), `osm` (node coordinates, way classes),
-`timetable`, `geo`, `polyline`, `names`, `model`, `chains`. Everything China-
-or 12306-specific is under `cn/`: the city gazetteer and its corrections
-(`cn::gazetteer`), English names (`cn::station_en`), train-class letters
-(`cn::classes`) and the dated input file names (`cn::files`). `audit` shares
-only parsing and helpers with the build (plus `chains`, as before); it still
+`timetable`, `geo`, `polyline`, `names`, `model`, `chains`, `country`.
+`audit` shares only parsing and helpers with the build (plus `chains`, as
+before); it still
 recounts independently, in its own copy of the per-edge / per-city train
 counting: dropped chains and flow lost, the per-chain dedup recount, the
 junction-flag check and the variant-leg tally, and, on the pack, its own

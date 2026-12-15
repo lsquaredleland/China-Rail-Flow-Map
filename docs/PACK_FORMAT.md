@@ -9,7 +9,7 @@ They hold exactly the content of `atlas-v2-out-tables.json` /
 integer columns so the browser can use them without parsing or building
 objects.
 
-- Writer: `pipeline/analyze/src/columns.rs` (`encode_tables`; `decode_tables`
+- Writer: `pipeline/pack/src/columns.rs` (`encode_tables`; `decode_tables`
   rebuilds the JSON).
 - Reader: `web/src/lib/decode.ts` (`readSafetensors`, `expandOutColumns`,
   `expandInColumns`).
@@ -49,7 +49,7 @@ The header maps each tensor name to `{dtype, shape, data_offsets: [begin, end]}`
   views (`new Int16Array(buffer, offset, length)`) without copying.
 
 Any safetensors reader opens the files. In Python, `safetensors.numpy.load_file`
-(after `brotli -d`) returns one numpy array per tensor. `cargo test -p analyze-rs columns`
+(after `brotli -d`) returns one numpy array per tensor. `cargo test -p crfm-pack columns`
 checks the committed files with the reference `safetensors` crate.
 
 ## Offsets: how lists are stored
@@ -110,7 +110,7 @@ time an origin's fields are read.
 Facts about the geometry that the client used to derive and now only reads
 (`docs/THIN_CLIENT.md`). All are additive fields on `fmt` 6; a file without
 them fails its load guard with "rebuild the data pack". Written by
-`atlaspack` (`pipeline/analyze/src/facts.rs`, the strait in `cn::ferry`).
+`atlaspack` (`pipeline/pack/src/facts.rs`, the strait in `crfm_cn::ferry`).
 
 | Field | File | Shape | Meaning |
 |---|---|---|---|

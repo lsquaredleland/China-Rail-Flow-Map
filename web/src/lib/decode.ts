@@ -364,7 +364,7 @@ export function expandInTables(d: InTablesPack): InTablesData {
 /* ---------- the tables as safetensors integer columns ---------- */
 // Container: safetensors (u64 header length, JSON header, tensors back to
 // back); the tensors and what they mean: docs/PACK_FORMAT.md; the writer:
-// pipeline/analyze/src/columns.rs. The columns are views into the fetched
+// pipeline/pack/src/columns.rs. The columns are views into the fetched
 // buffer (no parse, no per-row objects); only an origin's rows that are
 // read get materialised, by the expansion above.
 

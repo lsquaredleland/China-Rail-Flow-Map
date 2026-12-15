@@ -76,5 +76,8 @@ reads the router's outputs, not the analyzer's.
 Inside PRs 3 to 5: the station layers including coordinates, optional station
 records on `crfm_schedule::Schedule`, `[baseline] source = "none"`. Later: a
 GTFS `ScheduleSource`, the class table as config, a per-country equivalent of
-`analyze/src/cn/` (gazetteer, English names, ferry, featured origins), its own
-goldens, and the client's China settings as config.
+`crfm-cn` (`pipeline/cn`: gazetteer, English names, ferry, featured origins)
+with one `impl Country` in `analyze/src/country.rs`, its own goldens, and the
+client's China settings as config. Still China-shaped outside the seam: the
+equirectangular distance (`geo::equirect_km_china`), the 8 class columns of
+the flow rows, the Chengdu goldens and the v1 `about` text.

@@ -6,11 +6,13 @@ the v2 pack the web app fetches out. The recipe, inputs and gates are in
 
 ## Library (`src/lib.rs`)
 
-`lib.rs` has the module map in its header. In short: `timetable` / `export`
+`lib.rs` has the module map in its header. In short: `timetable`
 (schedule sources), `legs` / `chains` / `trainpath` (geometry per leg and per
 train), `flows` / `entries` (the counting rules and national entry minutes),
-`pack` / `packdiff` / `provenance` (reading, diffing and stamping the v2
-pack), `model` (row types), `cn` (China-specific data).
+`provenance` (the build block from this run's inputs), `model` (row types),
+`country` (the `Country` seam; `China` forwards to `crfm-cn`). The pack
+format is the `crfm-pack` crate (`pipeline/pack`), China's data the
+`crfm-cn` crate (`pipeline/cn`).
 
 ## Binaries (`src/bin/`)
 
@@ -19,9 +21,9 @@ pack), `model` (row types), `cn` (China-specific data).
 | `atlas` | Sections, flows and per-train tables from the routed legs (v1 combined JSON) |
 | `atlaspack` | Packs v1 into the v2 files in `web/public/assets` (`.json` / `.json.br`) |
 | `audit` | The gate: dropped chains 0, flow lost 0; `--pack-only` checks a committed pack (CI) |
-| `secdiff` | Section-level diff between two atlas builds |
 
 Run from `pipeline/`: `cargo run --release -p analyze-rs --bin <name>`.
+`secdiff` is `crfm-pack`'s bin (`pipeline/pack`).
 
 The older analyzer (`analyze-rs` main, `chainfill`, `paths`, `legclass`,
 `osm_export` and their own rail graph) is retired; what it did and which of
