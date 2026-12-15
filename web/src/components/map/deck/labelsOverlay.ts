@@ -26,6 +26,29 @@ const fontOf = (style: MapStyle, fs: number, weight: string) => weight + " " + f
 /** A label's text as drawn: in capitals when the style says so (font.caps). */
 const cased = (style: MapStyle, text: string) => (style.font.caps ? text.toUpperCase() : text);
 
+/** Re-measures every cached label width with the faces loaded now (a web font
+    finished loading); true when a width changed, so the labels need a redraw.
+    Measuring draws nothing, so a load that changes no label costs no frame. */
+export function remeasureLabels(M: MapCtx): boolean {
+  const ctx = M.canvasRef.current?.getContext("2d");
+  if (!ctx) return false;
+  const style = M.P.current.style;
+  const cache = M.S.current.labelWidthCache;
+  let changed = false;
+  for (const [key, w] of cache) {
+    // the key is text|fs|weight (see drawLabelsOverlay)
+    const j = key.lastIndexOf("|");
+    const i = key.lastIndexOf("|", j - 1);
+    ctx.font = fontOf(style, Number(key.slice(i + 1, j)), key.slice(j + 1));
+    const tw = ctx.measureText(cased(style, key.slice(0, i))).width;
+    if (tw !== w) {
+      cache.set(key, tw);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 /** Clears the overlay and draws labels + origin diamond for the current view. */
 export function drawLabelsOverlay(M: MapCtx) {
   const { S, P, canvasRef, points } = M;
