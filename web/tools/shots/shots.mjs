@@ -11,13 +11,32 @@
 //   env SHOTS_QUERY appends to the page URL, e.g. '&skin=terminal'. Each shot waits for
 //       window.__deckStats.settled (two identical frames, no pipeline compile pending) before and
 //       after the scenario.
+//   env SHOTS_FONT_CACHE where the pinned Google Fonts responses live (default
+//       ~/.cache/crfm-shots-fonts); delete it to take the fonts Google serves today.
 //
 // Determinism: every scenario runs in a fresh browser context (empty
 // storage), fixed 1280x800 viewport, light colour scheme, ?theme=light,
 // mouse parked off the map, and the 24h animation is paused at an exact
 // minute (set through the map API) for the anim-* scenarios. Local macOS GPU
 // only: SwiftShader anti-aliasing differs, so do not compare across machines.
+//
+// Two things the page does not control are pinned here, not in the app:
+//  - Web fonts. fonts.googleapis.com answers the same stylesheet URL with one of
+//    two builds (sliced Noto Sans SC and Inter files, or per-weight files), and
+//    the two draw every glyph with slightly different weight, so a whole page
+//    of text could change between two shots of one build. The first run stores
+//    each Google Fonts response; every later run is served from that store.
+//  - CSS transitions are switched off (a stylesheet added here, not an app mode):
+//    an element that moved under one (the timeline needle, the legend growing its
+//    train rows) kept anti-aliasing that varied run to run. A finished transition
+//    ends on the same values, so the captured layout is unchanged.
+//  - Partial raster. Chrome runs with --disable-partial-raster, so a changed
+//    tile is always rastered whole: a tile last rastered in part (the legend's
+//    border next to the timeline) anti-aliased one pixel differently from run to
+//    run.
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { launch, parseArgs, resolveBase, shotsTheme, sleep } from "../common.mjs";
 
@@ -56,6 +75,36 @@ const setMinute = async (pg, m) => {
     window.__mapApi.setTime(m);
   }, m);
   await sleep(500);
+};
+
+/* Serve Google Fonts requests from FONT_CACHE, storing each response on first use. */
+const FONT_CACHE = process.env.SHOTS_FONT_CACHE || path.join(os.homedir(), ".cache", "crfm-shots-fonts");
+const pinFonts = async (pg) => {
+  await pg.setRequestInterception(true);
+  pg.on("request", async (req) => {
+    const url = req.url();
+    if (!/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url)) return req.continue();
+    const key = path.join(FONT_CACHE, crypto.createHash("sha256").update(url).digest("hex"));
+    try {
+      if (!fs.existsSync(key + ".json")) {
+        const res = await fetch(url, { headers: { "user-agent": await pg.browser().userAgent() } });
+        if (!res.ok) throw new Error(`${res.status} ${url}`);
+        fs.mkdirSync(FONT_CACHE, { recursive: true });
+        fs.writeFileSync(key + ".body", Buffer.from(await res.arrayBuffer()));
+        fs.writeFileSync(key + ".json", JSON.stringify({ url, type: res.headers.get("content-type") }));
+      }
+      const { type } = JSON.parse(fs.readFileSync(key + ".json", "utf8"));
+      await req.respond({
+        status: 200,
+        headers: { "access-control-allow-origin": "*" },
+        contentType: type,
+        body: fs.readFileSync(key + ".body"),
+      });
+    } catch (e) {
+      console.log("  font pin failed, from the network:", e.message);
+      await req.continue();
+    }
+  });
 };
 
 /* Wait until the deck renderer has settled (__deckStats.settled). */
@@ -192,7 +241,7 @@ const EXTENDED = {
 if (opt.extended) Object.assign(SCENARIOS, EXTENDED);
 
 const { url, close } = await resolveBase(pos[0] || "dist");
-const browser = await launch();
+const browser = await launch({ args: ["--disable-partial-raster"] });
 let errors = 0,
   written = 0;
 for (const dpr of dprs) {
@@ -209,6 +258,14 @@ for (const dpr of dprs) {
       { name: "prefers-reduced-motion", value: "no-preference" },
     ]);
     await pg.setViewport({ width: W, height: H, deviceScaleFactor: dpr });
+    await pinFonts(pg);
+    await pg.evaluateOnNewDocument(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const s = document.createElement("style");
+        s.textContent = "*,*::before,*::after{transition:none!important}";
+        document.head.appendChild(s);
+      });
+    });
     await pg.goto(`${url}/?theme=${THEME}${process.env.SHOTS_QUERY || ""}`, { waitUntil: "networkidle0" });
     await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", {
       timeout: 60000,
