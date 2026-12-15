@@ -111,10 +111,23 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
         .catch(() => {
           // The fallback face stays; nothing to redo.
         });
-    fonts.addEventListener("loadingdone", remeasure);
+    // A CJK fallback arrives as many unicode-range slices, each its own
+    // loadingdone; a full re-measure per event redrew the map dozens of times
+    // in a row (CI took about a minute to settle a filter). Coalesce a burst
+    // into one re-measure, and skip events that loaded no face.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onLoadingDone = (e: FontFaceSetLoadEvent) => {
+      if (e.fontfaces.length === 0 || timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        remeasure();
+      }, 100);
+    };
+    fonts.addEventListener("loadingdone", onLoadingDone);
     return () => {
       live = false;
-      fonts.removeEventListener("loadingdone", remeasure);
+      if (timer !== null) clearTimeout(timer);
+      fonts.removeEventListener("loadingdone", onLoadingDone);
     };
   }, [M, fontLoad]);
 
