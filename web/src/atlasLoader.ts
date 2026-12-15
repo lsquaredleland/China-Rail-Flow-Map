@@ -17,7 +17,6 @@ import type {
   SharedData,
 } from "./types";
 import {
-  applyInSections,
   applyLengths,
   copyFields,
   expandInColumns,
@@ -171,7 +170,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     return schedulesPromise;
   };
 
-  // The track lengths (sec_cum / thr_cum): not part of first paint. Every
+  // The throats and track lengths (lengths file): not part of first paint. Every
   // reader of them (the out timeline, the national trains) loads them with
   // its own file and merges them first, so no timeline is built without
   // them. A failed fetch is retried by the next load that needs them.
@@ -187,7 +186,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     return lengthsPromise;
   };
   const fitLengths = (at: DecodedAtlas) => {
-    if (lengthsData) requireLengthsFit(lengthsData, at.sec.len.length, at.thr.len.length, LENGTHS_URL);
+    if (lengthsData) requireLengthsFit(lengthsData, at.sec.len.length, LENGTHS_URL);
   };
   const mergeLengths = (at: DecodedAtlas) => {
     if (lengthsData) applyLengths(at, lengthsData);
@@ -237,7 +236,6 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     fetch: fetchInMap,
     context: atlas,
     onApply: (d, at) => {
-      applyInSections(at, d.in_sections);
       for (let i = 0; i < d.origins.length; i++) Object.assign(at.data.origins[i], d.origins[i]);
       set({ inMapLoading: false, dataRev: rev(inMapMerged) });
       inMapMerged = true;
@@ -326,10 +324,11 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     context: atlas,
     check: (d, at) => {
       fitLengths(at);
+      // The throats arrive with the lengths file, merged in onApply.
       requireNationalTrains(
         d.trains,
         at.sec.len.length,
-        at.thr.len.length,
+        lengthsData?.throats.length ?? at.thr.len.length,
         at.data.train_table.length,
         NATIONAL_TRAINS_URL,
       );
@@ -399,7 +398,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
         geom.origins(outMap.origins, shared);
         const data: AtlasData = {
           ...shared,
-          in_sections: [], // the in-map file's, merged with it
+          throats: [], // the lengths file's, merged with it
           about: aboutText(shared),
           origins: outMap.origins,
         };

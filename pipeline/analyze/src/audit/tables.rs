@@ -86,23 +86,22 @@ pub fn check_formats(
     ok
 }
 
-/// The first-paint split (docs/PACK_FORMAT.md): shared carries no track
-/// lengths and no inbound geometry; the in-map file carries `in_sections`,
-/// and the lengths file (`fmt: DATA_FMT`) one `sec_cum` per section and one
-/// `thr_cum` per throat.
-pub fn check_split(shared: &Value, in_map: &Value, lengths: &Value) -> bool {
-    let moved_out = ["in_sections", "sec_cum", "thr_cum"]
+/// The first-paint split (docs/PACK_FORMAT.md): shared carries no throats
+/// and no track lengths; the lengths file (`fmt: DATA_FMT`) carries the
+/// `throats`, one `sec_cum` per section and one `thr_cum` per throat.
+pub fn check_split(shared: &Value, lengths: &Value) -> bool {
+    let moved_out = ["throats", "sec_cum", "thr_cum"]
         .iter()
         .all(|k| shared.get(*k).is_none());
     let n = |v: &Value| v.as_array().map(Vec::len);
     let ok = moved_out
-        && n(&in_map["in_sections"]).is_some()
         && lengths.get("fmt").and_then(Value::as_i64) == Some(DATA_FMT)
+        && n(&lengths["throats"]).is_some()
         && n(&lengths["sec_cum"]).is_some()
         && n(&lengths["sec_cum"]) == n(&shared["sections"])
-        && n(&lengths["thr_cum"]) == n(&shared["throats"]);
+        && n(&lengths["thr_cum"]) == n(&lengths["throats"]);
     println!(
-        "AUDIT pack split (lengths file, in_sections in in-map): {}",
+        "AUDIT pack split (lengths file with the throats): {}",
         pass_fail(ok)
     );
     ok

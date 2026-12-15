@@ -43,7 +43,7 @@ py stitch.py --partition "$PART" --tiles "$W/tiles" --layouts "$W/out/tile" --st
 
 echo "== 4 export"
 py export_layout.py "$S" "$NT" "$W/out/stitched.json" "$W/out/stitched.map.json" "$W/atlas-v2-octi.json" "${SIDES[@]}" \
-  --out-map "$OUTMAP" --in-map "$INMAP" --outline "$OUTLINE" --partition "$PART" \
+  --out-map "$OUTMAP" --lengths "$LENGTHS" --outline "$OUTLINE" --partition "$PART" \
   --loom-rev "$LOOM_REV" --seeds "$SEEDS" --stub-km "$STUB_KM"
 
 echo "== 5 brotli"

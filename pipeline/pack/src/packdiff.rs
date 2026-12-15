@@ -36,10 +36,16 @@ pub struct Pack {
     pub files: BTreeMap<String, PackFile>,
 }
 
-/// Read every pack file in `dir` (`.json.br` preferred, else `.json`).
+/// The lengths file (since the 2026-12-15 first-paint split): read when the
+/// pack has it, for the throats that moved there out of shared.
+const LENGTHS: &str = "atlas-v2-lengths.json";
+
+/// Read every pack file in `dir` (`.json.br` preferred, else `.json`), and
+/// the lengths file when there is one.
 pub fn load(dir: &Path) -> Pack {
     let mut files = BTreeMap::new();
-    for name in FILES {
+    let lengths = pack::exists(dir, LENGTHS).then_some(LENGTHS);
+    for name in FILES.into_iter().chain(lengths) {
         let br = std::fs::read(dir.join(format!("{name}.br"))).ok();
         let text = pack::read_text(dir, name);
         let json = serde_json::from_str(&text)
@@ -63,14 +69,18 @@ impl Pack {
 }
 
 /// Are all files byte-identical (as `.br` when both sides have it, else decoded)?
+/// The lengths file counts too: on one side only, the packs differ.
 pub fn unchanged(a: &Pack, b: &Pack) -> bool {
-    FILES.iter().all(|n| {
-        let (x, y) = (&a.files[*n], &b.files[*n]);
-        match (&x.br, &y.br) {
-            (Some(p), Some(q)) => p == q,
-            _ => x.json == y.json,
-        }
-    })
+    FILES
+        .iter()
+        .chain(&[LENGTHS])
+        .all(|n| match (a.files.get(*n), b.files.get(*n)) {
+            (Some(x), Some(y)) => match (&x.br, &y.br) {
+                (Some(p), Some(q)) => p == q,
+                _ => x.json == y.json,
+            },
+            (x, y) => x.is_none() && y.is_none(),
+        })
 }
 
 fn ints(v: &Value) -> Vec<i64> {
@@ -410,16 +420,16 @@ pub fn render(old: &Pack, new: &Pack, top_n: usize) -> String {
         );
     }
 
-    // `in_sections` moved from shared to the in-map file (2026-12-15): read
+    // The throats moved from shared to the lengths file (2026-12-15): read
     // them from either, so packs from both sides of the move compare.
-    let with_in = |p: &Pack| {
+    let with_throats = |p: &Pack| {
         let mut v = p.j(FILES[0]).clone();
-        if v.get("in_sections").is_none() {
-            v["in_sections"] = p.j(FILES[3])["in_sections"].clone();
+        if let (None, Some(l)) = (v.get("throats"), p.files.get(LENGTHS)) {
+            v["throats"] = l.json["throats"].clone();
         }
         v
     };
-    let (so, sn) = (&with_in(old), &with_in(new));
+    let (so, sn) = (&with_throats(old), &with_throats(new));
     if so["fmt"] != sn["fmt"] {
         let _ = writeln!(
             s,
@@ -668,11 +678,10 @@ mod tests {
     }
 
     #[test]
-    fn in_sections_compare_across_the_move_to_in_map() {
-        let mut a = mini(&["x"], &[(0, 3)], Value::Null, &[0]);
-        a.files.get_mut(FILES[0]).unwrap().json["in_sections"] = json!([{ "g": "x" }]);
-        let mut b = mini(&["x"], &[(0, 3)], Value::Null, &[0]);
-        b.files.get_mut(FILES[3]).unwrap().json["in_sections"] = json!([{ "g": "x" }]);
+    fn throats_compare_across_the_move_to_the_lengths_file() {
+        let mut a = mini(&["x"], &[(0, 3)], Value::Null, &[0, 1]);
+        a.files.get_mut(FILES[0]).unwrap().json["throats"] = json!(["t"]);
+        let mut b = mini(&["x"], &[(0, 3)], Value::Null, &[0, 1]);
         let shared = b
             .files
             .get_mut(FILES[0])
@@ -680,11 +689,13 @@ mod tests {
             .json
             .as_object_mut()
             .unwrap();
-        shared.shift_remove("in_sections");
+        shared.shift_remove("throats");
+        b.files
+            .insert(LENGTHS.to_string(), file(json!({ "throats": ["t"] })));
         let md = render(&a, &b, 5);
-        assert!(md.contains("| in_sections | 1 |"), "{md}");
+        assert!(md.contains("| throats | 1 |"), "{md}");
         assert!(
-            md.contains("Inbound train paths**: 1 -> 1 trains; 0 changed"),
+            md.contains("Outbound train paths**: 1 -> 1 trains; 0 changed"),
             "{md}"
         );
     }

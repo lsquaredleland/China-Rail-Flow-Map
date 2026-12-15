@@ -68,7 +68,6 @@ export type {
 } from "./skin";
 export {
   DATA_FMT,
-  applyInSections,
   applyLengths,
   decodeFlat,
   decodeFlows,

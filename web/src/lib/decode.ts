@@ -17,7 +17,6 @@ import type {
   RawDep,
   RawFlow,
   RawInCall,
-  RawSection,
 } from "../types";
 import { ARR, DEP, FLOW } from "./pack/columns";
 
@@ -128,23 +127,23 @@ export function flatBB(f: number[]): BBox {
   return { x0, y0, x1, y1 };
 }
 
-function decodeSections(secs: RawSection[], ferry: number[][]): DecodedSet {
-  return decodeSet(
-    secs.map((s) => s.g),
-    secs.map((s) => (s.h ? 1 : 0)),
-    secs.map((s) => s.v),
-    { ferry },
-  );
-}
-
 /** Decode the shared geometry once: sections, backdrop network, data extent.
-    The track lengths and the inbound sections merge later
-    (applyLengths, applyInSections). */
+    The throats and the track lengths merge later (applyLengths). */
 export function prepAtlas(data: AtlasData): DecodedAtlas {
-  const sec = decodeSections(data.sections, data.ferry.sections);
-  const inSec = decodeSections(data.in_sections, data.ferry.in_sections);
+  const sec = decodeSet(
+    data.sections.map((s) => s.g),
+    data.sections.map((s) => (s.h ? 1 : 0)),
+    data.sections.map((s) => s.v),
+    { ferry: data.ferry.sections },
+  );
+  const inSec = decodeSet(
+    data.in_sections.map((s) => s.g),
+    data.in_sections.map((s) => (s.h ? 1 : 0)),
+    data.in_sections.map((s) => s.v),
+    { ferry: data.ferry.in_sections },
+  );
   const net = decodeSet(data.network, undefined, undefined, { ferry: data.ferry.network });
-  const thr = decodeSet(data.throats || []);
+  const thr = decodeSet(data.throats);
   const e = { lon0: 1e9, lat0: 1e9, lon1: -1e9, lat1: -1e9 };
   for (let i = 0; i < data.network.length; i++) {
     if (net.bb[i * 4] < e.lon0) e.lon0 = net.bb[i * 4];
@@ -166,20 +165,14 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
   return { data, sec, inSec, net, thr, extent: e };
 }
 
-/** Merge the in-map file's inbound sections into the atlas, in place
-    (idempotent: the same list is decoded once). */
-export function applyInSections(at: DecodedAtlas, secs: RawSection[]): void {
-  if (at.data.in_sections === secs) return;
-  at.data.in_sections = secs;
-  at.inSec = decodeSections(secs, at.data.ferry.in_sections);
-}
-
-/** Merge the lengths file into the atlas's section and throat sets, in
-    place (idempotent). The caller has checked the counts (requireLengthsFit). */
-export function applyLengths(at: Pick<DecodedAtlas, "sec" | "thr">, l: LengthsData): void {
+/** Merge the lengths file into the atlas, in place (idempotent): the
+    throats (with their lengths) and the sections' lengths. The caller has
+    checked the counts (requireLengthsFit). */
+export function applyLengths(at: Pick<DecodedAtlas, "data" | "sec" | "thr">, l: LengthsData): void {
   if (at.sec.cum) return;
+  at.data.throats = l.throats;
+  at.thr = decodeSet(l.throats, undefined, undefined, { cum: l.thr_cum });
   at.sec.cum = l.sec_cum.map((c) => Float64Array.from(c));
-  at.thr.cum = l.thr_cum.map((c) => Float64Array.from(c));
 }
 
 /** Decode the China + islands outline rings and Nine-dash line once. */

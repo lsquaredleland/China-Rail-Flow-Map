@@ -1,22 +1,20 @@
 """Turns a stitched octi layout into the client's schematic geometry asset.
 
 usage: python3 -I export_layout.py shared.json national-trains.json graph.json map.json out.json side.json...
-         --out-map out-map.json --in-map in-map.json --outline china-outline.json --partition partition.json
+         --out-map out-map.json --lengths lengths.json --outline china-outline.json --partition partition.json
          --loom-rev REV --seeds K --stub-km KM
 
 Inputs: the shared pack, the national trains, the stitched octi graph and its per-section
-mapping (stitch.py), and the tiles' side files (convert.py); the in-map pack for its
-`in_sections`. Output: atlas-v2-octi.json
+mapping (stitch.py), and the tiles' side files (convert.py); the lengths pack for its
+`throats` (they ship there, not in shared). Output: atlas-v2-octi.json
 (docs/OCTI.md). Every geometry field the client draws gets a schematic twin with the SAME ids
 and lengths, so flows, paths, trains and tables are untouched; the client swaps the arrays
 before decoding (dumb client):
   sections[s], in_sections[s]  encoded polylines (precision 1e4, lat/lon order, like `g`)
   network                      the drawn sections (backdrop only, own count)
-  throats[t], extra[t]         station throats (shared pack, national trains `extra`)
-                               (in_sections[s]: the in-map pack's ids)
+  throats[t], extra[t]         station throats (lengths pack, national trains `extra`)
   station_pt[i], city_pt[i]    [lon, y]
   sec_cum, thr_cum, extra_cum   per section / throat / extra piece: cumulative km at each of its
-                               (as the lengths pack's)
                                schematic points (the animation's distance space on the plane)
   origin_pt[i]                 [lon, y] per origin of the out-map pack (same order): the point
                                of the first city with the origin's zh (else the origin's own)
@@ -558,13 +556,13 @@ def place_cities(pack, station_pt, T):
     return pts, stat
 
 
-def draw_in_sections(pack, in_secs, sch, T):
+def draw_in_sections(pack, sch, T):
     """in_sections: one with the geometry of a section takes that section's drawing; any
     other goes through T vertex by vertex. Returns (polylines, counts)."""
     by_g = {}
     for s, x in enumerate(pack['sections']): by_g.setdefault(x['g'], s)
     out = []; stat = collections.Counter()
-    for x in in_secs:
+    for x in pack['in_sections']:
         s = by_g.get(x['g'])
         if s is not None: out.append(sch[s]); stat['same'] += 1
         else:
@@ -636,7 +634,7 @@ def write_asset(path, pack, nat, sch, in_sch, throats, extra, station_pt, city_p
     r6 = lambda p: [round(p[0], 6), round(p[1], 6)]
     out = {
         'fmt': pack['fmt'], 'build': pack['build'], 'layout': 'octi-stitched', 'plane': 'lon-mercdeg',
-        'n_sec': len(sch), 'n_in': len(in_sch), 'n_thr': len(pack['throats']), 'n_extra': len(nat['extra']),
+        'n_sec': len(sch), 'n_in': len(pack['in_sections']), 'n_thr': len(pack['throats']), 'n_extra': len(nat['extra']),
         'n_station': len(pack['station_table']), 'n_city': len(pack['city_table']),
         'sections': [enc(q) for q in sch], 'in_sections': [enc(q) for q in in_sch],
         'network': [enc(q) for q in network], 'throats': [enc(q) for q in throats], 'extra': [enc(q) for q in extra],
@@ -657,7 +655,7 @@ def main(argv):
     ap.add_argument('pack'); ap.add_argument('nat'); ap.add_argument('graph'); ap.add_argument('map')
     ap.add_argument('out'); ap.add_argument('side', nargs='+', help='the tiles\' side files (convert.py)')
     ap.add_argument('--out-map', required=True, help='the decoded out-map pack (origins)')
-    ap.add_argument('--in-map', required=True, help='the decoded in-map pack (in_sections)')
+    ap.add_argument('--lengths', required=True, help='the decoded lengths pack (throats)')
     ap.add_argument('--outline', required=True, help='the decoded china-outline pack')
     ap.add_argument('--partition', required=True, help='the tile partition the layout was built on')
     ap.add_argument('--loom-rev', required=True); ap.add_argument('--seeds', type=int, required=True)
@@ -665,6 +663,7 @@ def main(argv):
     a = ap.parse_args(argv)
     out_path, side_files = a.out, a.side
     pack = json.load(open(a.pack)); nat = json.load(open(a.nat))
+    pack['throats'] = json.load(open(a.lengths))['throats']   # the throats ship in the lengths pack
     feats = json.load(open(a.graph))['features']; mp = json.load(open(a.map))
     assert nat['n_sec'] == len(pack['sections']) and nat['n_thr'] == len(pack['throats']), 'national trains do not match the pack'
     geo = [dec(s['g']) for s in pack['sections']]          # the real track, (lon, lat)
@@ -684,7 +683,7 @@ def main(argv):
         if sch[s] is None: p = T(geo[s][0]); sch[s] = [p, p]; sections['unmapped->T'] += 1
     station_pt, on_nodes = place_stations(pack, feats, side_files, node_move, sk.pos, T)
     city_pt, cities_on = place_cities(pack, station_pt, T)
-    in_sch, in_sections = draw_in_sections(pack, json.load(open(a.in_map))['in_sections'], sch, T)
+    in_sch, in_sections = draw_in_sections(pack, sch, T)
     throats = draw_throats(pack['throats'], T); extra = draw_throats(nat['extra'], T)
     city_r6 = [[round(p[0], 6), round(p[1], 6)] for p in city_pt]   # as written, so origins sit exactly on them
     origin_pt, origins_without_city = place_origins(json.load(open(a.out_map)), city_r6, pack)

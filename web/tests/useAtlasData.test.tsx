@@ -125,12 +125,12 @@ describe("atlas loader: staged load order", () => {
     expect(net.log.slice(0, 3).sort()).toEqual(phase1);
     expect(net.log.slice(3).sort()).toEqual(phase2);
     await until(() => loader.get().outline !== null, "outline");
-    // The track lengths merged with the out tables; the inbound sections wait for in-map.
+    // The throats and track lengths merged with the out tables.
     const at = s.atlas!;
     expect(at.sec.cum?.length).toBe(at.sec.len.length);
+    expect(at.thr.len.length).toBeGreaterThan(0);
     expect(at.thr.cum?.length).toBe(at.thr.len.length);
-    expect(at.data.in_sections.length).toBe(0);
-    expect(at.inSec.len.length).toBe(0);
+    expect(at.data.throats.length).toBe(at.thr.len.length);
     expect(at.data.origins[ready].deps?.length).toBeGreaterThan(0);
 
     // The first flip to inbound: its map file, then its tables behind it.
@@ -140,8 +140,6 @@ describe("atlas loader: staged load order", () => {
     expect(net.log.slice(6)).toEqual(["atlas-v2-in-map.json", "atlas-v2-in-tables.safetensors"]);
     expect(loader.get().inMapLoading).toBe(false);
     expect(loader.get().dataRev).toBe(3);
-    expect(at.data.in_sections.length).toBeGreaterThan(0);
-    expect(at.inSec.len.length).toBe(at.data.in_sections.length);
 
     // Re-ensuring merged files fetches nothing and keeps the data version.
     loader.ensureOutTables();
@@ -165,9 +163,8 @@ describe("atlas loader: staged load order", () => {
     expect(loader.get().outTablesReady).toBe(false);
     expect(loader.get().dataRev).toBe(2);
     const at = loader.get().atlas!;
-    expect(at.inSec.len.length).toBe(at.data.in_sections.length);
-    expect(at.inSec.len.length).toBeGreaterThan(0);
     expect(at.sec.cum).toBeNull();
+    expect(at.thr.len.length).toBe(0); // the throats wait for the lengths file
   });
 
   test("a staged file that beats the atlas merges in when phase 1 lands", async () => {
