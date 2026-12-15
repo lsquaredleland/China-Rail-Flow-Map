@@ -93,9 +93,11 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
   // Faces the list cannot name ahead (the CJK fallback's unicode-range slices,
   // fetched when CJK text first draws) arrive later: re-measure on every
   // finished font load too, or a label keeps the width of the fallback face.
+  // That holds for every skin, paper included (its list is empty, but its
+  // labels use the same CJK fallback).
   const fontLoad = props.style.font.load;
   useEffect(() => {
-    if (fontLoad.length === 0 || typeof document === "undefined" || !document.fonts) return;
+    if (typeof document === "undefined" || !document.fonts) return;
     const fonts = document.fonts;
     let live = true;
     const remeasure = () => {
@@ -103,11 +105,12 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
       M.S.current.labelWidthCache.clear();
       M.render();
     };
-    Promise.all(fontLoad.map((f) => fonts.load(f)))
-      .then(remeasure)
-      .catch(() => {
-        // The fallback face stays; nothing to redo.
-      });
+    if (fontLoad.length > 0)
+      Promise.all(fontLoad.map((f) => fonts.load(f)))
+        .then(remeasure)
+        .catch(() => {
+          // The fallback face stays; nothing to redo.
+        });
     fonts.addEventListener("loadingdone", remeasure);
     return () => {
       live = false;
