@@ -51,9 +51,9 @@ frozen files as layers under it.
 | `leg_overrides.json` | Frozen | Hand-checked leg classifications from the retired `legclass` (`docs/MANUAL_OVERRIDES.md`) | atlas |
 | `pair_path_fixes.json` | Generated | Path fixes for mis-snapped pairs (e.g. Yuzhou) | atlas (`ATLAS_PAIR_PATHS`); written by `scripts/o9_fix_paths.py` from router outputs |
 
-## Nothing reads these
+## Removed
 
-Kept until the owner decides to delete or archive them (`TODO.md`):
-`bad_stations.json`, `china.poly`, `pairs_c.json`, `probes.txt`,
-`station_candidates.tsv`, `want_names.txt`. They are leftovers of the older
-analyzer's investigations; no code, script or test references them.
+Six leftovers of the older analyzer's investigations that nothing read were
+deleted on 2026-12-15 (`probes.txt`, `station_candidates.tsv`, `pairs_c.json`,
+`want_names.txt`, `bad_stations.json`, `china.poly`). Recover any of them from
+git: `git show 69f6d65:data/<file>`.

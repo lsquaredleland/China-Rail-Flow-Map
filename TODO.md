@@ -70,9 +70,6 @@ the step toward a second country. Design and PR sequence:
 ## Needs an owner decision
 
 - Branch protection on `main` (required checks, squash only).
-- Deleting or archiving the six data files nothing reads (`bad_stations.json`,
-  `china.poly`, `pairs_c.json`, `probes.txt`, `station_candidates.tsv`,
-  `want_names.txt`; listed in `data/README.md`).
 - Em dashes inside on-screen text.
 - Whether to stop committing `atlas-v2-*-tables.json.br` (used by tests and tools
   only; about 4 MB per pack rebuild in git history).
