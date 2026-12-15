@@ -43,6 +43,10 @@ pub struct Inputs<'a> {
     pub stations: &'a Stations,
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "minutes and test counts are far below 2^52"
+)]
 pub fn validate(
     inp: &Inputs,
     decide_cfg: &DecideConfig,

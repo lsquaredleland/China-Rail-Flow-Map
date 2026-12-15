@@ -72,6 +72,10 @@ pub fn global_atomic_sections(cx: &Ctx, out: &OutboundWorks, lc: &LegCaches) -> 
     for (ci, w) in out.works.iter().enumerate() {
         for (k, (cidx, _, legs)) in w.train_leg_keys.iter().enumerate() {
             let mark = chains::train_mark(ci, k);
+            #[expect(
+                clippy::iter_over_hash_type,
+                reason = "integer counts and a wrapping (commutative) sum per edge"
+            )]
             for e in train_edges(legs, lc, coords, &station_grid) {
                 let m = edge_trains.entry(e).or_insert(0);
                 *m = m.wrapping_add(mark);

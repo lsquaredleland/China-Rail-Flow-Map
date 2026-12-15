@@ -68,6 +68,11 @@ pub struct Entry {
 
 impl Entry {
     /// Decode a signed path value (`!id` = reversed).
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a signed path entry's id (`!id` when reversed) is a non-negative index"
+    )]
     pub fn decode(v: i64) -> Entry {
         if v >= 0 {
             Entry {
@@ -102,6 +107,10 @@ fn ints(v: &Value) -> Vec<i64> {
 }
 
 /// A tables file's `chords` list (`[[train, rows]]`) as train -> rows.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "train indices are far below 2^31"
+)]
 pub fn chord_map(v: &Value) -> HashMap<usize, Vec<Vec<i64>>> {
     v.as_array()
         .into_iter()
@@ -118,6 +127,11 @@ pub fn chord_map(v: &Value) -> HashMap<usize, Vec<Vec<i64>>> {
 /// `dep_chord_legs` / `dep_stop_pos` (out) or `arr_secs` / `arr_chord_legs`
 /// (in), the shape audit's checks read. Independent of atlaspack's packer.
 /// Panics on a malformed file (audit runs it only after the format checks).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "train indices, offsets and lengths read from the pack are non-negative and far below 2^31"
+)]
 pub fn expand_tables(t: &mut Value, out: bool) {
     let ints = |v: &Value| -> Vec<i64> {
         v.as_array()

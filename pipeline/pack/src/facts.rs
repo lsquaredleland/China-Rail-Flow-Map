@@ -35,6 +35,10 @@ pub struct Crossing {
 
 /// The points of a 1e4 polyline as the client holds them: f64 `[lon, lat]`
 /// rounded to f32.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "rounds to f32 on purpose: the client's Float32Array points"
+)]
 pub fn client_points(g: &str) -> Vec<[f64; 2]> {
     decode_poly4(g)
         .into_iter()
@@ -44,6 +48,10 @@ pub fn client_points(g: &str) -> Vec<[f64; 2]> {
 
 /// The client's bounding box of a polyline, `[lon0, lat0, lon1, lat1]`: the
 /// min / max of the f64 decoded points, then stored as f32.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "rounds to f32 on purpose: the client's Float32Array bounds"
+)]
 fn client_bbox(g: &str) -> [f64; 4] {
     let (mut x0, mut y0, mut x1, mut y1) = (1e9_f64, 1e9_f64, -1e9_f64, -1e9_f64);
     for p in decode_poly4(g) {
@@ -132,6 +140,11 @@ mod tests {
 
     /// A 1e4 polyline: the 1e5 encoder on points already on the 1e4 grid,
     /// scaled down by 10 (the encoder rounds to 1e5).
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "quantises degrees to 1e4 units and back; values are far below 2^52; the exact casts are the pack bytes"
+    )]
     fn enc4(pts: &[[f64; 2]]) -> String {
         let q: Vec<[i64; 2]> = pts
             .iter()

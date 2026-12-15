@@ -152,6 +152,10 @@ pub struct NationalIndex {
 /// animation uses (`entries.rs`: absolute minute mod 1440): the timetable
 /// minute of `primary` ("HH:MM"; the stop's departure for a departure, its
 /// arrival for an arrival), else of `other`, else 0.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "`rem_euclid(1440)` is 0..1440, which fits u16; the exact cast is the pack bytes"
+)]
 pub fn event_minute(primary: &str, other: &str) -> u16 {
     use crate::timetable::mins;
     mins(primary)
@@ -169,6 +173,10 @@ pub fn hour_bin(dep: &str) -> i16 {
 }
 
 /// `(km bin, mile bin)` of a journey distance in km (-1 = unknown).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bins are clamped to 30 and 40, and km is non-negative; the exact casts are the pack bytes"
+)]
 pub fn dist_bins(km: f64) -> (i16, i16) {
     if km.is_nan() || km <= 0.0 {
         return (-1, -1);
@@ -180,6 +188,10 @@ pub fn dist_bins(km: f64) -> (i16, i16) {
 }
 
 /// Duration bin of a journey in minutes (-1 = unknown).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the bin is clamped to 24; the exact cast is the pack bytes"
+)]
 pub fn dur_bin(mins: Option<i64>) -> i16 {
     match mins {
         Some(m) if m > 0 => (m / 60).min(24) as i16,
@@ -222,6 +234,10 @@ pub fn national_table(
     for (ti, cls, eset) in trains {
         assert!(seen.insert(ti), "train {ti} listed twice");
         let mut secs: Vec<usize> = Vec::new();
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "the sections are sorted and deduplicated below; integer counts per edge"
+        )]
         for e in &eset {
             if let Some(s) = edge_sec(e) {
                 secs.push(s);
@@ -239,6 +255,10 @@ pub fn national_table(
     }
     let mut lo = vec![u32::MAX; n_sections];
     let mut hi = vec![0u32; n_sections];
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "integer minimum and maximum per section"
+    )]
     for (e, n) in &edge_n {
         let s = edge_sec(e).unwrap();
         lo[s] = lo[s].min(*n);
@@ -274,7 +294,9 @@ mod tests {
 
     /// Nodes 1..=6 on a line, 0.1 deg apart.
     fn coords() -> HashMap<i64, [f64; 2]> {
-        (1..=6).map(|i| (i, [0.1 * i as f64, 0.0])).collect()
+        (1..=6i32)
+            .map(|i| (i64::from(i), [0.1 * f64::from(i), 0.0]))
+            .collect()
     }
 
     #[test]

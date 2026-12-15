@@ -384,6 +384,10 @@ fn pack_sections(secs: &Value) -> Value {
     )
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a pack file's size fits in usize on the 64-bit hosts the pipeline runs on"
+)]
 fn write_with_br(path: &Path, bytes: &[u8], quality: u32) -> Result<(usize, usize)> {
     std::fs::write(path, bytes).with_context(|| format!("writing {}", path.display()))?;
     let mut br_path = path.as_os_str().to_owned();
@@ -580,6 +584,12 @@ fn ints(v: &Value) -> Vec<i64> {
 
 /// Section ids go through `perm`; throat entries (`>= perm.len()`, O1) keep
 /// their id.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "signed path entries (`!id` when reversed) and their permuted ids are indices far below 2^31; the exact casts are the pack bytes"
+)]
 fn remap(v: i64, perm: &[usize]) -> i64 {
     if (if v >= 0 { v } else { !v }) as usize >= perm.len() {
         v
@@ -591,6 +601,11 @@ fn remap(v: i64, perm: &[usize]) -> i64 {
 }
 
 /// Old section id -> new id, "long paths first" (see the header).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a signed path entry's id (`!id` when reversed) is a non-negative section index"
+)]
 fn renumber(origins: &[Value], d: &Dir, secs: &[Value]) -> Vec<usize> {
     let n_secs = secs.len();
     let mut best: Vec<(i64, Vec<i64>)> = Vec::new(); // first-seen train order
@@ -633,6 +648,10 @@ fn renumber(origins: &[Value], d: &Dir, secs: &[Value]) -> Vec<usize> {
 }
 
 /// Sort map flow rows by (new) section id and delta-encode column 0.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "section indices read from the atlas JSON are far below 2^31"
+)]
 fn pack_flows(rows: &Value, perm: &[usize]) -> Value {
     let mut r: Vec<Vec<Value>> = arr(rows)
         .iter()
@@ -672,6 +691,12 @@ type FullPath = (Vec<i64>, Vec<i64>, Vec<Vec<i64>>);
 /// Dedupe one direction's per-row paths into per-train tables. Returns
 /// (paths, stop_pos (out only), chords, per-origin offsets/lengths); ids are
 /// remapped through `perm`. Every row is asserted to be the exact slice.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "train indices, path offsets and lengths are non-negative and far below 2^31; the exact casts are the pack bytes"
+)]
 fn pack_paths(
     origins: &[Value],
     d: &Dir,
@@ -779,6 +804,12 @@ fn delta(mut v: Vec<i64>) -> Vec<i64> {
 /// The per-train national index (`atlas-v2-national-index.json`, see the
 /// header): the v1 `national_index` with section ids in the shared file's
 /// order. Per train `secs` / `dep` / `arr` are ascending and delta-coded.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "section indices are non-negative and far below 2^31; the exact casts are the pack bytes"
+)]
 fn pack_national_index(ix: &Value, perm: &[usize], n_trains: usize) -> Value {
     let n = ix["hour"].as_array().map_or(0, std::vec::Vec::len);
     assert_eq!(n, n_trains, "national index: one row per train_table train");
@@ -856,6 +887,12 @@ fn pack_national(nat: &Value, perm: &[usize]) -> Value {
 /// header). Asserts that every train with an out-tables path ends with it:
 /// path, stop positions and chord legs (`op` / `osp` / `och`, already
 /// remapped, as `pack_paths` returns them).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "train and section indices and path offsets are non-negative and far below 2^31; the exact casts are the pack bytes"
+)]
 fn pack_national_trains(
     nt: &Value,
     perm: &[usize],
@@ -1005,6 +1042,10 @@ fn add_geometry_facts(shared: &mut Value) {
 /// dep / arr rows, km at index 8, city at `city_col`) with a row whose km is
 /// not positive: the crow-flies km between `pt` and the city, measured from
 /// the origin when `from_origin`, else towards it (the client's operand order).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "city indices read from the atlas JSON are far below 2^31"
+)]
 fn crow_km(
     rows: &Value,
     city_col: usize,

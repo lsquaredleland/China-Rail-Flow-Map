@@ -53,6 +53,10 @@ pub struct Pieces {
 
 impl Pieces {
     /// From 1e4 polylines in id order.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "rounds to f32 on purpose: the client's Float32Array points, so entry minutes match the browser"
+    )]
     pub fn from_polylines<'a>(polys: impl IntoIterator<Item = &'a str>) -> Self {
         let mut p = Pieces::default();
         for s in polys {
@@ -74,6 +78,11 @@ impl Pieces {
 
     /// End point of signed path entry `v` in travel order (`at_end`: where
     /// the train leaves it).
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a signed path entry's id (`!id` when reversed) is a non-negative index"
+    )]
     fn end_pt(&self, v: i64, at_end: bool) -> [f64; 2] {
         let id = (if v < 0 { !v } else { v }) as usize;
         if at_end != (v < 0) {
@@ -95,6 +104,11 @@ pub struct TrainPath {
 }
 
 /// Port of `prepTrainPath(path, stopPos, chordLegs, atlas, firstStopJ)`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a signed path entry's id (`!id` when reversed) is a non-negative index"
+)]
 pub fn train_path(
     path: &[i64],
     stop_pos: &[usize],
@@ -173,6 +187,10 @@ pub struct Motion {
 impl Motion {
     /// From schedule rows `[station, arr, dep, day, km]` (boarding = row 0;
     /// one row per stop distance after it), as `buildNational` does.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "schedule minutes are far below 2^52, so the conversion is exact"
+    )]
     pub fn new(sched: &[[i64; 4]], tp: &TrainPath) -> Self {
         let n = tp.stop_dist.len();
         assert_eq!(sched.len(), n + 1, "one schedule row per stop");
@@ -260,6 +278,11 @@ fn leg_time(d: f64, d0: f64, t0: f64, d1: f64, t1: f64) -> f64 {
 /// Minute of day of absolute minute `a`, in ticks of `1 / ticks_per_min`
 /// minute, rounded up (a section never lights before the dot reaches it)
 /// and wrapped into `[0, 1440 * ticks_per_min)`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the tick of a day (`rem_euclid(1440)` times ticks per minute) is non-negative and far below 2^32; the exact cast is the pack bytes"
+)]
 pub fn day_tick(a: f64, ticks_per_min: u32) -> u32 {
     let day = 1440 * ticks_per_min;
     let t = (a.rem_euclid(1440.0) * f64::from(ticks_per_min) - 1e-6)
@@ -271,6 +294,11 @@ pub fn day_tick(a: f64, ticks_per_min: u32) -> u32 {
 /// Each section a train counts on (flow section ids, and `on_sec` pieces'
 /// sections) once, in path order, with the path index of its first entry.
 /// `on_sec[id - n_sec]` = the section a geometry-only piece lies on.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a signed path entry's id (`!id` when reversed) is a non-negative index"
+)]
 pub fn first_entries(path: &[i64], n_sec: usize, on_sec: &[Option<usize>]) -> Vec<(usize, usize)> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
@@ -312,6 +340,11 @@ fn ints(v: &Value) -> Vec<i64> {
 /// The national trains file's whole paths, read against the shared file
 /// and the schedules (`atlas-v2-shared`, `-national-trains` as packed, and
 /// the `schedules` array): every train with a path, in train order.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "pack indices and stop positions are non-negative and far below 2^31"
+)]
 pub fn from_pack(
     shared: &Value,
     nt: &Value,

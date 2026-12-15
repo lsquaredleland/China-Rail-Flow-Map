@@ -129,8 +129,16 @@ pub fn orient_legs(
 }
 
 /// Grid of station points (50 cells per degree), for `near_station`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "quantises degrees to 1/50 degree grid cells; coordinates are small"
+)]
 pub fn throat_grid(cx: &Ctx, names: &HashSet<String>) -> StationGrid {
     let mut grid: StationGrid = HashMap::new();
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "cell order is read only by near_station, an any-within-distance test"
+    )]
     for nm in names {
         if let Some(p) = cx.station_pt(nm) {
             let ll = [p[1], p[0]];
@@ -142,6 +150,10 @@ pub fn throat_grid(cx: &Ctx, names: &HashSet<String>) -> StationGrid {
     grid
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "quantises degrees to 1/50 degree grid cells; coordinates are small"
+)]
 pub fn near_station(station_grid: &StationGrid, pt: &[f64; 2]) -> bool {
     let gx = (pt[0] * 50.0).floor() as i32;
     let gy = (pt[1] * 50.0).floor() as i32;
@@ -162,6 +174,10 @@ pub fn near_station(station_grid: &StationGrid, pt: &[f64; 2]) -> bool {
 /// Section endpoint station names (nearest real station point).
 pub fn section_station_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
     let mut station_pts_all: HashMap<String, [f64; 2]> = HashMap::new();
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "each station gets the same point whichever pass inserts it"
+    )]
     for (a, b) in cx.inp.path_map.keys() {
         for s in [a, b] {
             if let Some(p) = cx.station_pt(s) {
@@ -176,6 +192,10 @@ pub fn section_station_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
 /// (ties to the smaller name), or `""` when none is that close.
 pub fn nearest_station(station_pts: &HashMap<String, [f64; 2]>, pt: [f64; 2]) -> String {
     let mut best: Option<(&String, f64)> = None;
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "minimum with a total tie-break (distance, then name)"
+    )]
     for (nm, sp) in station_pts {
         let d = equirect_km_china(LonLat(pt), LonLat(*sp));
         if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {

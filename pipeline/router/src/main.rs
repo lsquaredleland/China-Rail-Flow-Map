@@ -313,6 +313,10 @@ fn main() -> anyhow::Result<()> {
     timer.mark(&format!("inference: {} legs", decisions.len()));
 
     // ---- double track as one corridor, for the map ----
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a pair's leg count is far below 2^32"
+    )]
     let weight = |pi: usize| pair_legs[&pairs[pi].key].len() as u32;
     let fast_edge: [f64; NCLASS] = std::array::from_fn(|c| cal.q05[c].exp());
     // pairs with a leg the router disagrees with production on

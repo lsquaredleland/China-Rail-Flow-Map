@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 /// carry no flow and become chords.
 pub fn needed_nodes(path_map: &PathMap, leg_paths: Option<&LegPathMap>) -> HashSet<i64> {
     let mut needed: HashSet<i64> = HashSet::new();
+    #[expect(clippy::iter_over_hash_type, reason = "inserts into a set")]
     for (_, segs) in path_map.values() {
         for s in segs {
             for id in s {
@@ -30,6 +31,10 @@ pub fn needed_nodes(path_map: &PathMap, leg_paths: Option<&LegPathMap>) -> HashS
 
 /// `[lon, lat]` of every node in `needed`, by a byte scan for `<node `
 /// elements (no XML parse: the extract is ~500 MB).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "OSM node ids parsed as f64 are integers far below 2^53"
+)]
 pub fn node_coords(data: &[u8], needed: &HashSet<i64>) -> HashMap<i64, [f64; 2]> {
     let mut coords: HashMap<i64, [f64; 2]> = HashMap::with_capacity(needed.len());
     let needle = b"<node ";
@@ -100,6 +105,11 @@ pub struct WayClasses {
 }
 
 /// Classify every rail way of the extract (see [`WayClasses`]).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "OSM maxspeed km/h, where `as` saturates any out-of-range tag, and the line table is far below 2^32 entries; the exact casts are the pack bytes"
+)]
 pub fn scan_ways(data: &[u8]) -> WayClasses {
     use quick_xml::events::{BytesStart, Event};
     use quick_xml::Reader;
@@ -231,6 +241,10 @@ pub fn scan_ways(data: &[u8]) -> WayClasses {
         buf.clear();
     }
     let mut lines: Vec<(String, String)> = vec![Default::default(); line_idx.len()];
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "each pass writes only its own line's slot"
+    )]
     for (nm, li) in line_idx {
         // most ways' English name; ties go to the alphabetically first
         let en = line_en[li as usize]

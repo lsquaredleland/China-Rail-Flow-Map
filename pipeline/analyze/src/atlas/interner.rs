@@ -41,6 +41,10 @@ impl Interner {
         }
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "table indices written to the pack; the line table is far below 2^32 entries"
+    )]
     pub fn line(&mut self, li: u32, lines: &[(String, String)]) -> u32 {
         if let Some(&i) = self.line_idx.get(&li) {
             return i;
@@ -51,6 +55,10 @@ impl Interner {
         self.line_idx.insert(li, i);
         i
     }
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "table indices written to the pack; the city table is far below 2^63 entries"
+    )]
     pub fn city(
         &mut self,
         zh: &str,
@@ -74,6 +82,10 @@ impl Interner {
         i
     }
 
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "table indices written to the pack; the station table is far below 2^63 entries"
+    )]
     pub fn station(&mut self, zh: &str, city_en: &HashMap<String, String>) -> i64 {
         if let Some(i) = self.station_idx.get(zh) {
             return *i;

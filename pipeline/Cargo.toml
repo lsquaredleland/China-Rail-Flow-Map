@@ -61,6 +61,14 @@ semicolon_if_nothing_returned = "warn"
 redundant_clone = "warn"
 map_unwrap_or = "warn"
 cast_lossless = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+cast_possible_wrap = "warn"
+cast_precision_loss = "warn"
+# Byte-identical output: a loop over a hash container runs in a random order
+# (#214). Sort the keys, use an ordered map, or `#[expect]` it with the reason
+# order cannot matter.
+iter_over_hash_type = "warn"
 # Never apply these suggestions: fused multiply-add (mul_add) and hypot round
 # differently from the plain expressions, which changes float bits and
 # therefore the pack bytes.

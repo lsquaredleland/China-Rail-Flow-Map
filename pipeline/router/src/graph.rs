@@ -72,6 +72,10 @@ pub struct Graph {
 impl Graph {
     /// Mark every node within `km` of one of `points` ([lat, lon]) as
     /// `at_station`; returns how many nodes were marked.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees to 1/20 degree grid cells; coordinates are small"
+    )]
     pub fn mark_stations<'p>(
         &mut self,
         points: impl Iterator<Item = &'p [f64; 2]>,
@@ -123,6 +127,10 @@ impl Graph {
         n
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "node indices are far below 2^32 (`Graph` stores them as u32)"
+    )]
     pub fn index_of(&self, osm_id: u64) -> Option<u32> {
         self.ids.binary_search(&osm_id).ok().map(|i| i as u32)
     }
@@ -211,6 +219,11 @@ fn attr(e: &quick_xml::events::BytesStart, key: &str) -> String {
 
 /// Two passes over the rail extract (ways with tags, then node coords),
 /// then the component stitching used by the production graph.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "node and line indices are far below 2^32 (`Graph` stores them as u32), speeds are non-negative km/h far below 2^16, edge km are stored as f32 on purpose, and grid cells quantise small coordinates"
+)]
 pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
     assert!(
         cfg.stitch_km <= 1.0,
@@ -359,7 +372,7 @@ pub fn build(osm_path: &std::path::Path, cfg: &NetworkConfig) -> Graph {
             let mut t: Vec<u32> = es.iter().map(|e| e.to).collect();
             t.sort_unstable();
             t.dedup();
-            t.len().min(255) as u8
+            u8::try_from(t.len()).unwrap_or(u8::MAX)
         })
         .collect();
 
@@ -528,6 +541,10 @@ pub struct SnapIndex {
 }
 
 impl SnapIndex {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees to 1/50 degree grid cells; node indices are far below 2^32"
+    )]
     pub fn new(g: &Graph) -> Self {
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
         for (i, c) in g.coords.iter().enumerate() {
@@ -540,6 +557,10 @@ impl SnapIndex {
 
     /// Track nodes within 1.5 km of `pt` (up to 48, nearest first); if
     /// none, the single nearest node within 6 km (the production rule).
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees to 1/50 degree grid cells; coordinates are small"
+    )]
     pub fn snap(&self, g: &Graph, pt: [f64; 2]) -> Snap {
         let (cx, cy) = ((pt[0] * 50.0) as i32, (pt[1] * 50.0) as i32);
         let mut near: Vec<(u32, f64)> = Vec::new();
@@ -588,6 +609,10 @@ pub struct FineIndex {
 const FINE_CELL: f64 = 400.0;
 
 impl FineIndex {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees to fine grid cells; node indices are far below 2^32"
+    )]
     pub fn new(g: &Graph) -> Self {
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
         for (i, c) in g.coords.iter().enumerate() {
@@ -599,6 +624,10 @@ impl FineIndex {
     }
 
     /// Graph nodes within `km` (<= ~0.28) of `p`.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees to fine grid cells; coordinates are small"
+    )]
     pub fn near<'a>(
         &'a self,
         g: &'a Graph,

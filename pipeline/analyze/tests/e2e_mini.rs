@@ -184,6 +184,12 @@ const NORTH: [u64; 4] = [10, 11, 12, 13];
 const SOUTH: [u64; 4] = [20, 21, 22, 23];
 
 /// (d) The owner rules, checked on one run's outputs.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "the fixture's counts and indices are tiny"
+)]
 fn owner_rules(dir: &Path) {
     let fx = fixture();
     let trains = read_json(&fx.join("output/trains-all.json"));

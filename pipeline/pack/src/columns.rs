@@ -101,6 +101,10 @@ fn size(dtype: &str) -> usize {
 
 /// Lists of equal-width rows (or of plain integers when `width` is None),
 /// flattened; returns (offsets in rows, values).
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "offsets are row counts far below 2^63; the exact cast is the pack bytes"
+)]
 fn flatten<'a>(
     lists: impl Iterator<Item = &'a Value>,
     width: Option<usize>,
@@ -130,6 +134,12 @@ fn width_of<'a>(mut rows: impl Iterator<Item = &'a Value>) -> usize {
 }
 
 /// Encode a tables JSON value (`pack` = "out-tables" | "in-tables").
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "counts are far below 2^63, and each tensor's values fit its dtype (the round-trip test checks); the exact casts are the pack bytes"
+)]
 pub fn encode_tables(v: &Value, pack: &str) -> Vec<u8> {
     let k = keys(pack);
     let origins = arr(&v["origins"]);
@@ -235,6 +245,10 @@ impl Columns {
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "header lengths and offsets fit in usize on the 64-bit hosts the pipeline runs on"
+)]
 pub fn read(bytes: &[u8]) -> Result<Columns, String> {
     let hl = u64::from_le_bytes(bytes.get(..8).ok_or("too short")?.try_into().unwrap()) as usize;
     let header: Value = serde_json::from_slice(bytes.get(8..8 + hl).ok_or("truncated header")?)
@@ -276,6 +290,11 @@ pub fn read(bytes: &[u8]) -> Result<Columns, String> {
 }
 
 /// Rebuild the tables JSON value a file was encoded from.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "offsets are non-negative row counts written by `encode_tables`"
+)]
 pub fn decode_tables(bytes: &[u8]) -> Result<Value, String> {
     let t = read(bytes)?;
     let pack = t.metadata["pack"].as_str().ok_or("no pack")?.to_string();
@@ -372,6 +391,10 @@ mod tests {
 
     /// The reference reader accepts the file and sees the same tensors, and
     /// every tensor starts at a multiple of its element size.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "header lengths fit in usize on the 64-bit hosts the pipeline runs on"
+    )]
     fn check_with_reference(b: &[u8]) {
         let st = SafeTensors::deserialize(b).expect("safetensors crate rejects the file");
         let ours = read(b).unwrap();

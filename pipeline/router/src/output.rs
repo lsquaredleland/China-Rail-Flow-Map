@@ -140,6 +140,10 @@ pub fn write_pair_paths_canonical(
     canon: &[Option<Cand>],
 ) {
     let mut all_keys: HashSet<&Key> = base_paths.keys().collect();
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "inserts into a set that is sorted below"
+    )]
     for key in pair_idx.keys() {
         if canon[pair_idx[key]].is_some() {
             all_keys.insert(key);

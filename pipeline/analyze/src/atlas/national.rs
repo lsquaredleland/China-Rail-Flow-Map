@@ -95,6 +95,12 @@ pub fn national_table(
 /// matches one, else a new piece in `extra`); a piece on a partly covered
 /// section is listed in `on_sec`, so the train still counts there.
 /// Returns the trains and the extra pieces' node chains.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "signed path entries (`!id` when reversed) and their ids are non-negative indices far below 2^31; the exact casts are the pack bytes"
+)]
 pub fn national_trains_phase(
     m: &Model,
     os: &SectionSet,
@@ -392,6 +398,10 @@ pub fn national_cities(
 }
 
 /// Per-train national index (see flows::NationalIndex).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "section indices written to the pack as u32; far below 2^32 sections"
+)]
 pub fn national_index_phase(
     m: &Model,
     national: &flows::National,

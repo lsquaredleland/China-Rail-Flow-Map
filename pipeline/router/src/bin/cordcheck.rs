@@ -53,6 +53,10 @@ fn read_json(path: &std::path::Path) -> Result<Value> {
     serde_json::from_str(&txt).with_context(|| format!("parsing {}", path.display()))
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "polyline integers are degrees times 1e5, far below 2^52, so the conversion is exact"
+)]
 fn decode(s: &str) -> Vec<[f64; 2]> {
     let b = s.as_bytes();
     let (mut i, mut lat, mut lng) = (0usize, 0i64, 0i64);
@@ -83,6 +87,12 @@ fn decode(s: &str) -> Vec<[f64; 2]> {
 }
 
 /// Points every ~50 m along a polyline ([lat, lon]).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "point counts are small and the step count is at least 1"
+)]
 fn densify(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for w in pts.windows(2) {
@@ -106,6 +116,11 @@ fn nearest(p: [f64; 2], pts: &[[f64; 2]]) -> f64 {
 }
 
 /// Share of `a`'s samples within `km` of polyline samples `b`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "quantises degrees to grid cells, and point counts are small"
+)]
 fn covered(a: &[[f64; 2]], b: &[[f64; 2]], km: f64) -> f64 {
     let mut grid: HashMap<(i32, i32), Vec<[f64; 2]>> = HashMap::new();
     for p in b {
@@ -128,6 +143,10 @@ fn covered(a: &[[f64; 2]], b: &[[f64; 2]], km: f64) -> f64 {
     n as f64 / a.len().max(1) as f64
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "indices fit in usize and u32 (the graph has far fewer than 2^32 nodes); offsets are small"
+)]
 fn main() -> Result<()> {
     let args = Args::parse();
     let atlas = read_json(&args.atlas)?;
@@ -279,7 +298,9 @@ fn main() -> Result<()> {
             .collect()
     };
     let bbox_hit = |pts: &[[f64; 2]]| pts.iter().any(|p| hav(LatLon(*p), LatLon(at)) < 30.0);
-    for ((a, b), (status, segs)) in &base {
+    let mut base: Vec<_> = base.iter().collect();
+    base.sort_unstable_by(|x, y| x.0.cmp(y.0));
+    for ((a, b), (status, segs)) in base {
         let pts = to_pts(segs);
         if bbox_hit(&pts) {
             geoms.push((

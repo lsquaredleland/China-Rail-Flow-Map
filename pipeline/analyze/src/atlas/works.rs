@@ -4,7 +4,7 @@
 //! leg keys) and every train arriving there (`inbound_works`: arr rows,
 //! source stats), and resolves the inbound-only legs into the caches.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::corridor::{Corridor, LegCaches};
 use super::ctx::Ctx;
@@ -162,7 +162,7 @@ pub fn outbound_works(
     for home_city in selected {
         let mut out_stats: HashMap<String, DestStats> = HashMap::new();
         let mut counter = 0usize;
-        let mut leg_count: HashMap<(String, String, String), u64> = HashMap::new();
+        let mut leg_count: BTreeMap<(String, String, String), u64> = BTreeMap::new();
         let mut deps: Vec<DepRaw> = Vec::new();
         let mut outbound = 0u64;
         let mut train_legs: Vec<TrainLegs> = Vec::new();

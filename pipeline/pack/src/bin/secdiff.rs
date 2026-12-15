@@ -67,6 +67,11 @@ fn top_array(v: &Value, key: &str, path: &str) -> Result<Vec<Value>> {
         .with_context(|| format!("{path}: no `{key}` array (not a v1 atlas?)"))
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a negative index wraps to a huge one that `get` rejects, giving the fallback name"
+)]
 fn station_name(table: &[Value], idx: i64) -> String {
     if idx < 0 {
         return "·".to_string();
@@ -122,6 +127,11 @@ fn origin_map(d: &Value) -> HashMap<String, &Value> {
     m
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the index is checked non-negative first, and section indices are far below 2^31"
+)]
 fn flows_map(
     table: &[Value],
     sections: &[Value],
@@ -168,6 +178,11 @@ type EdgeKey = ((i64, i64), (i64, i64));
 /// total, then the 8 class columns
 type EdgeVal = [i64; 9];
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the index is checked non-negative first; coordinates are quantised to 1e5 degree units for matching"
+)]
 fn edge_flows(sections: &[Value], o: &Value, field: &str) -> HashMap<EdgeKey, EdgeVal> {
     let mut m: HashMap<EdgeKey, EdgeVal> = HashMap::new();
     if let Some(fl) = o.get(field).and_then(|v| v.as_array()) {
@@ -223,6 +238,11 @@ fn packs_main(old_dir: &Path, new_dir: &Path, top: usize) -> Result<()> {
     Ok(())
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "section counts and 1e5 degree units are far below 2^52"
+)]
 fn main() -> Result<()> {
     let args = Args::parse();
     if let Some(dirs) = &args.packs {

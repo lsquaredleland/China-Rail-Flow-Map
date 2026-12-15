@@ -4,7 +4,7 @@
 //! the shared leg caches. Prints each city's outbound, destination, leg and
 //! fully-tracked counts.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::atlas::corridor::{Corridor, LegCaches};
 use crate::atlas::ctx::Ctx;
@@ -56,7 +56,7 @@ pub fn outbound_works(
     let mut throat_stations: HashSet<String> = HashSet::new();
     for home_city in selected {
         let mut terminating: HashMap<String, u64> = HashMap::new();
-        let mut leg_count: HashMap<(String, String, String), u64> = HashMap::new();
+        let mut leg_count: BTreeMap<(String, String, String), u64> = BTreeMap::new();
         let mut outbound = 0u64;
         let mut train_legs: Vec<TrainLegs> = Vec::new();
         for (ti, t) in trains.iter().enumerate() {
