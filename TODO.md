@@ -51,7 +51,7 @@ the step toward a second country. Design and PR sequence:
 
 ## Performance
 
-- **First paint is over budget: 1.96 MB brotli against M16's 1.1 MB**
+- **First paint: done.** 1.96 MB to 1.17 MB (#226); the size check (#227) holds it at 1,140 KB. Was: **1.96 MB brotli against M16's 1.1 MB**
   (`docs/THIN_CLIENT.md`). Shared 1,376 KB + out-map 549 KB + outline 32 KB. It
   was 1.23 MB before #212, whose full-precision track lengths (`sec_cum`,
   `thr_cum`) added about 730 KB. Fix: move the lengths into a file loaded with
@@ -64,6 +64,15 @@ the step toward a second country. Design and PR sequence:
 - Budgets to hold: M15 JS heap after both directions at most 60 MB (owner
   question 9: confirm on a real phone), M16 first paint at most 1.1 MB, deck
   chunk at most 300 KB (240.8 KB now).
+- **Web fonts are the next big first-visit cost: about 768 KB** (Google Fonts CSS 92 KB,
+  Inter 47 KB, 11 Noto Sans SC slices about 630 KB across weights 400/500/700). Options,
+  each changing how CJK text renders (owner call): fewer weights; the device's own CJK
+  font with Noto as fallback; or a self-hosted subset of only the characters the pack
+  uses (likely 100 to 200 KB, identical everywhere, no Google request).
+- **CI stall on SwiftShader:** selecting a destination issues about 5 synchronous deck
+  redraws within 40 ms; on CI's software GPU each frame costs seconds and the label
+  canvas blocks on GPU backpressure, so the cards-layout check is slow and flaky.
+  Collapse the redraws per user action into one per frame (`scheduleDraw` exists).
 - Checks: skip the atlas stage when its inputs are unchanged (cache its output
   keyed by inputs and binary).
 
