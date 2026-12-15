@@ -264,7 +264,7 @@ pub fn load() -> Inputs {
     )
     .unwrap();
     let mut gtfs: HashMap<String, [f64; 2]> = HashMap::new();
-    for line in fs::read_to_string(paths.files.join(GTFS_STOPS))
+    for line in fs::read_to_string(paths.data_dir.join(GTFS_STOPS))
         .unwrap()
         .lines()
         .skip(1)

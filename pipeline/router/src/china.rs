@@ -1,18 +1,20 @@
 //! The China datasets: the one place that knows today's file names and
 //! formats. Implements the station matching inputs (osm_stations.json,
-//! station_resolution.json, --station-fixes), the production baseline
-//! (pair_distances.json, pair_paths.json) and the default directory /
-//! OSM extract layout.
+//! station_resolution.json, station_resolution_cs.json, --station-fixes),
+//! the analyzer's baseline format (pair_distances.json, pair_paths.json;
+//! where it is read from is `[baseline]` in the config) and the default
+//! directory / OSM extract layout. Every file may be stored as `<name>.br`
+//! (`crfm_schedule::read_text`); a missing one is an error.
 use serde_json::Value;
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::baseline::{BasePaths, Baseline, PairRec};
+use crate::config::{BaselineConfig, BaselineSource};
 use crate::stations::{cluster, normalize_name as clean, Stations};
 
 fn read_json(p: &Path) -> Value {
-    let txt = fs::read_to_string(p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
+    let txt = crfm_schedule::read_text(p).unwrap_or_else(|e| panic!("{e}"));
     serde_json::from_str(&txt).unwrap_or_else(|e| panic!("parse {}: {e}", p.display()))
 }
 
@@ -66,25 +68,34 @@ pub fn osm_path(arg: Option<String>, data: &Path, project: &Path) -> PathBuf {
 
 // ---- production baseline ----
 
-/// pair_distances + pair_paths for the national and C/S analyzer runs.
-pub fn load_baseline(data: &Path) -> Baseline {
-    Baseline {
-        pairs: load_pairs(&[
-            &data.join("derived/pair_distances.json"),
-            &data.join("derived/cs_out/pair_distances.json"),
-        ]),
-        paths: load_base_paths(&[
-            &data.join("derived/pair_paths.json"),
-            &data.join("derived/cs_out/pair_paths.json"),
-        ]),
+/// The baseline `cfg` names: none, or pair_distances + pair_paths of each
+/// frozen part (for China: the national and the C/S analyzer runs, in
+/// `data/baseline/`; its PROVENANCE.md says how they were made).
+pub fn load_baseline(data: &Path, cfg: &BaselineConfig) -> Baseline {
+    match cfg.source {
+        BaselineSource::None => Baseline::default(),
+        BaselineSource::Frozen => {
+            assert!(
+                !cfg.parts.is_empty(),
+                "[baseline] source = \"frozen\" needs `parts`"
+            );
+            let dir = data.join(&cfg.dir);
+            let files = |name: &str| -> Vec<PathBuf> {
+                cfg.parts.iter().map(|p| dir.join(p).join(name)).collect()
+            };
+            Baseline {
+                pairs: load_pairs(&files("pair_distances.json")),
+                paths: load_base_paths(&files("pair_paths.json")),
+            }
+        }
     }
 }
 
 /// Unordered name pair -> production records.
-pub fn load_pairs(paths: &[&Path]) -> HashMap<(String, String), Vec<PairRec>> {
+pub fn load_pairs(paths: &[impl AsRef<Path>]) -> HashMap<(String, String), Vec<PairRec>> {
     let mut out: HashMap<(String, String), Vec<PairRec>> = HashMap::new();
     for p in paths {
-        let v = read_json(p);
+        let v = read_json(p.as_ref());
         for r in v["pairs"].as_array().unwrap() {
             let (a, b) = (
                 clean(r["from"].as_str().unwrap()),
@@ -103,10 +114,10 @@ pub fn load_pairs(paths: &[&Path]) -> HashMap<(String, String), Vec<PairRec>> {
 }
 
 /// Production geometry; the first record per pair wins.
-pub fn load_base_paths(paths: &[&Path]) -> BasePaths {
+pub fn load_base_paths(paths: &[impl AsRef<Path>]) -> BasePaths {
     let mut out: BasePaths = HashMap::new();
     for p in paths {
-        let v = read_json(p);
+        let v = read_json(p.as_ref());
         for r in v["pairs"].as_array().unwrap() {
             let (a, b) = (
                 clean(r["from"].as_str().unwrap()),
@@ -147,10 +158,11 @@ pub fn load_base_paths(paths: &[&Path]) -> BasePaths {
 /// Station points: osm_stations.json clustered at 3 km, overridden by
 /// the analyzer's chosen clusters in each station_resolution.json, then
 /// by `fixes` (same format), which therefore wins for the names it lists.
+/// Every file must exist: a missing one would move station points silently.
 pub fn load_stations(data: &Path, fixes: Option<PathBuf>) -> Stations {
     let mut resolutions = vec![
         data.join("station_resolution.json"),
-        data.join("derived/cs_out/station_resolution.json"),
+        data.join("station_resolution_cs.json"),
     ];
     resolutions.extend(fixes);
     load_station_points(
@@ -178,10 +190,7 @@ pub fn load_station_points(stations: &Path, resolutions: &[&Path]) -> Stations {
         }
     }
     for r in resolutions {
-        let Ok(txt) = fs::read_to_string(r) else {
-            continue;
-        };
-        let v: Value = serde_json::from_str(&txt).unwrap();
+        let v = read_json(r);
         for (name, rec) in v.as_object().unwrap() {
             let pts: Vec<[f64; 2]> = rec["clusters_chosen"]
                 .as_array()

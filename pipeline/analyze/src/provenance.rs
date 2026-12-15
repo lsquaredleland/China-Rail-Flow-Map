@@ -40,10 +40,13 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// SHA-256 of the files' bytes concatenated in order; `None` if any is missing.
+/// A file stored as `<name>.br` hashes as its plain bytes
+/// (`crfm_schedule::read_bytes`), so the hash does not depend on how an
+/// input is stored.
 pub fn sha256_files(paths: &[PathBuf]) -> Option<String> {
     let mut h = Sha256::new();
     for p in paths {
-        h.update(std::fs::read(p).ok()?);
+        h.update(crfm_schedule::read_bytes(p).ok()?);
     }
     Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }

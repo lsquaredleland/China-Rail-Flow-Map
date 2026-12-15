@@ -4,7 +4,6 @@
 
 use crate::{Error, ListedTrain, Schedule, ScheduleSource};
 use serde::Deserialize;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The deliverables' file names, in train-table order: the national set,
@@ -26,7 +25,7 @@ struct Deliverable {
 
 /// Every train of one deliverable.
 pub fn read_deliverable(p: &Path) -> Result<Vec<ListedTrain>, Error> {
-    let txt = fs::read_to_string(p).map_err(|e| Error(format!("read {}: {e}", p.display())))?;
+    let txt = crate::read_text(p)?;
     let d: Deliverable =
         serde_json::from_str(&txt).map_err(|e| Error(format!("parse {}: {e}", p.display())))?;
     Ok(d.trains)

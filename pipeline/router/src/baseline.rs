@@ -4,8 +4,10 @@
 //! records and the production path as OSM node-id segments. Decisions
 //! keep this geometry unless the evidence is decisive. A network with no
 //! baseline uses `Baseline::default()`: every pair is then routed from
-//! scratch (`filled` / `chord` decisions only). `china::load_baseline`
-//! reads the analyzer's pair_distances.json / pair_paths.json.
+//! scratch (`filled` / `chord` decisions only); that is `[baseline]
+//! source = "none"`. `source = "frozen"` reads committed files in the
+//! analyzer's pair_distances.json / pair_paths.json format
+//! (`china::load_baseline`).
 use crate::legs::Key;
 use std::collections::HashMap;
 

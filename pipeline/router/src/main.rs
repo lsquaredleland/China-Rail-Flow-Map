@@ -107,7 +107,7 @@ fn main() {
     let trains = crfm_schedule::normalise(&listed.trains);
     drop(listed);
     let schedule_id = crfm_schedule::fingerprint(&trains);
-    let baseline: Baseline = china::load_baseline(&data);
+    let baseline: Baseline = china::load_baseline(&data, &cfg.baseline);
     // --station-fixes (station_resolution format) is applied last, so it
     // replaces the analyzer's chosen clusters for the names it lists.
     let stations: Stations =
