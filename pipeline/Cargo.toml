@@ -4,6 +4,7 @@ members = [
     "core",
     "analyze",
     "pack",
+    "cn",
     "router",
     "schedule",
     "filter",
@@ -37,6 +38,7 @@ proptest = "1.12"
 crfm-core = { path = "core", version = "0.1.0" }
 crfm-schedule = { path = "schedule", version = "0.1.0" }
 crfm-pack = { path = "pack", version = "0.1.0" }
+crfm-cn = { path = "cn", version = "0.1.0" }
 # The client-matching geometry facts (pack `facts`): musl/fdlibm maths, the same
 # bits on every platform (docs/DECISIONS.md, 2026-12-13). Exact pin: a bump can
 # change the pack bytes.

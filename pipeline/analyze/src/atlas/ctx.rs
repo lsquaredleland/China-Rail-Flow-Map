@@ -3,9 +3,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::cn::{city_of, city_point_override, FEATURED_ORIGINS};
 use crate::inputs;
 use crate::names::clean;
+use crfm_cn::{city_of, city_point_override, FEATURED_ORIGINS};
 
 /// Read-only state every phase shares: the loaded inputs plus what is derived
 /// from them once (per-train cleaned names and cities).

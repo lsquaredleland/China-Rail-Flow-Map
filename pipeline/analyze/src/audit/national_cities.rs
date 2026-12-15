@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use super::json::*;
-use crate::cn::class_idx;
+use crfm_cn::class_idx;
 use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national table's per-city rows.

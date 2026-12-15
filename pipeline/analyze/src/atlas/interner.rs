@@ -4,9 +4,9 @@
 
 use std::collections::HashMap;
 
-use crate::cn::*;
 use crate::inputs;
 use crate::model::*;
+use crfm_cn::*;
 
 /// Interning tables (filled during assembly).
 #[derive(Default)]

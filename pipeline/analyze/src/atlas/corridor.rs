@@ -3,9 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use super::ctx::Ctx;
-use crate::cn::city_of;
 use crate::geo::{equirect_km_china, LatLon, LonLat};
 use crate::legs::{CorridorAdj, VariantCache};
+use crfm_cn::city_of;
 
 /// The corridor graph shared by all cities.
 pub struct Corridor {

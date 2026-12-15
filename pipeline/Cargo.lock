@@ -45,6 +45,7 @@ dependencies = [
  "anyhow",
  "brotli",
  "clap",
+ "crfm-cn",
  "crfm-core",
  "crfm-pack",
  "crfm-schedule",
@@ -271,6 +272,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ba106e844045ddc02c20768ac4b0b7cb45f2cc2ecbd833ac9f5dacb183c2055"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "crfm-cn"
+version = "0.1.0"
+dependencies = [
+ "crfm-pack",
+ "crfm-schedule",
+ "serde_json",
 ]
 
 [[package]]

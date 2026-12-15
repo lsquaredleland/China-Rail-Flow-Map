@@ -27,9 +27,9 @@
 
 use serde_json::Value;
 
-use crate::cn::class_idx;
 use crate::geo::LonLat;
 use crate::polyline::decode_poly4;
+use crfm_cn::class_idx;
 
 /// The client's `haversineKm` (lib/geo.ts), same operation order.
 pub fn haversine_km(a: LonLat, b: LonLat) -> f64 {

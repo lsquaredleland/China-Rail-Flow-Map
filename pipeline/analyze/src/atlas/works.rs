@@ -8,10 +8,10 @@ use std::collections::{HashMap, HashSet};
 
 use super::corridor::{Corridor, LegCaches};
 use super::ctx::Ctx;
-use crate::cn::*;
 use crate::flows;
 use crate::legs::*;
 use crate::timetable::*;
+use crfm_cn::*;
 
 #[derive(Default, Clone)]
 pub struct DestStats {

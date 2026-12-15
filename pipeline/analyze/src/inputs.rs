@@ -18,13 +18,13 @@
 //! `ATLAS_SCHEDULE_CHECK=strict` (the e2e fixture test), which fails then
 //! too.
 
-use crate::cn::files::{GTFS_STOPS, OSM_EXTRACT};
 use crate::geo::median;
 use crate::legs::*;
 use crate::names::clean;
 use crate::osm;
 use crate::timetable::Train;
 use anyhow::{bail, Context};
+use crfm_cn::files::{GTFS_STOPS, OSM_EXTRACT};
 use crfm_schedule::{Calendar, Fingerprint, SourceKind, Spec};
 use serde_json::Value;
 use std::collections::HashMap;

@@ -175,7 +175,7 @@ pub fn recount_vs_national(nat: Option<&Value>, d: &NatTrains, trains: i64) -> (
 
     let classes: Vec<usize> = train_table
         .iter()
-        .map(|t| crate::cn::class_idx(t["class"].as_str().unwrap()))
+        .map(|t| crfm_cn::class_idx(t["class"].as_str().unwrap()))
         .collect();
     // geometry-only pieces on a section a head covers only part of
     let on_sec: HashMap<usize, usize> = int_rows(&nt["on_sec"])

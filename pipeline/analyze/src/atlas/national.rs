@@ -14,13 +14,13 @@ use super::output::*;
 use super::sections::*;
 use super::walks::*;
 use super::works::*;
-use crate::cn::*;
 use crate::flows;
 use crate::geo::*;
 use crate::legs::*;
 use crate::legwalk::*;
 use crate::timetable::*;
 use crate::trainpath;
+use crfm_cn::*;
 
 /// P3.1 national table over `sections`: every train once.
 /// A train's legs are the union of its outbound rows (from its first

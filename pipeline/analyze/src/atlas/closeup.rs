@@ -10,8 +10,8 @@ use std::fs;
 
 use super::ctx::Ctx;
 use super::interner::Interner;
-use crate::cn::*;
 use crate::geo::*;
+use crfm_cn::*;
 
 /// Each station's point and city, for the client's city close-ups. Runs last,
 /// so it only fills rows: every table index stays as before. A point more

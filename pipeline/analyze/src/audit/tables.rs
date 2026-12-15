@@ -9,7 +9,6 @@ use std::path::Path;
 
 use super::json::*;
 use super::pack_pass::PackFiles;
-use crate::cn;
 use crfm_pack::columns;
 use crfm_pack::pack::{self, DATA_FMT};
 use crfm_pack::provenance;
@@ -112,7 +111,7 @@ pub fn check_train_classes(shared: &Value) -> bool {
     let mut mismatched = 0usize;
     for r in &rows {
         let cls = r.get("class").and_then(|c| c.as_str()).unwrap_or("");
-        let expected_ci = cn::classes::class_idx(cls);
+        let expected_ci = crfm_cn::classes::class_idx(cls);
         let actual_ci = r
             .get("ci")
             .and_then(serde_json::Value::as_u64)

@@ -9,8 +9,8 @@ use std::collections::{HashMap, HashSet};
 use crate::atlas::corridor::{Corridor, LegCaches};
 use crate::atlas::ctx::Ctx;
 use crate::atlas::works::TrainLegs;
-use crate::cn::class_idx;
 use crate::legs::*;
+use crfm_cn::class_idx;
 
 /// One selected city's outbound trains, as the recount needs them.
 pub struct CityWork {

@@ -985,7 +985,7 @@ fn cum_lists(v: &Value) -> Value {
 
 /// The geometry facts of the packed shared file (see the header).
 fn add_geometry_facts(shared: &mut Value) {
-    let strait = analyze_rs::cn::ferry::QIONGZHOU;
+    let strait = crfm_cn::ferry::QIONGZHOU;
     let ferry = json!({
         "sections": strait.split(&polys(get(shared, "sections"))),
         "in_sections": strait.split(&polys(get(shared, "in_sections"))),
@@ -996,7 +996,7 @@ fn add_geometry_facts(shared: &mut Value) {
     let m = shared.as_object_mut().unwrap();
     m.insert(
         "class_buckets".into(),
-        json!(analyze_rs::cn::classes::CLASS_BUCKETS),
+        json!(crfm_cn::classes::CLASS_BUCKETS),
     );
     m.insert("ferry".into(), ferry);
     m.insert("sec_cum".into(), sec_cum);

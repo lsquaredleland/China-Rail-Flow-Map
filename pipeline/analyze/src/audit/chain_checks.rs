@@ -8,9 +8,9 @@
 use std::collections::{HashMap, HashSet};
 
 use super::recount::{train_edges, Model};
-use crate::cn::city_of;
 use crate::legs::leg_seqs;
 use crate::osm::edge_key;
+use crfm_cn::city_of;
 
 /// Undirected edge -> the chain that holds it.
 pub type EdgeToChain = HashMap<(i64, i64), usize>;

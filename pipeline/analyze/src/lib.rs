@@ -32,7 +32,6 @@
 pub mod atlas;
 pub mod audit;
 pub mod chains;
-pub mod cn;
 pub mod entries;
 pub mod flows;
 pub mod geo;

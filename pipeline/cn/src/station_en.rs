@@ -8,8 +8,7 @@ use std::collections::HashMap;
 pub fn station_en(name: &str, city_en: &HashMap<String, String>) -> String {
     static STATION_EN: std::sync::LazyLock<HashMap<String, String>> =
         std::sync::LazyLock::new(|| {
-            serde_json::from_str(include_str!("../../../../data/station_en.json"))
-                .unwrap_or_default()
+            serde_json::from_str(include_str!("../../../data/station_en.json")).unwrap_or_default()
         });
     if let Some(v) = STATION_EN.get(name) {
         return v.clone();

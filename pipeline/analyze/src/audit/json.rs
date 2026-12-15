@@ -63,7 +63,7 @@ pub fn train_classes(shared: &Value) -> Vec<usize> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|t| crate::cn::classes::class_idx(t["class"].as_str().unwrap()))
+        .map(|t| crfm_cn::classes::class_idx(t["class"].as_str().unwrap()))
         .collect()
 }
 
