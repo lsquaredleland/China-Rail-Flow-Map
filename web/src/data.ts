@@ -24,11 +24,11 @@ import { pageSession } from "./session";
 // Every file is fetched at most once and cached for the session; each
 // merge goes into the origins in place, by index.
 export const SHARED_URL = "assets/atlas-v2-shared.json";
-const OUT_MAP_URL = "assets/atlas-v2-out-map.json";
+export const OUT_MAP_URL = "assets/atlas-v2-out-map.json";
 // The tables files ship as safetensors integer columns (docs/PACK_FORMAT.md):
 // the same content as the JSON tables, without the parse or the heap.
 export const OUT_TABLES_URL = "assets/atlas-v2-out-tables.safetensors";
-const IN_MAP_URL = "assets/atlas-v2-in-map.json";
+export const IN_MAP_URL = "assets/atlas-v2-in-map.json";
 export const IN_TABLES_URL = "assets/atlas-v2-in-tables.safetensors";
 export const OUTLINE_URL = "assets/china-outline.json";
 // Every data file carries the pack format (fmt 6: renumbered sections,
