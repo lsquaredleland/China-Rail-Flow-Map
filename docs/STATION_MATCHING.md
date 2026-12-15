@@ -1,6 +1,6 @@
 # Station matching in the router (proposal, 2026-12-13)
 
-Status: **approved in part** (2026-12-13: commit the baseline and the timetable export; see DECISIONS). **PRs 1 and 2 done** (2026-12-14, byte-identical router outputs and pack). PRs 3 to 5 and 7 are byte-identical; 6 and 8 still need the owner. The first step toward retiring the older
+Status: **approved in part** (2026-12-13: commit the baseline and the timetable export; see DECISIONS). **PRs 1, 2 and 7 done** (2026-12-14, byte-identical router outputs and pack; the older analyzer is retired, `docs/history/older-analyzer.md`). PRs 3 to 5 are byte-identical; 6 and 8 still need the owner. The first step toward retiring the older
 analyzer pipeline and toward a second country. Owner decisions are marked.
 
 ## Why
@@ -63,11 +63,13 @@ not a China change.
 | 4 | `StationSource` layers and `[stations]` config (`[baseline]` landed with PR 2) | router outputs, `--dump-config`, pack-cmp | byte-identical |
 | 5 | OSM station stream, matcher, `derive` layer (off), `stationdiff` | router outputs, fixture tests | byte-identical |
 | 6 | turn on `derive = "unknown"` (4 unknown names today) | secdiff, audit | **owner: data change** |
-| 7 | delete `analyze-rs` main, `chainfill`, `paths`, `legclass`, `osm_export`, `analyze/src/graph.rs` (about 4,740 lines; net about -4,200) | `just check`, pack-cmp | byte-identical, after 1 to 3 |
+| 7 | **done** (2026-12-14, owner approved; ahead of PR 3, since the frozen station files need no generator): delete `analyze-rs` main, `chainfill`, `paths`, `legclass`, `osm_export`, `analyze/src/graph.rs` (about 4,740 lines; net about -4,200) | `just check`, pack-cmp | byte-identical, after 1 to 3 |
 | 8 | measure dropping the baseline; post, do not merge | secdiff report | **owner decision** |
 
-After PR 7, `leg_overrides.json` and `pair_path_fixes.json` become curated data
-(no generator), as does the baseline.
+Since PR 7, `leg_overrides.json` is curated data (no generator), as are the
+baseline, the station resolution files and the GTFS stop points.
+`pair_path_fixes.json` keeps its generator (`scripts/o9_fix_paths.py`), which
+reads the router's outputs, not the analyzer's.
 
 ## Second country
 

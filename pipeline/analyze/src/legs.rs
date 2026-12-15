@@ -142,9 +142,10 @@ pub fn resolve_leg(
     result
 }
 
-/// One corridor-classification override from legclass: this train's
+/// One corridor-classification override (`data/leg_overrides.json`,
+/// curated; the retired `legclass` wrote the first version): this train's
 /// nonstop leg from->to is drawn via the given waypoint chain instead
-/// of the pair's default geometry (see legclass.rs for the rule).
+/// of the pair's default geometry (the rule: docs/history/older-analyzer.md).
 #[derive(Deserialize)]
 pub struct LegOverride {
     #[serde(default)]
