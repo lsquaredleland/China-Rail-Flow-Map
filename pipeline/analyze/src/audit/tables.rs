@@ -10,9 +10,9 @@ use std::path::Path;
 use super::json::*;
 use super::pack_pass::PackFiles;
 use crate::cn;
-use crate::columns;
-use crate::pack::{self, DATA_FMT};
-use crate::provenance;
+use crfm_pack::columns;
+use crfm_pack::pack::{self, DATA_FMT};
+use crfm_pack::provenance;
 
 /// `shared.about` is optional; when present it must be what the calendar
 /// derives (`provenance::about_block`). Returns 1 on a mismatch, else 0.

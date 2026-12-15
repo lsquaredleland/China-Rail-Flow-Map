@@ -1,0 +1,19 @@
+//! The v2 pack format, shared by the programs that write, check and diff it
+//! (`atlaspack` and `audit` in `analyze`, `secdiff` here). It knows the pack's
+//! bytes and nothing about how the atlas is built or which country it maps.
+//!
+//! - `pack`: the format version (`DATA_FMT`) and the readers (Brotli or plain
+//!   files, the flow-row and table expansion).
+//! - `columns`: the per-train tables as safetensors integer columns (writer
+//!   and reader).
+//! - `provenance`: the build block's hash and pipeline tree, and the
+//!   `shared.about` block.
+//! - `facts`: geometry facts the client reads instead of deriving (track
+//!   lengths on the client's own decoded points, a water crossing's split).
+//! - `packdiff`: the diff of two packs that `secdiff --packs` prints.
+
+pub mod columns;
+pub mod facts;
+pub mod pack;
+pub mod packdiff;
+pub mod provenance;

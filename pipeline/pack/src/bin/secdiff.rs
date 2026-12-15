@@ -13,10 +13,10 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use analyze_rs::packdiff;
-use analyze_rs::polyline::decode_latlon;
 use anyhow::{ensure, Context, Result};
 use clap::Parser;
+use crfm_core::polyline::decode_latlon;
+use crfm_pack::packdiff;
 
 /// Section-level diff between two atlas builds: two v1 atlases (--old,
 /// --new) or two v2 packs (--packs, a Markdown summary).

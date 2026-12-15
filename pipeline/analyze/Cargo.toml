@@ -14,14 +14,12 @@ brotli.workspace = true
 rayon.workspace = true
 sha2.workspace = true
 crfm-schedule.workspace = true
-libm.workspace = true
+crfm-pack.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-# Reference reader: tests check our hand-written files against it.
-safetensors = "0.8"
 
 [lints]
 workspace = true

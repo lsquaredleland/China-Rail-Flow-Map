@@ -125,7 +125,7 @@
 //!   (shared is shared). The four origin files partition the combined
 //!   origins exactly; the packer asserts the partition before writing.
 //! - atlas-v2-out-tables.safetensors / atlas-v2-in-tables.safetensors: the
-//!   two tables files as integer columns (`analyze_rs::columns`, docs/PACK_FORMAT.md), asserted to decode back to
+//!   two tables files as integer columns (`crfm_pack::columns`, docs/PACK_FORMAT.md), asserted to decode back to
 //!   the JSON exactly. The client loads these; the JSON stays for the tools.
 //! - atlas-v2-schedules.json
 //! - atlas-v2-national.json (P3.1; only when the v1 input has `national`)
@@ -210,7 +210,7 @@
 //! under classes C" is `sum_{c in C} upper_bound(by_class[c][s], m *
 //! ticks_per_min)`.
 //!
-//! Geometry facts (T2, `analyze_rs::facts`; the client reads them instead of
+//! Geometry facts (T2, `crfm_pack::facts`; the client reads them instead of
 //! deriving them, docs/PACK_FORMAT.md):
 //! - shared `sec_cum[s]` / `thr_cum[t]`: per section / throat, the
 //!   cumulative track km at each of its points (one per point, the first 0),
@@ -233,14 +233,14 @@
 //! plus a geometry check (same point counts, coordinates within half a
 //! 1e4 step). Any mismatch aborts with a nonzero exit.
 
-use analyze_rs::columns;
 use analyze_rs::entries;
-use analyze_rs::facts;
-use analyze_rs::pack::DATA_FMT;
 use analyze_rs::polyline::{decode_ints, encode_ints};
-use analyze_rs::provenance;
 use anyhow::{Context, Result};
 use clap::Parser;
+use crfm_pack::columns;
+use crfm_pack::facts;
+use crfm_pack::pack::DATA_FMT;
+use crfm_pack::provenance;
 use serde_json::{json, Map, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};

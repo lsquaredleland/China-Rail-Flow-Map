@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 use super::json::*;
-use crate::pack::{self, DATA_FMT};
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national table's file name.
 pub const NATIONAL: &str = "atlas-v2-national.json";

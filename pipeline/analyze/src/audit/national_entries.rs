@@ -12,7 +12,7 @@ use std::path::Path;
 
 use super::json::*;
 use crate::entries;
-use crate::pack::{self, DATA_FMT};
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// P3.3 national entries (`atlas-v2-national-entries.json`; skipped while a
 /// pack has none). Hard checks: shape, `fmt` and `n_sec` against the shared

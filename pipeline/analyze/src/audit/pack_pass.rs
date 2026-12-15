@@ -15,7 +15,7 @@ use super::national_trains::{audit_national_trains, NATIONAL_TRAINS};
 use super::paths::check_paths_and_cutoffs;
 use super::schedules::{check_dep_stop_pos, check_schedules};
 use super::tables::*;
-use crate::pack;
+use crfm_pack::pack;
 
 /// The pack files `audit_pack` checks, loaded once.
 pub struct PackFiles {

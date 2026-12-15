@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::json::*;
 use crate::geo::*;
-use crate::pack::{self, DATA_FMT};
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national trains file's name.
 pub const NATIONAL_TRAINS: &str = "atlas-v2-national-trains.json";

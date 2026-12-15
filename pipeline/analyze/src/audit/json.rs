@@ -5,8 +5,8 @@
 
 use serde_json::Value;
 
-use crate::pack;
 use crate::polyline::decode_poly4;
+use crfm_pack::pack;
 
 /// `(first point, last point)` of a polyline.
 pub type Ends = ([f64; 2], [f64; 2]);

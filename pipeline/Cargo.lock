@@ -46,12 +46,11 @@ dependencies = [
  "brotli",
  "clap",
  "crfm-core",
+ "crfm-pack",
  "crfm-schedule",
- "libm",
  "proptest",
  "quick-xml",
  "rayon",
- "safetensors",
  "serde",
  "serde_json",
  "sha2",
@@ -279,6 +278,20 @@ name = "crfm-core"
 version = "0.1.0"
 dependencies = [
  "proptest",
+]
+
+[[package]]
+name = "crfm-pack"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "brotli",
+ "clap",
+ "crfm-core",
+ "libm",
+ "safetensors",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

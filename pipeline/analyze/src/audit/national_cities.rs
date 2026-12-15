@@ -11,7 +11,7 @@ use std::path::Path;
 
 use super::json::*;
 use crate::cn::class_idx;
-use crate::pack::{self, DATA_FMT};
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national table's per-city rows.
 pub struct CityRows {
