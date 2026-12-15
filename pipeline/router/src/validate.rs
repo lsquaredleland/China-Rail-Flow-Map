@@ -3,7 +3,7 @@
 //! truth is the corridor that passes B. Only tests where some candidate
 //! passes B (<= 1 km) and some other misses it by > 5 km count.
 use crate::classes::{class_group, class_index, CLASS_NAMES, NCLASS};
-use crate::config::{DecideConfig, EvidenceConfig};
+use crate::config::{DecideConfig, EvidenceConfig, ModelConfig};
 use crate::decide::is_decisive;
 use crate::evidence::SvcCounts;
 use crate::graph::{hav, Graph, LatLon};
@@ -43,7 +43,12 @@ pub struct Inputs<'a> {
     pub stations: &'a Stations,
 }
 
-pub fn validate(inp: &Inputs, decide_cfg: &DecideConfig, ev: &EvidenceConfig) -> Validation {
+pub fn validate(
+    inp: &Inputs,
+    decide_cfg: &DecideConfig,
+    ev: &EvidenceConfig,
+    mc: &ModelConfig,
+) -> Validation {
     let Inputs {
         g,
         trains,
@@ -84,7 +89,7 @@ pub fn validate(inp: &Inputs, decide_cfg: &DecideConfig, ev: &EvidenceConfig) ->
                 let Some(total) = travel_time(&t.stops, j, j + 2) else {
                     continue;
                 };
-                let m = total as f64 - dwell(&t.stops, j + 1) as f64 - model::stop_loss_min(c);
+                let m = total as f64 - dwell(&t.stops, j + 1) as f64 - model::stop_loss_min(c, mc);
                 if m <= 0.0 {
                     continue;
                 }
@@ -108,8 +113,8 @@ pub fn validate(inp: &Inputs, decide_cfg: &DecideConfig, ev: &EvidenceConfig) ->
                     .map(|(x, o)| x[gidx] - u32::from(*o && x[gidx] > 0))
                     .collect();
                 let n = svc[pi].1[gidx] - u32::from(counted && svc[pi].1[gidx] > 0);
-                let sp = model::service_logprior(&compat, n);
-                let emit: Vec<f64> = model::emissions(cal, pc, c, m)
+                let sp = model::service_logprior(&compat, n, mc);
+                let emit: Vec<f64> = model::emissions(cal, pc, c, m, mc)
                     .iter()
                     .zip(&sp)
                     .map(|(e, p)| e + p)
@@ -130,7 +135,7 @@ pub fn validate(inp: &Inputs, decide_cfg: &DecideConfig, ev: &EvidenceConfig) ->
                 });
                 let detail = (switch == Some(false)).then(|| {
                     let kd = |i: usize| {
-                        json!({"source": pc[i].source, "km": r1(pc[i].km), "pred": pc[i].predict(c).map(r1),
+                        json!({"source": pc[i].source, "km": r1(pc[i].km), "pred": pc[i].predict(c, mc).map(r1),
                                "post": (post[i] * 1000.0).round() / 1000.0, "d_stop_km": r1(d[i]),
                                "lines": pc[i].lines.iter().map(|x| &x.0).collect::<Vec<_>>()})
                     };

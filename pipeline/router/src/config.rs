@@ -5,7 +5,8 @@
 //! from a TOML file (`--config <file>`; unknown keys are an error) and,
 //! for the model and decision parameters that already had them, from the
 //! `CV3_*` environment variables, which win over the file. `--dump-config`
-//! prints the effective configuration as TOML.
+//! prints the effective configuration as TOML. There is no global copy:
+//! `main` loads one `Config` and hands each stage its section.
 //!
 //! Search internals (snap radii, grid cell sizes, the production-track
 //! discount, parallel-track hop costs, KDE grid) stay as constants next
@@ -13,7 +14,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::OnceLock;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -410,27 +410,6 @@ impl Config {
     pub fn to_toml(&self) -> String {
         toml::to_string(self).expect("serialise config")
     }
-}
-
-static INSTALLED: OnceLock<Config> = OnceLock::new();
-
-/// Make `cfg` the process-wide configuration read by the run-time model
-/// (`model::params()`). Call once, before any routing; panics if the
-/// configuration was already installed or read.
-pub fn install(cfg: Config) {
-    if INSTALLED.set(cfg).is_err() {
-        panic!("config already installed");
-    }
-}
-
-/// The installed configuration, or defaults + env when none was
-/// installed (unit tests, helper binaries).
-pub fn get() -> &'static Config {
-    INSTALLED.get_or_init(|| {
-        let mut c = Config::default();
-        c.apply_env();
-        c
-    })
 }
 
 #[cfg(test)]

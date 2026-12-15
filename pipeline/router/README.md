@@ -153,9 +153,9 @@ margins and `require_router_agreement = true`:
 mode = "hybrid"
 ```
 
-`main` installs the config once (`config::install`). The run-time model
-reads it through `model::params()`; every other stage takes its section
-as an argument. Search plumbing stays as constants next to its code:
+There is no global config: `main` loads one `Config` and passes each
+stage its section as an argument (the run-time model functions take
+`&ModelConfig`), so tests can build different configs in one process. Search plumbing stays as constants next to its code:
 snap radii, grid cells, the 0.97 production-track discount, the
 parallel-track hop and the KDE grid.
 

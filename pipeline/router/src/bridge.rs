@@ -1,5 +1,5 @@
 //! Smallest-gap bridging across unmapped track.
-use crate::config::BridgeConfig;
+use crate::config::{BridgeConfig, ModelConfig};
 use crate::graph::{self, hav, Graph, LatLon, Snap};
 use crate::legs::PairInfo;
 use crate::model::Cand;
@@ -29,6 +29,7 @@ pub fn min_gap_bridge(
     sa: &Snap,
     sb: &Snap,
     cfg: &BridgeConfig,
+    mc: &ModelConfig,
 ) -> Option<Cand> {
     let radius = (p.chord * 1.2 + 15.0).min(130.0);
     let ta = graph::reach(g, sa, radius);
@@ -98,7 +99,7 @@ pub fn min_gap_bridge(
     let mut tail = graph::reach_path(&tb, v);
     tail.reverse();
     nodes.extend(tail);
-    Some(Cand::measure(g, nodes, "min-gap-bridge"))
+    Some(Cand::measure(g, nodes, "min-gap-bridge", mc))
 }
 
 #[cfg(test)]

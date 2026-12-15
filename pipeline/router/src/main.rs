@@ -27,7 +27,7 @@
 //
 // This file only wires the stages together; see README.md for modules.
 use corridor_router::baseline::Baseline;
-use corridor_router::config::{self, Config};
+use corridor_router::config::Config;
 use corridor_router::graph::{self, Buffers, FineIndex, SnapIndex};
 use corridor_router::model::{Calibration, Cand, Shape, CLASS_NAMES, NCLASS};
 use corridor_router::stations::{normalize_name, Stations};
@@ -82,8 +82,7 @@ fn main() {
         print!("{}", cfg.to_toml());
         return;
     }
-    config::install(cfg);
-    let cfg = config::get();
+    let mc = &cfg.model;
 
     let mut timer = Timer::new();
     let project = PathBuf::from(argval("--project").unwrap_or_else(|| ".".into()));
@@ -193,6 +192,7 @@ fn main() {
                     sb,
                     baseline.paths.get(&p.key),
                     &cfg.candidates,
+                    mc,
                 )
             },
         )
@@ -203,7 +203,7 @@ fn main() {
     // ---- calibration on undisputed legs ----
     let pair_idx: HashMap<&legs::Key, usize> =
         pairs.iter().enumerate().map(|(i, p)| (&p.key, i)).collect();
-    let calib_samples = infer::calibration_samples(&legs, &pair_idx, &cands, &cfg.calibration);
+    let calib_samples = infer::calibration_samples(&legs, &pair_idx, &cands, &cfg.calibration, mc);
     let cal = Calibration::fit(&calib_samples, cfg.calibration.min_class_samples);
     timer.mark(&format!(
         "calibration: {} undisputed legs",
@@ -223,13 +223,13 @@ fn main() {
 
     // ---- min-gap bridging: production-bridged pairs, and pairs where
     // some leg fits no candidate ----
-    let needs_bridge = infer::needs_bridge(&pairs, &snaps, &cands, &pair_legs, &legs, &cal);
+    let needs_bridge = infer::needs_bridge(&pairs, &snaps, &cands, &pair_legs, &legs, &cal, mc);
     let bridges: Vec<(usize, Option<Cand>)> = needs_bridge
         .par_iter()
         .map(|&pi| {
             (
                 pi,
-                bridge::min_gap_bridge(&g, &pairs[pi], &snaps[pi].0, &snaps[pi].1, &cfg.bridge),
+                bridge::min_gap_bridge(&g, &pairs[pi], &snaps[pi].0, &snaps[pi].1, &cfg.bridge, mc),
             )
         })
         .collect();
@@ -264,7 +264,16 @@ fn main() {
     timer.mark(&format!("service evidence: {n_svc} stopping-service spans"));
 
     // ---- per-train inference + decisions (parallel over trains) ----
-    let decisions = infer::infer(&trains, &legs, &cands, &pair_idx, &svc, &cal, &cfg.decide);
+    let decisions = infer::infer(
+        &trains,
+        &legs,
+        &cands,
+        &pair_idx,
+        &svc,
+        &cal,
+        &cfg.decide,
+        mc,
+    );
     timer.mark(&format!("inference: {} legs", decisions.len()));
 
     // ---- double track as one corridor, for the map ----
@@ -296,10 +305,10 @@ fn main() {
                 ratio: &fast_edge,
                 router_moved: router_moved[pi],
             };
-            canon::best_for_canon(&cands[pi], &ev, &cfg.canon)
+            canon::best_for_canon(&cands[pi], &ev, &cfg.canon, mc)
         })
         .collect();
-    let (canon, usage) = canon::canonical(&g, &fine, &cands, &canon_picks, &weight, &cfg.canon);
+    let (canon, usage) = canon::canonical(&g, &fine, &cands, &canon_picks, &weight, &cfg.canon, mc);
     let not_base = canon_picks
         .iter()
         .enumerate()
@@ -317,15 +326,15 @@ fn main() {
         .collect();
     todo.sort_unstable();
     todo.dedup();
-    let drawn = canon::redraw_chosen(&g, &fine, &cands, &todo, &usage, &cfg.canon);
+    let drawn = canon::redraw_chosen(&g, &fine, &cands, &todo, &usage, &cfg.canon, mc);
     timer.mark(&format!("map redraw: {} chosen corridors", drawn.len()));
 
     // ---- outputs ----
     let stats = output::write_legs(
-        &out, &g, &trains, &legs, &cands, &pair_idx, &decisions, &drawn,
+        &out, &g, &trains, &legs, &cands, &pair_idx, &decisions, &drawn, mc,
     );
     output::write_pair_paths_canonical(&out, &g, &baseline.paths, &pair_idx, &canon);
-    output::write_candidates(&out, &pairs, &cands);
+    output::write_candidates(&out, &pairs, &cands, mc);
     output::write_bridges(&out, &bridge_rows);
     timer.mark("outputs");
 
@@ -344,6 +353,7 @@ fn main() {
         },
         &cfg.decide,
         &cfg.evidence,
+        mc,
     );
     output::write_validation(&out, &validation);
     timer.mark("validation");

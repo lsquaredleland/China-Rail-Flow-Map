@@ -6,7 +6,7 @@
 //! The canonical-geometry selection is `best_for_canon` below; which rule
 //! it applies is `CanonConfig::mode`.
 use crate::classes::NCLASS;
-use crate::config::{CanonConfig, CanonMode};
+use crate::config::{CanonConfig, CanonMode, ModelConfig};
 use crate::decide::Outcome;
 use crate::graph::{self, route_custom, Buffers, FineIndex, Graph};
 use crate::model::{Cand, Shape};
@@ -88,10 +88,10 @@ fn production_gap_free(cands: &[Cand]) -> Option<usize> {
 /// longer one. Against the fast edge, not the median, so ordinary spread
 /// and speed-tag error on the path are no evidence either. None when some
 /// leg's class cannot use `k`.
-fn mean_error(k: &Cand, legs: &[LegTime], ratio: &[f64; NCLASS]) -> Option<f64> {
+fn mean_error(k: &Cand, legs: &[LegTime], ratio: &[f64; NCLASS], mc: &ModelConfig) -> Option<f64> {
     let mut sum = 0.0;
     for l in legs {
-        sum += (k.predict(l.class)? * ratio[l.class] - l.minutes).max(0.0);
+        sum += (k.predict(l.class, mc)? * ratio[l.class] - l.minutes).max(0.0);
     }
     Some(sum / legs.len() as f64)
 }
@@ -113,7 +113,7 @@ fn mean_error(k: &Cand, legs: &[LegTime], ratio: &[f64; NCLASS]) -> Option<f64> 
 /// (广深线 is mostly maxspeed 140), a long high-speed loop "fits" better
 /// by a few minutes. A detour has to explain the timetable by more than
 /// its extra length could hide.
-fn hybrid(cands: &[Cand], ev: &Evidence, cfg: &CanonConfig) -> Option<usize> {
+fn hybrid(cands: &[Cand], ev: &Evidence, cfg: &CanonConfig, mc: &ModelConfig) -> Option<usize> {
     let Some(b) = production_gap_free(cands) else {
         return shortest(cands);
     };
@@ -123,13 +123,13 @@ fn hybrid(cands: &[Cand], ev: &Evidence, cfg: &CanonConfig) -> Option<usize> {
     let legs: Vec<LegTime> = ev
         .legs
         .iter()
-        .filter(|l| cands[b].predict(l.class).is_some())
+        .filter(|l| cands[b].predict(l.class, mc).is_some())
         .copied()
         .collect();
     if legs.is_empty() || legs.len() < cfg.min_legs {
         return Some(b);
     }
-    let base_err = mean_error(&cands[b], &legs, ev.ratio)?;
+    let base_err = mean_error(&cands[b], &legs, ev.ratio, mc)?;
     let clears = |c: &Cand, e: f64| {
         let extra_km = (c.km - cands[b].km).max(0.0);
         let need = cfg.margin_min + cfg.longer_min_per_km * extra_km;
@@ -139,7 +139,7 @@ fn hybrid(cands: &[Cand], ev: &Evidence, cfg: &CanonConfig) -> Option<usize> {
         .iter()
         .enumerate()
         .filter(|&(i, c)| i != b && c.gap_km == 0.0)
-        .filter_map(|(i, c)| mean_error(c, &legs, ev.ratio).map(|e| (e, i)))
+        .filter_map(|(i, c)| mean_error(c, &legs, ev.ratio, mc).map(|e| (e, i)))
         .filter(|&(e, i)| clears(&cands[i], e))
         .min_by(|x, y| {
             x.0.total_cmp(&y.0)
@@ -151,11 +151,16 @@ fn hybrid(cands: &[Cand], ev: &Evidence, cfg: &CanonConfig) -> Option<usize> {
 
 /// Index of the candidate whose redraw becomes the pair's canonical
 /// geometry, by `cfg.mode` (None = nothing to draw).
-pub fn best_for_canon(cands: &[Cand], ev: &Evidence, cfg: &CanonConfig) -> Option<usize> {
+pub fn best_for_canon(
+    cands: &[Cand],
+    ev: &Evidence,
+    cfg: &CanonConfig,
+    mc: &ModelConfig,
+) -> Option<usize> {
     match cfg.mode {
         CanonMode::Shortest => shortest(cands),
         CanonMode::Production => production_gap_free(cands).or_else(|| shortest(cands)),
-        CanonMode::Hybrid => hybrid(cands, ev, cfg),
+        CanonMode::Hybrid => hybrid(cands, ev, cfg, mc),
     }
 }
 
@@ -171,6 +176,7 @@ pub fn redraw(
     k: &Cand,
     usage: &HashMap<(u32, u32), u32>,
     buffer_km: f64,
+    mc: &ModelConfig,
 ) -> Cand {
     let shape = Shape::of(g, k);
     let mut allowed: HashSet<(u32, u32)> = HashSet::new();
@@ -213,7 +219,7 @@ pub fn redraw(
         };
         nodes.extend(part);
     }
-    let mut out = Cand::measure(g, nodes, &k.source);
+    let mut out = Cand::measure(g, nodes, &k.source, mc);
     out.is_base = k.is_base;
     out
 }
@@ -239,6 +245,7 @@ pub fn canonical(
     picks: &[Option<usize>],
     weight: &(dyn Fn(usize) -> u32 + Sync),
     cfg: &CanonConfig,
+    mc: &ModelConfig,
 ) -> (Vec<Option<Cand>>, Usage) {
     let best_for_canon = |pi: usize| picks[pi].map(|k| &cands[pi][k]);
     let mut usage = edge_usage(
@@ -254,7 +261,7 @@ pub fn canonical(
             .map_init(
                 || Buffers::new(g.coords.len()),
                 |buf, pi| {
-                    best_for_canon(pi).map(|b| redraw(g, fine, buf, b, &usage, cfg.buffer_km))
+                    best_for_canon(pi).map(|b| redraw(g, fine, buf, b, &usage, cfg.buffer_km, mc))
                 },
             )
             .collect();
@@ -276,6 +283,7 @@ pub fn redraw_chosen(
     todo: &[(usize, usize)],
     usage: &HashMap<(u32, u32), u32>,
     cfg: &CanonConfig,
+    mc: &ModelConfig,
 ) -> HashMap<(usize, usize), Cand> {
     todo.par_iter()
         .map_init(
@@ -283,7 +291,7 @@ pub fn redraw_chosen(
             |buf, &(pi, k)| {
                 (
                     (pi, k),
-                    redraw(g, fine, buf, &cands[pi][k], usage, cfg.buffer_km),
+                    redraw(g, fine, buf, &cands[pi][k], usage, cfg.buffer_km, mc),
                 )
             },
         )
@@ -333,7 +341,7 @@ mod tests {
             ratio: &ONE,
             router_moved: true,
         };
-        best_for_canon(cands, &ev, &cfg)
+        best_for_canon(cands, &ev, &cfg, &ModelConfig::default())
     }
 
     fn margins(margin_min: f64, margin_rel: f64, min_legs: usize) -> CanonConfig {
@@ -407,7 +415,7 @@ mod tests {
                 ratio: &ONE,
                 router_moved: moved,
             };
-            best_for_canon(&two(), &ev, &cfg)
+            best_for_canon(&two(), &ev, &cfg, &ModelConfig::default())
         };
         // off (the default): the router's decisions do not matter
         assert!(!CanonConfig::default().require_router_agreement);
@@ -428,7 +436,10 @@ mod tests {
             ratio: &ONE,
             router_moved: true,
         };
-        assert_eq!(best_for_canon(&two(), &ev, &cfg), Some(0));
+        assert_eq!(
+            best_for_canon(&two(), &ev, &cfg, &ModelConfig::default()),
+            Some(0)
+        );
         // and gapped production still falls back to shortest
         let g = vec![cand(90.0, 2.0, true, 25.0), cand(100.0, 0.0, false, 30.0)];
         let ev = Evidence {
@@ -436,7 +447,10 @@ mod tests {
             ratio: &ONE,
             router_moved: false,
         };
-        assert_eq!(best_for_canon(&g, &ev, &cfg), Some(1));
+        assert_eq!(
+            best_for_canon(&g, &ev, &cfg, &ModelConfig::default()),
+            Some(1)
+        );
     }
 
     #[test]
@@ -580,13 +594,19 @@ mod tests {
             ratio: &ratio,
             router_moved: true,
         };
-        assert_eq!(best_for_canon(&c, &ev, &cfg), Some(1));
+        assert_eq!(
+            best_for_canon(&c, &ev, &cfg, &ModelConfig::default()),
+            Some(1)
+        );
         let ev1 = Evidence {
             legs: &only_g,
             ratio: &ONE,
             router_moved: true,
         };
         // unscaled: production 41 (error 6.9) does not clear 10.9
-        assert_eq!(best_for_canon(&c, &ev1, &cfg), Some(0));
+        assert_eq!(
+            best_for_canon(&c, &ev1, &cfg, &ModelConfig::default()),
+            Some(0)
+        );
     }
 }
