@@ -27,10 +27,11 @@ how the paper look renders.
 
 ## Next: the router owns station matching (after wave 4)
 
-The first step toward retiring the older analyzer pipeline (`analyze-rs` main,
-`chainfill`, `paths`, `legclass`, `osm_export` and its separate rail graph, about
-4,740 lines; the rest of `analyze/src` is still used by atlas, audit and secdiff)
-and toward a second country. Design and PR sequence:
+The older analyzer pipeline (`analyze-rs` main, `chainfill`, `paths`,
+`legclass`, `osm_export` and its separate rail graph, about 4,740 lines) is
+retired (2026-12-14, PR 7); its outputs are frozen inputs
+(`docs/history/older-analyzer.md`). Next: the router matches stations itself,
+the step toward a second country. Design and PR sequence:
 [`docs/STATION_MATCHING.md`](docs/STATION_MATCHING.md).
 
 - Today the router still reads two analyzer outputs: the baseline geometry
@@ -41,7 +42,7 @@ and toward a second country. Design and PR sequence:
   nodes itself, with `data/station_fixes.json` as the curated overrides.
 - The baseline becomes optional: frozen for China, or dropped, with the re-routed
   corridors shown section by section (`secdiff`) and approved as a data change.
-- Then the analyzer-only code goes.
+- Done: the analyzer-only code is gone (PR 7).
 - A second country then needs: an OSM extract (`filter` is generic), a GTFS
   `ScheduleSource` (one module in `pipeline/schedule`), per-country train
   classes and special cases (today `analyze/src/cn/`), its own goldens, and the
@@ -68,8 +69,6 @@ and toward a second country. Design and PR sequence:
 ## Needs an owner decision
 
 - Branch protection on `main` (required checks, squash only).
-- `scripts/rebuild_pack.sh` reading the committed `data/` instead of the
-  untracked `staging/inputs/data` copy.
 - `data/README.md`, and deleting or archiving the six data files nothing reads
   (`bad_stations.json`, `china.poly`, `pairs_c.json`, `probes.txt`,
   `station_candidates.tsv`, `want_names.txt`).

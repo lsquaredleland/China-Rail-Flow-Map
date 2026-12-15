@@ -2,6 +2,8 @@
 
 **Status:** applied. These records are in `data/leg_overrides.json`, which the live pack is built with (`docs/PIPELINE.md` §3 step 5).
 
+`data/leg_overrides.json` is curated data. The first version of `leg_overrides.json` came from `legclass`, which was retired with the older analyzer on 2026-12-14 (`docs/history/older-analyzer.md`); nothing regenerates it, so every change is a hand edit, recorded here with its evidence and shipped as a data change (staged rebuild, `secdiff`). `data/pair_path_fixes.json` is different: `scripts/o9_fix_paths.py` writes it from the router's outputs and the pair list in that script; edit the list and rerun it rather than the JSON.
+
 ## G2450 重庆东->成都东, 111 min, via [重庆西] (Chengyu + Chongqing West branch tiling, 374.4 km vs drawn 352.3 km)
 
 Not assigned by the generic rule: the [重庆西] corridor family's floor is
