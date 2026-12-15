@@ -12,7 +12,7 @@ train), `flows` / `entries` (the counting rules and national entry minutes),
 `pack` / `packdiff` / `provenance` (reading, diffing and stamping the v2
 pack), `model` (row types), `cn` (China-specific data).
 
-## Binaries (`src/bin/`, plus `src/main.rs`)
+## Binaries (`src/bin/`)
 
 | Bin | Does |
 |---|---|
@@ -20,8 +20,9 @@ pack), `model` (row types), `cn` (China-specific data).
 | `atlaspack` | Packs v1 into the v2 files in `web/public/assets` (`.json` / `.json.br`) |
 | `audit` | The gate: dropped chains 0, flow lost 0; `--pack-only` checks a committed pack (CI) |
 | `secdiff` | Section-level diff between two atlas builds |
-| `chainfill`, `legclass` | Post-passes for nonstop legs on parallel corridors |
-| `paths`, `osm_export` | OSM node-path and PTv2/GTFS export (side products) |
-| `main.rs` (`analyze-rs`) | The original single-pass station and distance analysis |
 
 Run from `pipeline/`: `cargo run --release -p analyze-rs --bin <name>`.
+
+The older analyzer (`analyze-rs` main, `chainfill`, `paths`, `legclass`,
+`osm_export` and their own rail graph) is retired; what it did and which of
+its outputs are now frozen inputs: `docs/history/older-analyzer.md`.
