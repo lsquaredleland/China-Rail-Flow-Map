@@ -1,0 +1,146 @@
+/* The departure histograms (Histograms, histograms/Chart). */
+.hist-strip {
+  display: flex;
+  gap: 24px;
+  margin: 18px 0 4px;
+}
+.hist {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.hist figcaption {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--ink);
+}
+.hist-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.hist-hint {
+  font-size: 11px;
+  font-weight: 500;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.hist-key .swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 1.5px;
+  margin-left: 4px;
+}
+.hist-key .swatch:first-child {
+  margin-left: 0;
+}
+.hist-key .swatch-h-sub,
+.hist-key .swatch-d-sub,
+.hist-key .swatch-t-sub {
+  background: var(--rust);
+}
+.hist-key .swatch-h-muted,
+.hist-key .swatch-d-muted,
+.hist-key .swatch-t-muted {
+  background: var(--context-grey);
+}
+.hist svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hist .hist-col.clickable {
+  cursor: pointer;
+}
+.hist .hist-col-bg {
+  fill: var(--ink);
+  fill-opacity: 0;
+  transition: fill-opacity 0.12s ease;
+}
+.hist .hist-col.clickable:hover .hist-col-bg {
+  fill-opacity: 0.08;
+}
+.hist .hist-col.is-selected .hist-col-bg {
+  fill-opacity: 0.13;
+}
+.hist .hist-col.clickable:hover .hist-bar {
+  fill: var(--ink) !important;
+  filter: none;
+}
+.hist .hist-col.is-selected .hist-bar {
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.hist .hist-col.is-dimmed .hist-bar {
+  opacity: 0.32;
+}
+.hist .bar-h,
+.hist .bar-h-sub,
+.hist .bar-d,
+.hist .bar-d-sub,
+.hist .bar-t,
+.hist .bar-t-sub {
+  fill: var(--rust);
+}
+.hist .bar-h.muted,
+.hist .bar-d.muted,
+.hist .bar-t.muted {
+  fill: var(--context-grey);
+  fill-opacity: 1;
+}
+.hist .bar-t-petrol {
+  fill: var(--teal);
+}
+.hist .bar-t-saffron {
+  fill: var(--saffron);
+}
+.hist .bar-t-ultra {
+  fill: var(--indigo);
+}
+.hist .hist-base {
+  fill: var(--rule);
+}
+.hist .hist-tick {
+  fill: var(--ink-soft);
+  font-size: 11px;
+}
+.hist .hist-tickmark {
+  fill: var(--rule);
+}
+.hist .hist-peak {
+  fill: var(--ink);
+  font-weight: 700;
+  pointer-events: none;
+}
+.hist .hist-peak.muted {
+  fill: var(--ink-soft);
+  font-weight: 400;
+}
+.hist .hist-peak.is-hover,
+.hist .hist-peak-sub.is-hover {
+  fill: var(--ink);
+  font-weight: 800;
+}
+.hist .hist-peak-sub {
+  fill: var(--ink);
+  font-weight: 700;
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .hist-strip {
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 12px;
+  }
+}

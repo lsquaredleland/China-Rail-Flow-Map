@@ -44,7 +44,8 @@ screen effects. Two exist: `paper` (the original, light and dark) and
 
 ## CSS
 
-Paper's stylesheets are inlined in the page. A skin's own stylesheet is the
+Paper's stylesheets (`web/src/styles/*.css`, one file per component, in
+`CSS_ORDER` in `bundle.mjs`) are inlined in the page. A skin's own stylesheet is the
 folder `web/src/styles/skins/<id>/`, joined in the manifest's `css` order into
 one hashed `dist/assets/<id>.<hash8>.css` that the pre-paint script loads only
 when that skin is active. The build fails if the folder has a `.css` file its

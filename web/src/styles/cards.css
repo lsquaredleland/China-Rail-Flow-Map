@@ -4,11 +4,9 @@
    --btn-on, so night is the same structure on #1A1B1E with a paper-white
    button. Compact: about 44px tall. */
 .map-card {
-  --mc-h: 44px;
   display: flex;
   align-items: stretch;
-  box-sizing: border-box;
-  min-height: var(--mc-h);
+  min-height: 44px;
   background: var(--card-frame);
   border: 2px solid var(--card-frame);
   border-top-width: 4px;
@@ -105,7 +103,6 @@
   outline: 2px solid var(--ink);
   outline-offset: -4px;
 }
-
 /* train card: band + class box + number */
 .mc-id {
   flex: none;
@@ -127,7 +124,6 @@
   justify-content: center;
   min-width: 16px;
   height: 16px;
-  box-sizing: border-box;
   padding: 0 2px;
   border: 1.5px solid var(--ink);
   font-size: 10px;
@@ -160,7 +156,6 @@
 .train-card.is-isolated .mc-id {
   border-right-color: var(--card-time);
 }
-
 /* placement: one reserved column in the map's top-right corner (#mapCards).
    Collapsed cards come first, then the filter bar, and the expanded city
    panel flows below them, so nothing covers anything. The legend, scale bar,
@@ -205,38 +200,12 @@
   min-height: 0;
   overflow-y: auto;
 }
-
-@media (max-width: 640px) {
-  .map-cards {
-    top: 10px;
-    right: 10px;
-    width: calc(100% - 20px);
-    max-height: calc(100% - 20px);
-  }
-  .mc-btn-t {
-    display: none;
-  }
-  .mc-btn {
-    padding: 0 14px;
-    font-size: 16px;
-  }
-  .mc-close {
-    width: 44px;
-  }
-  .map-cards #destPanel {
-    box-shadow: var(--shadow-pop);
-  }
-}
 @media (pointer: coarse) {
-  .map-card {
-    --mc-h: 44px;
-  }
   .mc-btn,
   .mc-close {
     min-height: 44px;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .map-card,
   .map-cards,
@@ -245,7 +214,6 @@
     animation: none;
   }
 }
-
 /* ---------- the filter card ----------
    Same frame as the city and train cards: "FILTERED", each active filter
    as an outlined chip you tap to remove (the class boxed as on the train
@@ -300,4 +268,28 @@
 }
 .filter-clear-all {
   min-height: 0;
+}
+@media (max-width: 640px) {
+  .map-cards {
+    top: 10px;
+    right: 10px;
+    width: calc(100% - 20px);
+    max-height: calc(100% - 20px);
+  }
+  .mc-btn-t {
+    display: none;
+  }
+  .mc-btn {
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  .mc-close {
+    width: 44px;
+  }
+  .map-cards #destPanel {
+    box-shadow: var(--shadow-pop);
+  }
+  .filter-pill {
+    font-size: 11.5px;
+  }
 }

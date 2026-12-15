@@ -44,7 +44,6 @@
   --tl-collapsed-bg: #18181b;
   --tl-collapsed-edge: 1px solid rgba(255, 255, 255, 0.12);
 }
-
 .timeline-bar-dock {
   position: relative;
   width: 100%;
@@ -58,11 +57,9 @@
   flex-direction: column;
   gap: 6px;
   z-index: 10;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-system);
   user-select: none;
-  box-sizing: border-box;
 }
-
 /* collapsed, in-place variant */
 .timeline-collapsed-bar {
   width: 100%;
@@ -74,9 +71,7 @@
   border-top: var(--tl-collapsed-edge);
   border-bottom: var(--tl-collapsed-edge);
   user-select: none;
-  box-sizing: border-box;
 }
-
 /* pill that expands the bar (in the collapsed bar and over the map) */
 .tl-expand-btn {
   background: var(--tl-btn-bg);
@@ -102,7 +97,6 @@
   background: var(--tl-dot);
   box-shadow: 0 0 6px var(--tl-dot);
 }
-
 .tb-row {
   display: flex;
   align-items: center;
@@ -213,7 +207,6 @@
   min-width: 76px;
   justify-content: center;
   padding: 0 10px;
-  box-sizing: border-box;
   border: 1.5px solid var(--tl-line);
   border-radius: 0;
   background: transparent;
@@ -235,7 +228,6 @@
 .tb-btn-action {
   height: 28px;
   padding: 0;
-  box-sizing: border-box;
   border: 1.5px solid var(--tl-line);
   background: transparent;
   color: var(--tl-ink);
@@ -289,7 +281,6 @@
     display: none !important;
   }
 }
-
 /* scrubber: zone labels, track, needle, ticks */
 .tb-scrub {
   width: 100%;
@@ -311,7 +302,6 @@
 .tb-zone.is-rush {
   background: var(--tl-rush);
   padding: 0 4px;
-  box-sizing: border-box;
 }
 /* 07:00-09:30 and 17:30-20:30 of a 24h day that spans 75% of the track */
 .tb-zone.is-morning {
@@ -435,7 +425,6 @@
 .tb-tick-item.at-end {
   right: 0;
 }
-
 /* the same pill floating over the map while the bar is collapsed */
 .tl-expand-wrap {
   position: absolute;
@@ -454,12 +443,11 @@
   height: 8px;
   box-shadow: 0 0 8px var(--tl-dot);
 }
-
-/* Phones: one compact row. A black play square at the left, the red clock with
-   DAY n beside it over the slider in the middle, a tap-to-cycle speed column
-   and the collapse chevron in ruled columns at the right. The wrappers become
-   `display: contents` so the pieces sit on one grid. */
 @media (max-width: 640px) {
+  /* Phones: one compact row. A black play square at the left, the red clock with
+  DAY n beside it over the slider in the middle, a tap-to-cycle speed column
+  and the collapse chevron in ruled columns at the right. The wrappers become
+  `display: contents` so the pieces sit on one grid. */
   .timeline-bar-dock {
     display: grid;
     gap: 0;
@@ -547,12 +535,6 @@
     font-weight: 800;
     line-height: 1;
   }
-  .tb-speed-select small {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--tl-muted);
-  }
   .tb-right .tb-btn-action.is-icon {
     grid-column: 4;
     grid-row: 1 / 3;
@@ -565,5 +547,28 @@
     transform: rotate(180deg);
     width: 20px;
     height: 20px;
+  }
+  /* The pill sits right after KEY (not centred): the scale bar at the right grows
+     to ~130px at the phone default zoom and a centred pill ran into it. */
+  .tl-expand-wrap {
+    bottom: 10px;
+    left: 58px;
+    right: auto;
+    transform: none;
+    width: auto;
+    justify-content: flex-start;
+  }
+  .tl-expand-btn.is-over-map {
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .tl-expand-btn span[data-short] {
+    font-size: 0;
+  }
+  .tl-expand-btn span[data-short]::after {
+    content: attr(data-short);
+    font-size: 11.5px;
   }
 }

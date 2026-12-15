@@ -1,3 +1,12 @@
+/* Design tokens: the page palette and shadows, light and dark, as custom
+   properties every other file reads. Component palettes (--tl-*, --tsm-*,
+   --dep-*) sit with their component. A skin re-points these in its own
+   tokens file (styles/skins/<id>/tokens.css). */
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+  /* the 24h bar's numerals: the system face */
+  --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
@@ -6,7 +15,6 @@
   --ink: #111111;
   --ink-soft: #555555;
   --rust: #c8302a;
-  --rust-dark: #8e1b17;
   --indigo: #34488c;
   --teal: #14746f;
   --saffron: #e3a63f;
@@ -55,4 +63,3 @@
   --card-time: #f0b85a;
   --card-live: #f07a63;
 }
-/* The terminal skin's tokens and rules live in styles/skins/terminal, loaded only for that skin. */

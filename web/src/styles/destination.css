@@ -1,4 +1,4 @@
-/* ---------- destination detail panel ---------- */
+/* The city detail panel (DestinationPanel). */
 #destPanel {
   position: absolute;
   top: 14px;
@@ -99,4 +99,28 @@
 /* Skin-only panel parts (the headline count, tick bars): the terminal skin shows them (styles/skins/terminal). */
 .dp-term {
   display: none;
+}
+@media (max-width: 640px) {
+  #destPanel {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    border-radius: 4px;
+    box-shadow: var(--shadow-pop);
+  }
+  #destMin,
+  #destClose {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+  .dp-actions {
+    top: 8px;
+    right: 8px;
+  }
+  #destPanel .dp-title {
+    padding-right: 92px;
+  }
 }
