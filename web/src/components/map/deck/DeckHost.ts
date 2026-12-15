@@ -14,7 +14,7 @@ import { Deck, OrthographicView } from "@deck.gl/core";
 import type { Layer, PickingInfo } from "@deck.gl/core";
 import { viewToViewState } from "../../../lib/camera";
 import type { MapCtx } from "../context";
-import { drawLabelsOverlay } from "./labelsOverlay";
+import { drawLabelsOverlay, remeasureLabels } from "./labelsOverlay";
 import { backdropLayers } from "./layers/backdrop";
 import { newLayerCaches } from "./layers/caches";
 import type { LayerCaches } from "./layers/caches";
@@ -34,6 +34,10 @@ interface PickRectOptions {
 export interface DeckHandle {
   /** setProps(viewState, layers) + a synchronous redraw, then labels + frame tail. */
   render(): void;
+  /** After a web font finished loading: re-measures the canvas labels and, only if a
+      width changed, redraws the 2D overlays (labels, frame tail) on the frame already
+      drawn. A font moves no WebGL pixel, so no deck frame is queued. */
+  remeasureLabels(): void;
   /** Every distinct object with a visible pixel in the box, from ONE picking pass
       (deck's pickMultipleObjects peels one object per pass: far too slow for hover). */
   pickRect(opts: PickRectOptions): PickingInfo[];
@@ -341,6 +345,12 @@ export function mountDeck(M: MapCtx, host: HTMLDivElement, onFatal?: () => void)
   create();
   const handle: DeckHandle = {
     render,
+    remeasureLabels() {
+      if (destroyed || lost || !M.P.current.atlas || !M.P.current.cur || !deck.isInitialized) return;
+      if (!remeasureLabels(M)) return;
+      drawLabelsOverlay(M);
+      M.frameTail();
+    },
     pickRect: (opts) => (lost || destroyed || !deck.isInitialized ? [] : deck.pickObjects(opts)),
     resize() {
       if (destroyed || lost) return;

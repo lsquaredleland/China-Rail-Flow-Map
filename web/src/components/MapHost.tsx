@@ -89,21 +89,24 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
 
   // The canvas labels' web fonts (style.font.load; none for paper): the browser
   // fetches a face only once text uses it, and canvas text does not wait for
-  // it, so ask for them and redraw (re-measuring every label) once they are in.
-  // Faces the list cannot name ahead (the CJK fallback's unicode-range slices,
-  // fetched when CJK text first draws) arrive later: re-measure on every
-  // finished font load too, or a label keeps the width of the fallback face.
-  // That holds for every skin, paper included (its list is empty, but its
-  // labels use the same CJK fallback).
+  // it, so ask for them and re-measure every label once they are in. Faces the
+  // list cannot name ahead (the CJK fallback's unicode-range slices, fetched
+  // when CJK text first draws) arrive later: re-measure on every finished font
+  // load too, or a label keeps the width of the fallback face. That holds for
+  // every skin, paper included (its list is empty, but its labels use the same
+  // CJK fallback).
+  // A font moves no WebGL pixel, so this only re-measures, at once, and redraws
+  // the 2D overlays only when a label width changed: a full M.render() per load
+  // queued a whole deck frame each time (seconds on CI's software GL), and even
+  // a needless label-canvas draw stalled the page behind that GPU queue.
+  // Nothing is left pending, so `settled` stays truthful for the screenshots.
   const fontLoad = props.style.font.load;
   useEffect(() => {
     if (typeof document === "undefined" || !document.fonts) return;
     const fonts = document.fonts;
     let live = true;
     const remeasure = () => {
-      if (!live) return;
-      M.S.current.labelWidthCache.clear();
-      M.render();
+      if (live) M.deck?.remeasureLabels();
     };
     if (fontLoad.length > 0)
       Promise.all(fontLoad.map((f) => fonts.load(f)))
@@ -111,22 +114,13 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
         .catch(() => {
           // The fallback face stays; nothing to redo.
         });
-    // A CJK fallback arrives as many unicode-range slices, each its own
-    // loadingdone; a full re-measure per event redrew the map dozens of times
-    // in a row (CI took about a minute to settle a filter). Coalesce a burst
-    // into one re-measure, and skip events that loaded no face.
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    // An event that loaded no face changes no width.
     const onLoadingDone = (e: FontFaceSetLoadEvent) => {
-      if (e.fontfaces.length === 0 || timer !== null) return;
-      timer = setTimeout(() => {
-        timer = null;
-        remeasure();
-      }, 100);
+      if (e.fontfaces.length > 0) remeasure();
     };
     fonts.addEventListener("loadingdone", onLoadingDone);
     return () => {
       live = false;
-      if (timer !== null) clearTimeout(timer);
       fonts.removeEventListener("loadingdone", onLoadingDone);
     };
   }, [M, fontLoad]);
