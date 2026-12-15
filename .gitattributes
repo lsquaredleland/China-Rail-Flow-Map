@@ -13,3 +13,6 @@
 web/public/assets/** linguist-generated=true
 pipeline/goldens.json linguist-generated=true
 web/tests/__snapshots__/** linguist-generated=true
+
+# Append-only logs: concurrent branches each add rows at the end; keep both sides.
+docs/DECISIONS.md merge=union
