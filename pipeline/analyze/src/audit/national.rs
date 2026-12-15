@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 use super::json::*;
+use crate::country::Country;
 use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national table's file name.
@@ -25,6 +26,7 @@ pub fn audit_national(
     shared: &Value,
     out_map: &Value,
     out_t: &Value,
+    country: &dyn Country,
     g: &mut BTreeMap<String, i64>,
 ) -> bool {
     let Some(nat) = nat else {
@@ -54,7 +56,7 @@ pub fn audit_national(
         .filter(|&s| by_class.iter().map(|c| c[s]).sum::<i64>() != total[s])
         .count();
     let (rows, below) = flow_rows_above_national(out_map, &total, &by_class);
-    let (classes, cnt, cls_cnt, path_trains) = out_path_recount(shared, out_t, n);
+    let (classes, cnt, cls_cnt, path_trains) = out_path_recount(shared, out_t, n, country);
 
     let short = (0..n)
         .filter(|&s| total[s] < cnt[s] || (0..8).any(|c| by_class[c][s] < cls_cnt[c][s]))
@@ -122,8 +124,9 @@ pub fn out_path_recount(
     shared: &Value,
     out_t: &Value,
     n: usize,
+    country: &dyn Country,
 ) -> (Vec<usize>, Vec<i64>, Vec<Vec<i64>>, i64) {
-    let classes = train_classes(shared);
+    let classes = train_classes(shared, country);
     let per_train: Vec<Vec<usize>> = out_t["paths"]
         .as_array()
         .unwrap()

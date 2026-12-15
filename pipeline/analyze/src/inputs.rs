@@ -18,13 +18,13 @@
 //! `ATLAS_SCHEDULE_CHECK=strict` (the e2e fixture test), which fails then
 //! too.
 
+use crate::country::Country;
 use crate::geo::median;
 use crate::legs::*;
 use crate::names::clean;
 use crate::osm;
 use crate::timetable::Train;
 use anyhow::{bail, Context};
-use crfm_cn::files::{GTFS_STOPS, OSM_EXTRACT};
 use crfm_schedule::{Calendar, Fingerprint, SourceKind, Spec};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -108,6 +108,8 @@ impl StationPoints {
 
 /// Everything both binaries read before they start counting.
 pub struct Inputs {
+    /// The country whose data the run reads (`crate::country`).
+    pub country: &'static dyn Country,
     pub paths: Paths,
     pub override_map: OverrideMap,
     pub trains: Vec<Train>,
@@ -233,7 +235,7 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> anyhow::Result<T> {
 
 /// Load the recipe inputs (prints the same progress lines the binaries
 /// always printed). Fails, naming the file, on a missing or unparsable input.
-pub fn load() -> anyhow::Result<Inputs> {
+pub fn load(country: &'static dyn Country) -> anyhow::Result<Inputs> {
     let paths = Paths::from_env();
     let mut override_map = load_overrides(&paths.overrides_path);
     load_leg_paths(&mut override_map, &paths.data_dir)?;
@@ -272,7 +274,7 @@ pub fn load() -> anyhow::Result<Inputs> {
     let osm_stations: HashMap<String, Vec<[f64; 2]>> =
         read_json(&paths.data_dir.join("osm_stations.json"))?;
     let mut gtfs: HashMap<String, [f64; 2]> = HashMap::new();
-    let gtfs_path = paths.data_dir.join(GTFS_STOPS);
+    let gtfs_path = paths.data_dir.join(country.stations_file());
     for line in fs::read_to_string(&gtfs_path)
         .with_context(|| format!("reading {}", gtfs_path.display()))?
         .lines()
@@ -303,8 +305,10 @@ pub fn load() -> anyhow::Result<Inputs> {
     // ---- needed node coords from the OSM extract ----
     let needed = osm::needed_nodes(&path_map, LEG_PATHS.get());
     println!("needed nodes: {}", needed.len());
-    let osm_path =
-        env::var("CRFM_OSM_PATH").map_or_else(|_| paths.data_dir.join(OSM_EXTRACT), PathBuf::from);
+    let osm_path = env::var("CRFM_OSM_PATH").map_or_else(
+        |_| paths.data_dir.join(country.osm_extract()),
+        PathBuf::from,
+    );
     let osm_data =
         fs::read(&osm_path).with_context(|| format!("reading {}", osm_path.display()))?;
     println!("osm bytes: {}", osm_data.len());
@@ -312,6 +316,7 @@ pub fn load() -> anyhow::Result<Inputs> {
     println!("coords resolved: {}", coords.len());
 
     Ok(Inputs {
+        country,
         paths,
         override_map,
         trains,

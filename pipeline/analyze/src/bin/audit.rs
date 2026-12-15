@@ -21,6 +21,7 @@ use analyze_rs::audit::goldens::gate_goldens;
 use analyze_rs::audit::outbound::outbound_works;
 use analyze_rs::audit::pack_pass::audit_pack;
 use analyze_rs::audit::recount::{global_atomic_sections, Model};
+use analyze_rs::country::China;
 use analyze_rs::inputs;
 use anyhow::ensure;
 use clap::Parser;
@@ -54,14 +55,14 @@ fn main() -> anyhow::Result<()> {
             Path::new(&dir).is_dir(),
             "AUDIT_PACK_DIR={dir}: no such directory"
         );
-        let r = audit_pack(Path::new(&dir));
+        let r = audit_pack(Path::new(&dir), &China);
         if args.pack_only {
             let ok = r.0 & gate_goldens(&args.goldens, &r.1, args.update_goldens, true);
             std::process::exit(if ok { 0 } else { 1 });
         }
         pack = Some(r);
     }
-    let inp = inputs::load()?;
+    let inp = inputs::load(&China)?;
     let cx = Ctx::new(&inp);
     let selected = select_cities(&cx, false);
     let corr = Corridor::build(&cx);

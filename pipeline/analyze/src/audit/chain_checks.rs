@@ -10,7 +10,6 @@ use std::collections::{HashMap, HashSet};
 use super::recount::{train_edges, Model};
 use crate::legs::leg_seqs;
 use crate::osm::edge_key;
-use crfm_cn::city_of;
 
 /// Undirected edge -> the chain that holds it.
 pub type EdgeToChain = HashMap<(i64, i64), usize>;
@@ -262,7 +261,7 @@ pub fn audit_junction_balance(m: &Model, recounts: &[CityRecount]) {
                     if nm.is_empty() {
                         0
                     } else {
-                        let cty = city_of(&nm);
+                        let cty = m.cx.inp.country.city_of(&nm);
                         if cty == w.zh {
                             w.outbound
                         } else {

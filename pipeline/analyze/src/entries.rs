@@ -27,9 +27,9 @@
 
 use serde_json::Value;
 
+use crate::country::Country;
 use crate::geo::LonLat;
 use crate::polyline::decode_poly4;
-use crfm_cn::class_idx;
 
 /// The client's `haversineKm` (lib/geo.ts), same operation order.
 pub fn haversine_km(a: LonLat, b: LonLat) -> f64 {
@@ -312,7 +312,12 @@ fn ints(v: &Value) -> Vec<i64> {
 /// The national trains file's whole paths, read against the shared file
 /// and the schedules (`atlas-v2-shared`, `-national-trains` as packed, and
 /// the `schedules` array): every train with a path, in train order.
-pub fn from_pack(shared: &Value, nt: &Value, schedules: &Value) -> Vec<TrainEntries> {
+pub fn from_pack(
+    shared: &Value,
+    nt: &Value,
+    schedules: &Value,
+    country: &dyn Country,
+) -> Vec<TrainEntries> {
     let secs = arr(&shared["sections"]);
     let n_sec = secs.len();
     let thr = arr(&shared["throats"]);
@@ -363,7 +368,7 @@ pub fn from_pack(shared: &Value, nt: &Value, schedules: &Value) -> Vec<TrainEntr
             .collect();
         out.push(TrainEntries {
             t,
-            cls: class_idx(train_table[t]["class"].as_str().unwrap_or("")),
+            cls: country.class_idx(train_table[t]["class"].as_str().unwrap_or("")),
             entries,
             motion,
         });

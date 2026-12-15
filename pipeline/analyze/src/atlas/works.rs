@@ -11,7 +11,6 @@ use super::ctx::Ctx;
 use crate::flows;
 use crate::legs::*;
 use crate::timetable::*;
-use crfm_cn::*;
 
 #[derive(Default, Clone)]
 pub struct DestStats {
@@ -293,7 +292,7 @@ pub fn outbound_works(
                 skipped_rows[3] += 1;
                 skipped_trains.insert(t.code.clone());
             }
-            train_legs.push((class_idx(&t.train_class), ti, legs));
+            train_legs.push((inp.country.class_idx(&t.train_class), ti, legs));
         }
         let mut legs_vec: Vec<((String, String, String), u64)> = Vec::new();
         let mut resolved_flags: HashMap<(String, String, String), bool> = HashMap::new();
@@ -501,7 +500,7 @@ pub fn inbound_works(
                     leg_start: leg_prefix[p_idx.min(cd_in)],
                 });
             }
-            train_leg_keys_in.push((class_idx(&t.train_class), ti, legs));
+            train_leg_keys_in.push((inp.country.class_idx(&t.train_class), ti, legs));
         }
         arrs.sort_by(|x, y| x.arrive.cmp(&y.arrive).then(x.code.cmp(&y.code)));
         let mut sources: Vec<(String, InSrcStats)> = src_stats.into_iter().collect();

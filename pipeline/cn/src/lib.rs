@@ -19,3 +19,7 @@ pub use station_en::station_en;
 /// trains: (zh, en). Lhasa and Hong Kong are served by few trains but are
 /// featured on the map.
 pub const FEATURED_ORIGINS: [(&str, &str); 2] = [("拉萨", "Lhasa"), ("香港", "Hong Kong")];
+
+/// Who publishes the timetables, as the pack's `shared.about` sentence names
+/// them (`crfm_pack::provenance::about_block`).
+pub const TIMETABLE_SOURCE: &str = "China Railway (12306)";

@@ -5,7 +5,7 @@
 //!   paths cover that edge (re-covered track counts once);
 //! - edges whose midpoint lies near a stop (`near_station`, 1.3 km) are left
 //!   out: they are station throats, not flow sections;
-//! - counts are split into the 8 class buckets of `cn::classes::class_idx`.
+//! - counts are split into the 8 class buckets of `Country::class_idx`.
 //!
 //! [`train_edges`] is the one implementation of the first two rules; the
 //! per-city counts and the national table both call it.

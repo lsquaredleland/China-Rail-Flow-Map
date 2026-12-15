@@ -4,13 +4,14 @@
 
 use std::collections::HashMap;
 
+use crate::country::Country;
 use crate::inputs;
 use crate::model::*;
-use crfm_cn::*;
 
 /// Interning tables (filled during assembly).
-#[derive(Default)]
 pub struct Interner {
+    /// Names a station in English and buckets a train's class.
+    pub country: &'static dyn Country,
     pub city_table: Vec<AtlasCity>,
     pub city_idx: HashMap<String, i64>,
     pub station_table: Vec<AtlasStation>,
@@ -25,6 +26,21 @@ pub struct Interner {
 }
 
 impl Interner {
+    pub fn new(country: &'static dyn Country) -> Interner {
+        Interner {
+            country,
+            city_table: Vec::new(),
+            city_idx: HashMap::new(),
+            station_table: Vec::new(),
+            station_idx: HashMap::new(),
+            train_table: Vec::new(),
+            train_ti: Vec::new(),
+            train_idx: HashMap::new(),
+            line_table: Vec::new(),
+            line_idx: HashMap::new(),
+        }
+    }
+
     pub fn line(&mut self, li: u32, lines: &[(String, String)]) -> u32 {
         if let Some(&i) = self.line_idx.get(&li) {
             return i;
@@ -65,7 +81,7 @@ impl Interner {
         let i = self.station_table.len() as i64;
         self.station_table.push(AtlasStation {
             zh: zh.to_string(),
-            en: station_en(zh, city_en),
+            en: self.country.station_en(zh, city_en),
             pt: None,
             city: None,
             closeup: None,
@@ -86,7 +102,7 @@ impl Interner {
         self.train_table.push(AtlasTrainRef {
             code: t.code.clone(),
             class: t.train_class.clone(),
-            ci: class_idx(&t.train_class),
+            ci: self.country.class_idx(&t.train_class),
             days: cal.map(|c| c.days.clone()),
             pattern: cal.and_then(|c| c.pattern.clone()),
             suspended: cal.and_then(|c| c.listed_suspended.then_some(true)),

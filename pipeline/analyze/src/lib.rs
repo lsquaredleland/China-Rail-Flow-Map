@@ -27,11 +27,13 @@
 //!   uses too.
 //! - `audit`: the audit's checks (the pack pass, the full-run recount and
 //!   the goldens gate), which `bin/audit.rs` runs.
-//! - `cn`: China-specific data (gazetteer, corrections, train classes).
+//! - `country`: the country seam (`Country`, and `China`, which forwards to
+//!   the `crfm-cn` crate: gazetteer, English names, train classes, ferry).
 
 pub mod atlas;
 pub mod audit;
 pub mod chains;
+pub mod country;
 pub mod entries;
 pub mod flows;
 pub mod geo;

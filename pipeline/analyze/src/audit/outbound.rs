@@ -10,7 +10,6 @@ use crate::atlas::corridor::{Corridor, LegCaches};
 use crate::atlas::ctx::Ctx;
 use crate::atlas::works::TrainLegs;
 use crate::legs::*;
-use crfm_cn::class_idx;
 
 /// One selected city's outbound trains, as the recount needs them.
 pub struct CityWork {
@@ -91,7 +90,7 @@ pub fn outbound_works(
                 *leg_count.entry(key.clone()).or_insert(0) += 1;
                 legs.push(key);
             }
-            train_legs.push((class_idx(&t.train_class), ti, legs));
+            train_legs.push((cx.inp.country.class_idx(&t.train_class), ti, legs));
         }
         let mut resolved_flags: HashMap<(String, String, String), bool> = HashMap::new();
         for k in leg_count.keys() {

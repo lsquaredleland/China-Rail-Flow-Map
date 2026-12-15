@@ -20,7 +20,6 @@ use crate::legs::*;
 use crate::legwalk::*;
 use crate::timetable::*;
 use crate::trainpath;
-use crfm_cn::*;
 
 /// P3.1 national table over `sections`: every train once.
 /// A train's legs are the union of its outbound rows (from its first
@@ -343,7 +342,7 @@ pub fn national_cities(
     // over the pack's trains (train_table), the same set as the sections
     let counts = flows::city_counts(it.train_ti.iter().map(|&ti| {
         (
-            class_idx(&trains[ti].train_class),
+            cx.inp.country.class_idx(&trains[ti].train_class),
             train_cities[ti].as_slice(),
         )
     }));

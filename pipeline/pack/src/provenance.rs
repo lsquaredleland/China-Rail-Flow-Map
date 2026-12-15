@@ -92,8 +92,9 @@ fn long_date(iso: &str, year: bool) -> Option<String> {
 
 /// `shared.about` for a train-export pack: the timetable source sentence and
 /// the schedule window, both derived from `calendar` (ISO dates in order).
-/// `None` for an empty or malformed calendar.
-pub fn about_block(calendar: &[String]) -> Option<Value> {
+/// `source` names the publisher (the country's `timetable_source`, e.g.
+/// "China Railway (12306)"). `None` for an empty or malformed calendar.
+pub fn about_block(calendar: &[String], source: &str) -> Option<Value> {
     let (from, to) = (calendar.first()?, calendar.last()?);
     let same_year = from.get(..4) == to.get(..4);
     let window = if from == to {
@@ -107,7 +108,7 @@ pub fn about_block(calendar: &[String]) -> Option<Value> {
     };
     Some(json!({
         "source": format!(
-            "Timetable data is sourced from China Railway (12306), covering the passenger trains listed as running on at least one date {window}."
+            "Timetable data is sourced from {source}, covering the passenger trains listed as running on at least one date {window}."
         ),
         "from": from,
         "to": to,
@@ -118,31 +119,33 @@ pub fn about_block(calendar: &[String]) -> Option<Value> {
 mod tests {
     use super::*;
 
+    const CN: &str = "China Railway (12306)";
+
     fn cal(a: &str, b: &str) -> Vec<String> {
         vec![a.to_string(), "2026-10-24".to_string(), b.to_string()]
     }
 
     #[test]
     fn about_block_names_the_window() {
-        let a = about_block(&cal("2026-10-23", "2026-11-06")).unwrap();
+        let a = about_block(&cal("2026-10-23", "2026-11-06"), CN).unwrap();
         assert_eq!(
             a["source"],
             "Timetable data is sourced from China Railway (12306), covering the passenger trains listed as running on at least one date from 23 October to 6 November 2026."
         );
         assert_eq!(a["from"], "2026-10-23");
         assert_eq!(a["to"], "2026-11-06");
-        let a = about_block(&cal("2026-12-30", "2027-01-02")).unwrap();
+        let a = about_block(&cal("2026-12-30", "2027-01-02"), CN).unwrap();
         assert!(a["source"]
             .as_str()
             .unwrap()
             .ends_with("from 30 December 2026 to 2 January 2027."));
-        let a = about_block(&["2026-10-23".to_string()]).unwrap();
+        let a = about_block(&["2026-10-23".to_string()], CN).unwrap();
         assert!(a["source"]
             .as_str()
             .unwrap()
             .ends_with("date on 23 October 2026."));
-        assert!(about_block(&[]).is_none());
-        assert!(about_block(&["x".to_string()]).is_none());
+        assert!(about_block(&[], CN).is_none());
+        assert!(about_block(&["x".to_string()], CN).is_none());
     }
 
     #[test]

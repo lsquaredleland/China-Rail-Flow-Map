@@ -11,7 +11,6 @@ use std::fs;
 use super::ctx::Ctx;
 use super::interner::Interner;
 use crate::geo::*;
-use crfm_cn::*;
 
 /// Each station's point and city, for the client's city close-ups. Runs last,
 /// so it only fills rows: every table index stays as before. A point more
@@ -24,7 +23,7 @@ pub fn station_places(cx: &Ctx, city_pt: &HashMap<String, [f64; 2]>, it: &mut In
     let (mut moved, mut far) = (0usize, 0usize);
     for i in 0..it.station_table.len() {
         let zh = it.station_table[i].zh.clone();
-        let city = city_of(&zh);
+        let city = cx.inp.country.city_of(&zh);
         let mut pt = cx.station_pt(&zh);
         let mut in_city = true;
         if let (Some(p), Some(c)) = (pt, city_pt.get(&city)) {
