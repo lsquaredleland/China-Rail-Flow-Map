@@ -1,14 +1,14 @@
 //! The goldens gate (`goldens.json`): the counters the checks collect are
 //! compared with the committed values, an `exact` counter must not change
-//! and a `max` counter must not rise; `--update-goldens` rebases the file.
+//! and a `max` counter must not rise; `update` (the audit's
+//! `--update-goldens`) rebases the file.
 //! Also the Chengdu counters, a fixed origin's headline numbers that only
 //! the goldens pin.
 
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::json::*;
 
@@ -60,8 +60,10 @@ pub fn chengdu_counters(
 
 /// Gate the pack counters against goldens.json: {"exact": {k: v}, "max":
 /// {k: v}}. An exact counter must match; a max counter must not rise.
-/// `--update-goldens` rewrites the file with the current values (keys
-/// keep their class; new keys go to "max"). Returns false on a breach.
+/// `update` rewrites the file with the current values (keys keep their
+/// class; new keys go to "max"). `partial`: the legacy counters were not
+/// computed (`--pack-only`), so golden keys missing here are skipped.
+/// Returns false on a breach.
 pub fn gate_goldens(path: &Path, cur: &BTreeMap<String, i64>, update: bool, partial: bool) -> bool {
     let text = fs::read_to_string(path).ok();
     if text.is_none() && !update {
@@ -116,21 +118,4 @@ pub fn gate_goldens(path: &Path, cur: &BTreeMap<String, i64>, update: bool, part
     }
     println!("AUDIT goldens gate: {}", pass_fail(ok));
     ok
-}
-
-/// Gate `counters` against `--goldens <path>` (default ./goldens.json);
-/// `--update-goldens` rebases instead. `partial`: the legacy counters were
-/// not computed (`--pack-only`), so golden keys missing here are skipped.
-pub fn run_goldens_gate(counters: &BTreeMap<String, i64>, partial: bool) -> bool {
-    let args: Vec<String> = env::args().collect();
-    let goldens = args
-        .windows(2)
-        .find(|w| w[0] == "--goldens")
-        .map_or_else(|| PathBuf::from("goldens.json"), |w| PathBuf::from(&w[1]));
-    gate_goldens(
-        &goldens,
-        counters,
-        args.iter().any(|a| a == "--update-goldens"),
-        partial,
-    )
 }

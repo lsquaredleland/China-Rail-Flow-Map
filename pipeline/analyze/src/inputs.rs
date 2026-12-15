@@ -12,7 +12,7 @@
 //! The schedule check: the router writes the fingerprint of the schedule it
 //! loaded (`schedule_trains`, `schedule_sha256`) into the `summary.json`
 //! next to its `leg_paths.json`. `load` compares that with its own load and
-//! panics when they differ, since the leg paths would then belong to other
+//! fails when they differ, since the leg paths would then belong to other
 //! trains. A `summary.json` without the fields (written before the check
 //! existed) or no `summary.json` only warns, unless
 //! `ATLAS_SCHEDULE_CHECK=strict` (the e2e fixture test), which fails then
@@ -24,6 +24,7 @@ use crate::legs::*;
 use crate::names::clean;
 use crate::osm;
 use crate::timetable::Train;
+use anyhow::{bail, Context};
 use crfm_schedule::{Calendar, Fingerprint, SourceKind, Spec};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -200,14 +201,15 @@ pub fn schedule_check(
 
 /// The schedule check (module header) against the router run that wrote
 /// `leg_paths`; nothing to check when there is no leg-paths file.
-fn check_router_schedule(trains: &[Train], leg_paths: &Path) {
+fn check_router_schedule(trains: &[Train], leg_paths: &Path) -> anyhow::Result<()> {
     if !leg_paths.exists() {
-        return;
+        return Ok(());
     }
     let path = leg_paths.with_file_name("summary.json");
-    let summary: Option<Value> = fs::read_to_string(&path).ok().map(|t| {
-        serde_json::from_str(&t).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()))
-    });
+    let summary: Option<Value> = fs::read_to_string(&path)
+        .ok()
+        .map(|t| serde_json::from_str(&t).with_context(|| format!("parsing {}", path.display())))
+        .transpose()?;
     let own = crfm_schedule::fingerprint(&crfm_schedule::normalise(trains));
     let strict = env::var("ATLAS_SCHEDULE_CHECK").is_ok_and(|v| v == "strict");
     match schedule_check(summary.as_ref(), &own, strict) {
@@ -218,16 +220,23 @@ fn check_router_schedule(trains: &[Train], leg_paths: &Path) {
             path.display()
         ),
         Ok(Some(w)) => println!("WARNING schedule check: {w} ({})", path.display()),
-        Err(e) => panic!("schedule check failed: {e} ({})", path.display()),
+        Err(e) => bail!("schedule check failed: {e} ({})", path.display()),
     }
+    Ok(())
+}
+
+/// Read and parse a JSON input, naming the file on failure.
+fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> anyhow::Result<T> {
+    let txt = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    serde_json::from_str(&txt).with_context(|| format!("parsing {}", path.display()))
 }
 
 /// Load the recipe inputs (prints the same progress lines the binaries
-/// always printed).
-pub fn load() -> Inputs {
+/// always printed). Fails, naming the file, on a missing or unparsable input.
+pub fn load() -> anyhow::Result<Inputs> {
     let paths = Paths::from_env();
     let mut override_map = load_overrides(&paths.overrides_path);
-    load_leg_paths(&mut override_map, &paths.data_dir);
+    load_leg_paths(&mut override_map, &paths.data_dir)?;
     let override_map = override_map;
 
     // ---- schedule: the router's loader, chosen the router's way ----
@@ -235,37 +244,37 @@ pub fn load() -> Inputs {
         // relative to the working directory, as always
         Ok(p) => Spec {
             source: SourceKind::Export,
-            export: std::path::absolute(&p).unwrap(),
-            supplements: env::var("CRFM_SCHEDULE_SUPPLEMENTS")
-                .map(|v| {
-                    v.split(',')
-                        .map(|s| std::path::absolute(s).unwrap())
-                        .collect()
-                })
-                .unwrap_or_default(),
+            export: std::path::absolute(&p).with_context(|| format!("CRFM_SCHEDULE={p}"))?,
+            supplements: match env::var("CRFM_SCHEDULE_SUPPLEMENTS") {
+                Ok(v) => v
+                    .split(',')
+                    .map(|s| {
+                        std::path::absolute(s)
+                            .with_context(|| format!("CRFM_SCHEDULE_SUPPLEMENTS={v}"))
+                    })
+                    .collect::<anyhow::Result<_>>()?,
+                Err(_) => Vec::new(),
+            },
         },
         Err(_) => Spec::default(),
     };
     let schedule = spec
         .open(&paths.files)
         .and_then(|src| src.load())
-        .unwrap_or_else(|e| panic!("schedule: {e}"));
+        .map_err(|e| anyhow::anyhow!("loading the schedule: {e}"))?;
     println!("{}", schedule.note);
     let (trains, d1_len) = (schedule.trains, schedule.per_file[0]);
     let calendar = schedule.calendars.map(|c| (c.per_train, c.window));
-    check_router_schedule(&trains, &leg_paths_file(&paths.data_dir));
+    check_router_schedule(&trains, &leg_paths_file(&paths.data_dir))?;
     println!("trains: {}", trains.len());
 
-    let city_en: HashMap<String, String> =
-        serde_json::from_str(&fs::read_to_string(paths.data_dir.join("city_en.json")).unwrap())
-            .unwrap();
-    let osm_stations: HashMap<String, Vec<[f64; 2]>> = serde_json::from_str(
-        &fs::read_to_string(paths.data_dir.join("osm_stations.json")).unwrap(),
-    )
-    .unwrap();
+    let city_en: HashMap<String, String> = read_json(&paths.data_dir.join("city_en.json"))?;
+    let osm_stations: HashMap<String, Vec<[f64; 2]>> =
+        read_json(&paths.data_dir.join("osm_stations.json"))?;
     let mut gtfs: HashMap<String, [f64; 2]> = HashMap::new();
-    for line in fs::read_to_string(paths.data_dir.join(GTFS_STOPS))
-        .unwrap()
+    let gtfs_path = paths.data_dir.join(GTFS_STOPS);
+    for line in fs::read_to_string(&gtfs_path)
+        .with_context(|| format!("reading {}", gtfs_path.display()))?
         .lines()
         .skip(1)
     {
@@ -280,7 +289,7 @@ pub fn load() -> Inputs {
     // ---- pair paths ----
     let mut path_map: PathMap = HashMap::new();
     for pth in pair_path_files(&paths.data_dir) {
-        let pp: PPFile = serde_json::from_str(&fs::read_to_string(&pth).unwrap()).unwrap();
+        let pp: PPFile = read_json(&pth)?;
         for p in pp.pairs {
             let (a, b) = (clean(&p.from), clean(&p.to));
             let key = if a < b { (a, b) } else { (b, a) };
@@ -296,12 +305,13 @@ pub fn load() -> Inputs {
     println!("needed nodes: {}", needed.len());
     let osm_path =
         env::var("CRFM_OSM_PATH").map_or_else(|_| paths.data_dir.join(OSM_EXTRACT), PathBuf::from);
-    let osm_data = fs::read(&osm_path).unwrap();
+    let osm_data =
+        fs::read(&osm_path).with_context(|| format!("reading {}", osm_path.display()))?;
     println!("osm bytes: {}", osm_data.len());
     let coords = osm::node_coords(&osm_data, &needed);
     println!("coords resolved: {}", coords.len());
 
-    Inputs {
+    Ok(Inputs {
         paths,
         override_map,
         trains,
@@ -315,7 +325,7 @@ pub fn load() -> Inputs {
         path_map,
         osm_data,
         coords,
-    }
+    })
 }
 
 #[cfg(test)]

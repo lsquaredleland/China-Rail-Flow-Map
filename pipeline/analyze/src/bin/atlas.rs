@@ -2,7 +2,6 @@
 //! the recipe's inputs. Thin wiring: the stages live in `analyze_rs::atlas`
 //! (see its module doc) and `main` runs them in order.
 
-use std::env;
 use std::fs;
 use std::path::PathBuf;
 
@@ -20,13 +19,29 @@ use analyze_rs::atlas::works::*;
 use analyze_rs::inputs;
 use analyze_rs::osm;
 use analyze_rs::provenance;
+use anyhow::Context;
+use clap::Parser;
 
-fn main() {
-    let inp = inputs::load();
-    let out_path = env::var("ATLAS_OUT").map_or_else(
-        |_| inp.paths.files.join("china-flow-atlas-data.json"),
-        PathBuf::from,
-    );
+/// Build the flow atlas (v1 JSON) from the recipe's inputs.
+///
+/// Configured by the environment only (docs/PIPELINE.md step 5):
+/// CRFM_DATA_DIR, CRFM_OUTPUT_DIR, CRFM_OSM_PATH, CRFM_SCHEDULE,
+/// CRFM_SCHEDULE_SUPPLEMENTS, ATLAS_OVERRIDES, ATLAS_LEG_PATHS,
+/// ATLAS_PAIR_PATHS, ATLAS_SCHEDULE_CHECK, CRFM_PIPELINE_TREE.
+#[derive(Parser)]
+#[command(name = "atlas")]
+struct Args {
+    /// Where to write the atlas [default: <CRFM_OUTPUT_DIR>/china-flow-atlas-data.json].
+    #[arg(long = "out", env = "ATLAS_OUT", value_name = "PATH")]
+    out: Option<PathBuf>,
+}
+
+fn main() -> anyhow::Result<()> {
+    let args = Args::parse();
+    let inp = inputs::load()?;
+    let out_path = args
+        .out
+        .unwrap_or_else(|| inp.paths.files.join("china-flow-atlas-data.json"));
     let ways = osm::scan_ways(&inp.osm_data);
     let cx = Ctx::new(&inp);
     let selected = select_cities(&cx, true);
@@ -119,11 +134,12 @@ fn main() {
         calendar,
     };
 
-    let txt = serde_json::to_string(&out).unwrap();
-    fs::write(&out_path, &txt).unwrap();
+    let txt = serde_json::to_string(&out).context("serialising the atlas")?;
+    fs::write(&out_path, &txt).with_context(|| format!("writing {}", out_path.display()))?;
     println!(
         "wrote {} ({:.2} MB)",
         out_path.display(),
         txt.len() as f64 / 1e6
     );
+    Ok(())
 }

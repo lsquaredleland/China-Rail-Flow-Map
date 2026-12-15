@@ -239,6 +239,8 @@ use analyze_rs::facts;
 use analyze_rs::pack::DATA_FMT;
 use analyze_rs::polyline::{decode_ints, encode_ints};
 use analyze_rs::provenance;
+use anyhow::{Context, Result};
+use clap::Parser;
 use serde_json::{json, Map, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -381,18 +383,19 @@ fn pack_sections(secs: &Value) -> Value {
     )
 }
 
-fn write_with_br(path: &Path, bytes: &[u8], quality: u32) -> (usize, usize) {
-    std::fs::write(path, bytes).expect("write json");
+fn write_with_br(path: &Path, bytes: &[u8], quality: u32) -> Result<(usize, usize)> {
+    std::fs::write(path, bytes).with_context(|| format!("writing {}", path.display()))?;
     let mut br_path = path.as_os_str().to_owned();
     br_path.push(".br");
     let br_path = PathBuf::from(br_path);
-    let f = std::fs::File::create(&br_path).expect("create br");
+    let writing = || format!("writing {}", br_path.display());
+    let f = std::fs::File::create(&br_path).with_context(writing)?;
     let mut w = brotli::CompressorWriter::new(std::io::BufWriter::new(f), 8192, quality, 22);
-    w.write_all(bytes).expect("brotli write");
-    w.flush().expect("brotli flush");
+    w.write_all(bytes).with_context(writing)?;
+    w.flush().with_context(writing)?;
     drop(w);
-    let br_len = std::fs::metadata(&br_path).unwrap().len() as usize;
-    (bytes.len(), br_len)
+    let br_len = std::fs::metadata(&br_path).with_context(writing)?.len() as usize;
+    Ok((bytes.len(), br_len))
 }
 
 // ---------------- verification: reconstruct v1 rows from v2 ----------------
@@ -1039,14 +1042,27 @@ fn with_fmt(mut m: Map<String, Value>) -> Value {
     Value::Object(m)
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    let argval = |name: &str| -> Option<String> {
-        args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone())
-    };
-    let quality: u32 = argval("--quality")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(11);
+/// Pack the v1 flow atlas JSON into the v2 pack files (each also as `.br`).
+///
+/// The default directory for --in and --out-dir is CRFM_OUTPUT_DIR, else
+/// `output` when it exists, else `../output`.
+#[derive(Parser)]
+#[command(name = "atlaspack")]
+struct Args {
+    /// The v1 atlas to pack [default: <dir>/china-flow-atlas-data.json].
+    #[arg(long = "in", value_name = "PATH")]
+    input: Option<String>,
+    /// Where to write the pack [default: <dir>].
+    #[arg(long, value_name = "DIR")]
+    out_dir: Option<String>,
+    /// Brotli quality for the `.br` files (0 to 11).
+    #[arg(long, default_value_t = 11)]
+    quality: u32,
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let quality = args.quality;
     let default_out_dir = if let Ok(d) = std::env::var("CRFM_OUTPUT_DIR") {
         d
     } else if PathBuf::from("output").exists() {
@@ -1054,12 +1070,15 @@ fn main() {
     } else {
         "../output".to_string()
     };
-    let in_path =
-        argval("--in").unwrap_or_else(|| format!("{default_out_dir}/china-flow-atlas-data.json"));
-    let out_dir = PathBuf::from(argval("--out-dir").unwrap_or(default_out_dir));
-    std::fs::create_dir_all(&out_dir).expect("create out_dir");
-    let v1: Value = serde_json::from_str(&std::fs::read_to_string(&in_path).expect("read v1"))
-        .expect("parse v1");
+    let in_path = args
+        .input
+        .unwrap_or_else(|| format!("{default_out_dir}/china-flow-atlas-data.json"));
+    let out_dir = PathBuf::from(args.out_dir.unwrap_or(default_out_dir));
+    std::fs::create_dir_all(&out_dir).with_context(|| format!("creating {}", out_dir.display()))?;
+    let v1: Value = serde_json::from_str(
+        &std::fs::read_to_string(&in_path).with_context(|| format!("reading {in_path}"))?,
+    )
+    .with_context(|| format!("parsing {in_path}"))?;
 
     let shared = json!({
         "city_table": get(&v1, "city_table"),
@@ -1350,14 +1369,15 @@ fn main() {
     let results: Vec<(&str, usize, usize)> = items
         .par_iter()
         .map(|(name, bytes)| {
-            let (raw, br) = write_with_br(&out_dir.join(name), bytes, quality);
-            (*name, raw, br)
+            let (raw, br) = write_with_br(&out_dir.join(name), bytes, quality)?;
+            Ok((*name, raw, br))
         })
-        .collect();
+        .collect::<Result<_>>()?;
 
     for (name, raw, br) in results {
         println!("{name}: raw {raw} bytes, brotli {br}");
     }
+    Ok(())
 }
 
 #[cfg(test)]
