@@ -3,6 +3,8 @@
 // and writes Google-polyline-encoded geometry at 1e4 precision to china-outline.json.
 #![warn(clippy::iter_over_hash_type)] // byte-identical output: never loop over a hash container
 
+use anyhow::Context;
+use clap::Parser;
 use crfm_core::geo::LonLat;
 use crfm_core::polyline::encode_lonlat;
 use osmpbf::{Element, ElementReader, RelMemberType};
@@ -247,20 +249,32 @@ fn chain(
         .collect()
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let input = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "data/osm/china-latest.osm.pbf".to_string());
+/// Extract the China boundary outline (rings and lines, simplified and
+/// polyline-encoded) from the OSM PBF into a JSON file.
+#[derive(Parser)]
+#[command(name = "outline")]
+struct Args {
+    /// The source OSM PBF.
+    #[arg(default_value = "data/osm/china-latest.osm.pbf")]
+    input: String,
+    /// The JSON to write [default: <CRFM_OUTPUT_DIR or output>/china-outline.json].
+    out_path: Option<String>,
+}
+
+fn main() -> anyhow::Result<()> {
+    let args = Args::parse();
+    let input = args.input;
     let out_dir = std::env::var("CRFM_OUTPUT_DIR").unwrap_or_else(|_| "output".to_string());
-    let out_path = std::env::args()
-        .nth(2)
+    let out_path = args
+        .out_path
         .unwrap_or_else(|| format!("{out_dir}/china-outline.json"));
+    let reading = || format!("reading {input}");
 
     // Pass 1: extract boundary ways for PRC (270056) and Taiwan (449220)
     // Note: Hainan's physical shoreline is fully captured by natural=coastline,
     // so relation 2128285 (which includes maritime administrative jurisdiction) is excluded.
     let (outer_ways_prc, inner_ways_prc, ways_tw) = {
-        let reader = ElementReader::from_path(&input)?;
+        let reader = ElementReader::from_path(&input).with_context(reading)?;
         reader.par_map_reduce(
             |el| {
                 let mut out_prc = HashSet::new();
@@ -313,7 +327,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Pass 2: node refs for member ways (filtering out maritime straight baselines) + natural=coastline
     let (way_refs, need_nodes, land_ways_prc, coast_ways) = {
-        let reader = ElementReader::from_path(&input)?;
+        let reader = ElementReader::from_path(&input).with_context(reading)?;
         reader.par_map_reduce(
             |el| {
                 let mut refs_map = HashMap::new();
@@ -386,7 +400,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Pass 3: node coordinates
     let coords: HashMap<i64, [f64; 2]> = {
-        let reader = ElementReader::from_path(&input)?;
+        let reader = ElementReader::from_path(&input).with_context(reading)?;
         reader.par_map_reduce(
             |el| {
                 let mut map = HashMap::new();
@@ -484,7 +498,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let txt = serde_json::to_string(&out)?;
-    std::fs::write(&out_path, &txt)?;
+    std::fs::write(&out_path, &txt).with_context(|| format!("writing {out_path}"))?;
     println!(
         "rings: {} ({} pts), lines: {} ({} pts) -> wrote {} ({:.1} KB)",
         keep_rings.len(),
