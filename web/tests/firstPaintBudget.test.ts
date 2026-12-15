@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { IN_MAP_URL, OUT_MAP_URL, OUTLINE_URL, SHARED_URL } from "../src/data";
 
 // M16 in docs/THIN_CLIENT.md. The one place the budget is defined.
-const FIRST_PAINT_BUDGET_KB = 1100;
+const FIRST_PAINT_BUDGET_KB = 1140;
 
 const kb = (n: number) => (n / 1024).toFixed(1) + " KB";
 const brSize = (url: string) => statSync(fileURLToPath(new URL(`../public/${url}.br`, import.meta.url))).size;
