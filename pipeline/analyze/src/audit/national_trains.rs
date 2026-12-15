@@ -10,8 +10,9 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::json::*;
+use crate::country::Country;
 use crate::geo::*;
-use crate::pack::{self, DATA_FMT};
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national trains file's name.
 pub const NATIONAL_TRAINS: &str = "atlas-v2-national-trains.json";
@@ -41,6 +42,10 @@ pub struct NatTrains<'a> {
 /// schedule stop after the first, monotone, ending at the path end.
 /// Counters: path continuity outside chord legs (as for the table rows),
 /// chord legs, and reversals where the head meets the out-tables tail.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the pack files it reads plus the country and the counters; a parameter struct would not make the one call site clearer"
+)]
 pub fn audit_national_trains(
     nt: Option<&Value>,
     nat: Option<&Value>,
@@ -48,6 +53,7 @@ pub fn audit_national_trains(
     out_t: &Value,
     in_t: &Value,
     sch: &Value,
+    country: &dyn Country,
     g: &mut BTreeMap<String, i64>,
 ) -> bool {
     let Some(nt) = nt else {
@@ -58,7 +64,7 @@ pub fn audit_national_trains(
         return false;
     };
     let (set_diff, trains, out_p) = train_set_diff(&d, out_t, in_t);
-    let (recount_eq, recount_ok) = recount_vs_national(nat, &d, trains);
+    let (recount_eq, recount_ok) = recount_vs_national(nat, &d, trains, country);
     let TailStats {
         tail_eq,
         tail_bad,
@@ -170,12 +176,17 @@ pub fn train_set_diff(d: &NatTrains, out_t: &Value, in_t: &Value) -> (usize, i64
 /// A <-> B: recounting distinct trains per section and class from the whole
 /// paths reproduces the national table. Returns the sections that agree
 /// (-1 without a national file) and whether the check passes.
-pub fn recount_vs_national(nat: Option<&Value>, d: &NatTrains, trains: i64) -> (i64, bool) {
+pub fn recount_vs_national(
+    nat: Option<&Value>,
+    d: &NatTrains,
+    trains: i64,
+    country: &dyn Country,
+) -> (i64, bool) {
     let (nt, paths, n_sec, train_table) = (d.nt, &d.paths, d.n_sec, d.train_table);
 
     let classes: Vec<usize> = train_table
         .iter()
-        .map(|t| crate::cn::class_idx(t["class"].as_str().unwrap()))
+        .map(|t| country.class_idx(t["class"].as_str().unwrap()))
         .collect();
     // geometry-only pieces on a section a head covers only part of
     let on_sec: HashMap<usize, usize> = int_rows(&nt["on_sec"])

@@ -45,7 +45,8 @@ the step toward a second country. Design and PR sequence:
 - Done: the analyzer-only code is gone (PR 7).
 - A second country then needs: an OSM extract (`filter` is generic), a GTFS
   `ScheduleSource` (one module in `pipeline/schedule`), per-country train
-  classes and special cases (today `analyze/src/cn/`), its own goldens, and the
+  classes and special cases (a crate like `pipeline/cn` plus one
+  `impl Country` in `analyze/src/country.rs`), its own goldens, and the
   client's China settings (class list, names, outline, start view) as config.
 
 ## Performance

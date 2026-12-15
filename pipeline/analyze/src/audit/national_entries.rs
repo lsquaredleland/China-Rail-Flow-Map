@@ -11,8 +11,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::json::*;
+use crate::country::Country;
 use crate::entries;
-use crate::pack::{self, DATA_FMT};
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// P3.3 national entries (`atlas-v2-national-entries.json`; skipped while a
 /// pack has none). Hard checks: shape, `fmt` and `n_sec` against the shared
@@ -31,6 +32,7 @@ pub fn audit_national_entries(
     nt: Option<&Value>,
     shared: &Value,
     sch: &Value,
+    country: &dyn Country,
     g: &mut BTreeMap<String, i64>,
 ) -> bool {
     let name = "atlas-v2-national-entries.json";
@@ -58,7 +60,7 @@ pub fn audit_national_entries(
     let total: i64 = rows.iter().flatten().map(|s| s.len() as i64).sum();
     let (eq_b, b_ok) = entries_match_national(nat, &ne, &rows, n_sec);
     let (recompute_eq, recompute_ok, bracket_bad, wrapped, wrapped_trains) =
-        entries_recompute_and_brackets(nt, shared, sch, &rows, n_sec, tpm);
+        entries_recompute_and_brackets(nt, shared, sch, &rows, n_sec, tpm, country);
 
     println!(
         "AUDIT national entries: {} trains, {total} entries in {n_sec} sections x 8 classes at {tpm} ticks/min; {unsorted} unsorted arrays, {out_of_day} ticks outside the day; recompute equal on {recompute_eq} sections; {bracket_bad} entries outside their stop bracket; {wrapped} entries in {wrapped_trains} trains past the boarding day's midnight (wrapped)",
@@ -159,11 +161,12 @@ pub fn entries_recompute_and_brackets(
     rows: &[Vec<Vec<i64>>],
     n_sec: usize,
     tpm: i64,
+    country: &dyn Country,
 ) -> (i64, bool, i64, i64, i64) {
     let (mut recompute_eq, mut recompute_ok) = (-1i64, true);
     let (mut bracket_bad, mut wrapped, mut wrapped_trains) = (0i64, 0i64, 0i64);
     if let Some(nt) = nt {
-        let trains = entries::from_pack(shared, nt, &sch["schedules"]);
+        let trains = entries::from_pack(shared, nt, &sch["schedules"], country);
         let mine = entries::by_class(&trains, n_sec, tpm as u32);
         recompute_eq = (0..n_sec)
             .filter(|&s| {

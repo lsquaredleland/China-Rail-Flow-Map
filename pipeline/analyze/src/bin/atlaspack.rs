@@ -100,7 +100,7 @@
 //! the client's type); every stop resolves into station_table.
 //!
 //! Train table rows in shared carry `{code, class, ci}`: `ci` is the bucket
-//! index `cn::classes::class_idx(class)` (0..=7, `FLOW_CLASSES` order: G D C S
+//! index `Country::class_idx(class)` (China: 0..=7, `FLOW_CLASSES` order: G D C S
 //! Z T K, else plain = 7).
 //!
 //! Train calendar (train-export builds only, `CRFM_SCHEDULE`; absent
@@ -125,7 +125,7 @@
 //!   (shared is shared). The four origin files partition the combined
 //!   origins exactly; the packer asserts the partition before writing.
 //! - atlas-v2-out-tables.safetensors / atlas-v2-in-tables.safetensors: the
-//!   two tables files as integer columns (`analyze_rs::columns`, docs/PACK_FORMAT.md), asserted to decode back to
+//!   two tables files as integer columns (`crfm_pack::columns`, docs/PACK_FORMAT.md), asserted to decode back to
 //!   the JSON exactly. The client loads these; the JSON stays for the tools.
 //! - atlas-v2-schedules.json
 //! - atlas-v2-national.json (P3.1; only when the v1 input has `national`)
@@ -210,17 +210,17 @@
 //! under classes C" is `sum_{c in C} upper_bound(by_class[c][s], m *
 //! ticks_per_min)`.
 //!
-//! Geometry facts (T2, `analyze_rs::facts`; the client reads them instead of
+//! Geometry facts (T2, `crfm_pack::facts`; the client reads them instead of
 //! deriving them, docs/PACK_FORMAT.md):
 //! - shared `sec_cum[s]` / `thr_cum[t]`: per section / throat, the
 //!   cumulative track km at each of its points (one per point, the first 0),
 //!   on the points as the client decodes them; the animation's distance space.
 //! - shared `class_buckets`: the 8 class bucket names in index order
-//!   (`cn::classes::CLASS_BUCKETS`), the order of `ci` and of the flow rows'
+//!   (`Country::class_buckets`), the order of `ci` and of the flow rows'
 //!   class columns.
 //! - shared `ferry`: `{sections, in_sections, network}`, each a list of
 //!   `[index, k...]` for the polylines that are the Qiongzhou Strait ferry
-//!   corridor (`cn::ferry`), where step `k` (point `k - 1` to `k`) is the
+//!   corridor (`Country::ferry`), where step `k` (point `k - 1` to `k`) is the
 //!   water leg.
 //! - national trains `extra_cum[e]`: the same lengths for the extra pieces.
 //! - out-map origin `crow_km` / in-map origin `in_crow_km`: `[[city, km]]`,
@@ -233,14 +233,15 @@
 //! plus a geometry check (same point counts, coordinates within half a
 //! 1e4 step). Any mismatch aborts with a nonzero exit.
 
-use analyze_rs::columns;
+use analyze_rs::country::{China, Country};
 use analyze_rs::entries;
-use analyze_rs::facts;
-use analyze_rs::pack::DATA_FMT;
 use analyze_rs::polyline::{decode_ints, encode_ints};
-use analyze_rs::provenance;
 use anyhow::{Context, Result};
 use clap::Parser;
+use crfm_pack::columns;
+use crfm_pack::facts;
+use crfm_pack::pack::DATA_FMT;
+use crfm_pack::provenance;
 use serde_json::{json, Map, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -958,7 +959,7 @@ const ENTRY_TICKS_PER_MIN: u32 = 10;
 /// The national entries file (see the header) from the packed shared file
 /// and national trains.
 fn pack_national_entries(shared: &Value, nt: &Value, schedules: &Value) -> Value {
-    let trains = entries::from_pack(shared, nt, schedules);
+    let trains = entries::from_pack(shared, nt, schedules, &China);
     let n_sec = arr(get(shared, "sections")).len();
     let by_class = entries::by_class(&trains, n_sec, ENTRY_TICKS_PER_MIN);
     json!({
@@ -985,7 +986,7 @@ fn cum_lists(v: &Value) -> Value {
 
 /// The geometry facts of the packed shared file (see the header).
 fn add_geometry_facts(shared: &mut Value) {
-    let strait = analyze_rs::cn::ferry::QIONGZHOU;
+    let strait = China.ferry();
     let ferry = json!({
         "sections": strait.split(&polys(get(shared, "sections"))),
         "in_sections": strait.split(&polys(get(shared, "in_sections"))),
@@ -994,10 +995,7 @@ fn add_geometry_facts(shared: &mut Value) {
     let sec_cum = cum_lists(get(shared, "sections"));
     let thr_cum = cum_lists(get(shared, "throats"));
     let m = shared.as_object_mut().unwrap();
-    m.insert(
-        "class_buckets".into(),
-        json!(analyze_rs::cn::classes::CLASS_BUCKETS),
-    );
+    m.insert("class_buckets".into(), json!(China.class_buckets()));
     m.insert("ferry".into(), ferry);
     m.insert("sec_cum".into(), sec_cum);
     m.insert("thr_cum".into(), thr_cum);
@@ -1211,7 +1209,7 @@ fn main() -> Result<()> {
             .iter()
             .filter_map(|d| d.as_str().map(String::from))
             .collect();
-        if let Some(about) = provenance::about_block(&dates) {
+        if let Some(about) = provenance::about_block(&dates, China.timetable_source()) {
             shared5
                 .as_object_mut()
                 .unwrap()

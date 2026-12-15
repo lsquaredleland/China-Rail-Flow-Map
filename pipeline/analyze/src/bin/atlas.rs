@@ -16,6 +16,7 @@ use analyze_rs::atlas::schedules::*;
 use analyze_rs::atlas::sections::*;
 use analyze_rs::atlas::walks::*;
 use analyze_rs::atlas::works::*;
+use analyze_rs::country::China;
 use analyze_rs::inputs;
 use analyze_rs::osm;
 use analyze_rs::provenance;
@@ -38,7 +39,7 @@ struct Args {
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
-    let inp = inputs::load()?;
+    let inp = inputs::load(&China)?;
     let out_path = args
         .out
         .unwrap_or_else(|| inp.paths.files.join("china-flow-atlas-data.json"));
@@ -48,7 +49,7 @@ fn main() -> anyhow::Result<()> {
     let city_pt = principal_points(&cx);
     let corr = Corridor::build(&cx);
     let mut lc = LegCaches::default();
-    let mut it = Interner::default();
+    let mut it = Interner::new(inp.country);
     let out = outbound_works(&cx, &selected, &city_pt, &corr, &mut lc);
     let in_works = inbound_works(&cx, &selected, &city_pt, &corr);
     let in_throat_stations = resolve_inbound_legs(&cx, &out, &in_works, &corr, &mut lc);

@@ -3,7 +3,6 @@
 use std::collections::{HashMap, HashSet};
 
 use super::ctx::Ctx;
-use crate::cn::city_of;
 use crate::geo::{equirect_km_china, LatLon, LonLat};
 use crate::legs::{CorridorAdj, VariantCache};
 
@@ -66,7 +65,10 @@ impl Corridor {
             }
             let mut by_city: HashMap<String, Vec<String>> = HashMap::new();
             for s in &all_stations {
-                by_city.entry(city_of(s)).or_default().push(s.clone());
+                by_city
+                    .entry(cx.inp.country.city_of(s))
+                    .or_default()
+                    .push(s.clone());
             }
             let mut by_city: Vec<(String, Vec<String>)> = by_city.into_iter().collect();
             by_city.sort();

@@ -5,8 +5,9 @@
 
 use serde_json::Value;
 
-use crate::pack;
+use crate::country::Country;
 use crate::polyline::decode_poly4;
+use crfm_pack::pack;
 
 /// `(first point, last point)` of a polyline.
 pub type Ends = ([f64; 2], [f64; 2]);
@@ -57,13 +58,13 @@ pub fn origin_names(out_map: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Every train's class bucket (`cn::classes::class_idx`), by train id.
-pub fn train_classes(shared: &Value) -> Vec<usize> {
+/// Every train's class bucket (`Country::class_idx`), by train id.
+pub fn train_classes(shared: &Value, country: &dyn Country) -> Vec<usize> {
     shared["train_table"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|t| crate::cn::classes::class_idx(t["class"].as_str().unwrap()))
+        .map(|t| country.class_idx(t["class"].as_str().unwrap()))
         .collect()
 }
 

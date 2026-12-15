@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::cn::{city_of, city_point_override, FEATURED_ORIGINS};
 use crate::inputs;
 use crate::names::clean;
 
@@ -24,7 +23,7 @@ impl<'a> Ctx<'a> {
             .collect();
         let train_cities: Vec<Vec<String>> = train_names
             .iter()
-            .map(|ns| ns.iter().map(|n| city_of(n)).collect())
+            .map(|ns| ns.iter().map(|n| inp.country.city_of(n)).collect())
             .collect();
 
         Ctx {
@@ -69,7 +68,7 @@ pub fn select_cities(cx: &Ctx, tiers: bool) -> Vec<String> {
     ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let top_n = 100usize;
     let mut selected: Vec<String> = ranked.iter().take(top_n).map(|(c, _)| c.clone()).collect();
-    for (zh, en) in FEATURED_ORIGINS {
+    for &(zh, en) in cx.inp.country.featured_origins() {
         if !selected.iter().any(|c| c == zh) {
             if let Some((_, n)) = ranked.iter().find(|(c, _)| c == zh) {
                 println!(
@@ -128,7 +127,7 @@ pub fn principal_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
                 break;
             }
         }
-        if let Some(p) = city_point_override(cty) {
+        if let Some(p) = cx.inp.country.city_point_override(cty) {
             city_pt.insert(cty.clone(), p);
         }
     }

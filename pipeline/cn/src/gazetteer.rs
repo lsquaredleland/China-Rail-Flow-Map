@@ -1,6 +1,6 @@
 //! China-specific station -> city gazetteer: core city list, aliases and the
-//! adjudicated corrections. All China data literals live under `cn`; nothing
-//! outside this module hard-codes a place name.
+//! adjudicated corrections. All China data literals live in this crate
+//! (`crfm-cn`); nothing outside it hard-codes a place name.
 
 use crate::names::{clean, drop_last, nchars};
 

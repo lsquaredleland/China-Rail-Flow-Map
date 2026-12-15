@@ -14,7 +14,6 @@ use super::output::*;
 use super::sections::*;
 use super::walks::*;
 use super::works::*;
-use crate::cn::*;
 use crate::flows;
 use crate::geo::*;
 use crate::legs::*;
@@ -343,7 +342,7 @@ pub fn national_cities(
     // over the pack's trains (train_table), the same set as the sections
     let counts = flows::city_counts(it.train_ti.iter().map(|&ti| {
         (
-            class_idx(&trains[ti].train_class),
+            cx.inp.country.class_idx(&trains[ti].train_class),
             train_cities[ti].as_slice(),
         )
     }));

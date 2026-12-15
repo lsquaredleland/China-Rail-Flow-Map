@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate data/station_en.json (English station names; read by pipeline/analyze cn::station_en).
+"""Regenerate data/station_en.json (English station names; read by pipeline/cn, crfm_cn::station_en).
 
 Manual tool, not part of any build. Fetches the one static 12306 station dictionary file
 (not a train query), and needs `pip install pypinyin`. Run from anywhere; it writes the tracked data file.

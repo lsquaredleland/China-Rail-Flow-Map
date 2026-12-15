@@ -3,7 +3,7 @@
 //! leg. Moved from the client's `web/src/lib/ferry.ts` with the same
 //! comparisons, so the shipped flags select exactly the same polylines.
 
-use crate::facts::Crossing;
+use crfm_pack::facts::Crossing;
 
 /// The Qiongzhou Strait. A polyline is the ferry when its bounding box
 /// spans the strait (lat0 < 20.15, lat1 > 20.2, lon0 > 110.0, lon1 < 110.3);

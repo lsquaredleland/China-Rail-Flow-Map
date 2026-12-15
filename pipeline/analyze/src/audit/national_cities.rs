@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use super::json::*;
-use crate::cn::class_idx;
-use crate::pack::{self, DATA_FMT};
+use crate::country::Country;
+use crfm_pack::pack::{self, DATA_FMT};
 
 /// The national table's per-city rows.
 pub struct CityRows {
@@ -34,6 +34,7 @@ pub fn audit_national_cities(
     shared: &Value,
     out_map: &Value,
     sch: &Value,
+    country: &dyn Country,
     g: &mut BTreeMap<String, i64>,
 ) -> bool {
     let ix_name = "atlas-v2-national-index.json";
@@ -52,7 +53,7 @@ pub fn audit_national_cities(
         return ok;
     }
     let ix = pack::read_json(dir, ix_name);
-    let Some(index_ok) = check_national_index(shared, nat, &ix, &cr, sch, g) else {
+    let Some(index_ok) = check_national_index(shared, nat, &ix, &cr, sch, country, g) else {
         return false;
     };
     ok &= index_ok;
@@ -141,6 +142,7 @@ pub fn check_national_index(
     ix: &Value,
     cr: &CityRows,
     sch: &Value,
+    country: &dyn Country,
     g: &mut BTreeMap<String, i64>,
 ) -> Option<bool> {
     let CityRows {
@@ -211,7 +213,7 @@ pub fn check_national_index(
     let (mut d_cls, mut a_cls) = (vec![vec![0i64; k]; 8], vec![vec![0i64; k]; 8]);
     let mut city_bad = 0u64;
     for t in 0..n {
-        let ci = class_idx(tt[t]["class"].as_str().unwrap());
+        let ci = country.class_idx(tt[t]["class"].as_str().unwrap());
         for &s in &secs[t] {
             tot[s as usize] += 1;
             cls[ci][s as usize] += 1;

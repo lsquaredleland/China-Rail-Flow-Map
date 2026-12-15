@@ -1,0 +1,18 @@
+[package]
+name = "crfm-cn"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# China's country data: the city gazetteer, English station names, the
+# train-class letters, the Qiongzhou Strait ferry, featured origins and the
+# dated input file names. Plain data and functions; `analyze` wires them into
+# its `Country` seam (analyze/src/country.rs).
+[dependencies]
+crfm-pack.workspace = true
+crfm-schedule.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -8,7 +8,7 @@
 //! provenance block is reported separately and ignored by the comparison.
 
 use crate::pack;
-use crate::polyline::decode_poly4;
+use crfm_core::polyline::decode_poly4;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;

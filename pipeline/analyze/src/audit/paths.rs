@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use super::json::*;
 use super::pack_pass::PackFiles;
 use crate::geo::*;
-use crate::pack;
+use crfm_pack::pack;
 
 /// What the path-continuity and cutoff checks count.
 pub struct PathStats {

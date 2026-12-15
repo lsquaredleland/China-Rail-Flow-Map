@@ -9,21 +9,21 @@ use std::path::Path;
 
 use super::json::*;
 use super::pack_pass::PackFiles;
-use crate::cn;
-use crate::columns;
-use crate::pack::{self, DATA_FMT};
-use crate::provenance;
+use crate::country::Country;
+use crfm_pack::columns;
+use crfm_pack::pack::{self, DATA_FMT};
+use crfm_pack::provenance;
 
 /// `shared.about` is optional; when present it must be what the calendar
 /// derives (`provenance::about_block`). Returns 1 on a mismatch, else 0.
-pub fn check_about(shared: &Value) -> i64 {
+pub fn check_about(shared: &Value, country: &dyn Country) -> i64 {
     let calendar: Vec<String> = arr(&shared["calendar"])
         .iter()
         .filter_map(|d| d.as_str().map(String::from))
         .collect();
-    let bad = shared
-        .get("about")
-        .is_some_and(|a| Some(a) != provenance::about_block(&calendar).as_ref());
+    let bad = shared.get("about").is_some_and(|a| {
+        Some(a) != provenance::about_block(&calendar, country.timetable_source()).as_ref()
+    });
     println!(
         "AUDIT pack about: {} ({} calendar dates)",
         match shared.get("about") {
@@ -105,14 +105,14 @@ pub fn check_city_points(shared: &Value) -> bool {
     bad_city_pts.is_empty()
 }
 
-/// Every `train_table` row carries `ci` = `cn::classes::class_idx(class)`, the
+/// Every `train_table` row carries `ci` = `Country::class_idx(class)`, the
 /// flow-class bucket the client reads instead of classifying itself.
-pub fn check_train_classes(shared: &Value) -> bool {
+pub fn check_train_classes(shared: &Value, country: &dyn Country) -> bool {
     let rows = arr(&shared["train_table"]);
     let mut mismatched = 0usize;
     for r in &rows {
         let cls = r.get("class").and_then(|c| c.as_str()).unwrap_or("");
-        let expected_ci = cn::classes::class_idx(cls);
+        let expected_ci = country.class_idx(cls);
         let actual_ci = r
             .get("ci")
             .and_then(serde_json::Value::as_u64)

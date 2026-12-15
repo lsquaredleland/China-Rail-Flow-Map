@@ -200,7 +200,7 @@ jobs:
             echo '<!-- pack-diff -->'
             echo "## Pack diff vs \`$BASE\`"
             echo
-            cargo run --locked --release --manifest-path pipeline/Cargo.toml -p analyze-rs --bin secdiff -- \
+            cargo run --locked --release --manifest-path pipeline/Cargo.toml -p crfm-pack --bin secdiff -- \
               --packs "$RUNNER_TEMP/base/web/public/assets" web/public/assets
           } > "$RUNNER_TEMP/pack-diff.md"
           cat "$RUNNER_TEMP/pack-diff.md" >> "$GITHUB_STEP_SUMMARY"

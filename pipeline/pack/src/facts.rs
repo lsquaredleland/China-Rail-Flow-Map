@@ -14,12 +14,13 @@
 //! JavaScriptCore) on about 1.5 % of the values; the shipped values sit within
 //! that spread (docs/DECISIONS.md, 2026-12-13).
 
-use crate::polyline::decode_poly4;
+use crfm_core::polyline::decode_poly4;
 
 /// A water crossing on the map: the bounding box a polyline must span to be
 /// the crossing's corridor, and the latitude band and longitude window a step
 /// must cross to be the water leg. Strict comparisons, in f64, on the f32
-/// values the client holds. The place itself lives in `cn` (`cn::ferry`).
+/// values the client holds. The place itself is country data
+/// (`crfm_cn::ferry`).
 #[derive(Debug, Clone, Copy)]
 pub struct Crossing {
     /// A corridor's box starts below `.0` and ends above `.1`.
@@ -118,8 +119,16 @@ impl Crossing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cn::ferry::QIONGZHOU;
-    use crate::polyline::polyline_encode;
+    use crfm_core::polyline::polyline_encode;
+
+    /// The Qiongzhou Strait's values (`crfm_cn::ferry::QIONGZHOU`), kept here
+    /// so the format crate tests the split without the country crate.
+    const QIONGZHOU: Crossing = Crossing {
+        span_lat: (20.15, 20.2),
+        span_lon: (110.0, 110.3),
+        water_lat: (20.1, 20.18),
+        water_lon: (109.9, 110.4),
+    };
 
     /// A 1e4 polyline: the 1e5 encoder on points already on the 1e4 grid,
     /// scaled down by 10 (the encoder rounds to 1e5).

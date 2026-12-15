@@ -15,7 +15,8 @@ use super::national_trains::{audit_national_trains, NATIONAL_TRAINS};
 use super::paths::check_paths_and_cutoffs;
 use super::schedules::{check_dep_stop_pos, check_schedules};
 use super::tables::*;
-use crate::pack;
+use crate::country::Country;
+use crfm_pack::pack;
 
 /// The pack files `audit_pack` checks, loaded once.
 pub struct PackFiles {
@@ -40,7 +41,7 @@ pub struct PackFiles {
 /// Only the full run, which has the OSM extract, can count them; the pack
 /// shows at most their side effect (path joins with a gap), which the
 /// `continuity_gaps_*` and `chord_leg_rows` counters already gate.
-pub fn audit_pack(dir: &Path) -> (bool, BTreeMap<String, i64>) {
+pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, i64>) {
     let load = |n: &str| -> Value { pack::read_json(dir, n) };
     let shared = load("atlas-v2-shared.json");
     let out_map = load("atlas-v2-out-map.json");
@@ -58,7 +59,7 @@ pub fn audit_pack(dir: &Path) -> (bool, BTreeMap<String, i64>) {
     let mut ok = check_formats(&shared, &out_map, &in_map, &out_t, &in_t);
     ok &= check_columns(dir, &out_t, &in_t);
     ok &= check_city_points(&shared);
-    ok &= check_train_classes(&shared);
+    ok &= check_train_classes(&shared, country);
     if ok {
         pack::expand_tables(&mut out_t, true);
         pack::expand_tables(&mut in_t, false);
@@ -96,7 +97,7 @@ pub fn audit_pack(dir: &Path) -> (bool, BTreeMap<String, i64>) {
     let close_cities: BTreeSet<i64> = close.iter().map(|s| int(&s["city"])).collect();
     g.insert("closeup_stations".into(), close.len() as i64);
     g.insert("closeup_cities".into(), close_cities.len() as i64);
-    let about_bad = check_about(shared);
+    let about_bad = check_about(shared, country);
     ok &= about_bad == 0;
     g.insert("about_mismatch".into(), about_bad);
     g.insert("chord_leg_rows".into(), paths.chord_legs as i64);
@@ -114,10 +115,10 @@ pub fn audit_pack(dir: &Path) -> (bool, BTreeMap<String, i64>) {
     let load_opt = |n: &str| pack::exists(dir, n).then(|| pack::read_json(dir, n));
     let (nat, nt) = (load_opt(NATIONAL), load_opt(NATIONAL_TRAINS));
     let (nat, nt) = (nat.as_ref(), nt.as_ref());
-    ok &= audit_national(nat, shared, out_map, out_t, &mut g);
-    ok &= audit_national_trains(nt, nat, shared, out_t, in_t, sch, &mut g);
-    ok &= audit_national_entries(dir, nat, nt, shared, sch, &mut g);
-    ok &= audit_national_cities(dir, nat, shared, out_map, sch, &mut g);
+    ok &= audit_national(nat, shared, out_map, out_t, country, &mut g);
+    ok &= audit_national_trains(nt, nat, shared, out_t, in_t, sch, country, &mut g);
+    ok &= audit_national_entries(dir, nat, nt, shared, sch, country, &mut g);
+    ok &= audit_national_cities(dir, nat, shared, out_map, sch, country, &mut g);
     chengdu_counters(shared, out_map, in_map, &mut g);
     println!("AUDIT pack hard checks: {}", pass_fail(ok));
     (ok, g)

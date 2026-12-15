@@ -1,0 +1,26 @@
+[package]
+name = "crfm-pack"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The v2 pack format: the format version, the readers, the safetensors table
+# columns, the provenance block, the client-matching geometry facts and the
+# pack diff (`secdiff`). No country data and nothing from the atlas build, so
+# atlaspack, audit and secdiff share one definition of the pack's bytes.
+[dependencies]
+crfm-core.workspace = true
+serde_json.workspace = true
+brotli.workspace = true
+sha2.workspace = true
+libm.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+# Reference reader: tests check our hand-written files against it.
+safetensors = "0.8"
+
+[lints]
+workspace = true

@@ -1,12 +1,14 @@
 //! Everything specific to China's rail network and 12306 timetables: the city
-//! gazetteer (with corrections), the train-class letters and the Qiongzhou
-//! Strait ferry. Generic pipeline code must not hard-code place names; it
-//! takes a resolver from here.
+//! gazetteer (with corrections), English station names, the train-class
+//! letters, the Qiongzhou Strait ferry, the featured origins and the dated
+//! input file names. Generic pipeline code must not hard-code place names; it
+//! takes them through `analyze`'s `Country` seam, which this crate fills.
 
 pub mod classes;
 pub mod ferry;
 pub mod files;
 pub mod gazetteer;
+mod names;
 pub mod station_en;
 
 pub use classes::class_idx;
@@ -17,3 +19,7 @@ pub use station_en::station_en;
 /// trains: (zh, en). Lhasa and Hong Kong are served by few trains but are
 /// featured on the map.
 pub const FEATURED_ORIGINS: [(&str, &str); 2] = [("拉萨", "Lhasa"), ("香港", "Hong Kong")];
+
+/// Who publishes the timetables, as the pack's `shared.about` sentence names
+/// them (`crfm_pack::provenance::about_block`).
+pub const TIMETABLE_SOURCE: &str = "China Railway (12306)";
