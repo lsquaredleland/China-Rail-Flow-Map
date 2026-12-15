@@ -13,7 +13,7 @@
 //! to the code that uses them: they are geometry plumbing, not policy.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -30,6 +30,34 @@ pub struct Config {
     /// recipe file names it): `crfm_schedule::Spec`, paths relative to
     /// `--files`.
     pub schedule: crfm_schedule::Spec,
+    /// The baseline geometry the router improves on (an input choice, like
+    /// `schedule`): `baseline::Baseline`.
+    pub baseline: BaselineConfig,
+}
+
+/// Where the baseline comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BaselineSource {
+    /// No baseline: every pair is routed from scratch.
+    #[default]
+    None,
+    /// A frozen baseline: per part, `<--data>/<dir>/<part>/pair_distances.json`
+    /// and `pair_paths.json` (each read plain or as `<name>.br`).
+    Frozen,
+}
+
+/// The baseline input.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BaselineConfig {
+    /// "none" | "frozen".                                   [none]
+    pub source: BaselineSource,
+    /// Frozen: the baseline directory, relative to `--data`.
+    pub dir: PathBuf,
+    /// Frozen: its parts in precedence order (the first record of a pair
+    /// wins for its path; every part's distance records are kept). [none]
+    pub parts: Vec<String>,
 }
 
 /// OSM extract -> rail graph. Defaults: China's `railway=rail` /
@@ -451,5 +479,18 @@ mod tests {
         assert_eq!(p.schedule.export, Path::new("t.json"));
         assert_eq!(p.schedule.supplements, [Path::new("s.json")]);
         assert!(toml::from_str::<Config>("[schedule]\nsource = \"gtfs\"\n").is_err());
+    }
+
+    #[test]
+    fn baseline_defaults_to_none_and_parses_frozen() {
+        assert_eq!(Config::default().baseline.source, BaselineSource::None);
+        let p: Config = toml::from_str(
+            "[baseline]\nsource = \"frozen\"\ndir = \"baseline\"\nparts = [\"a\", \"b\"]\n",
+        )
+        .unwrap();
+        assert_eq!(p.baseline.source, BaselineSource::Frozen);
+        assert_eq!(p.baseline.dir, Path::new("baseline"));
+        assert_eq!(p.baseline.parts, ["a", "b"]);
+        assert!(toml::from_str::<Config>("[baseline]\nsource = \"live\"\n").is_err());
     }
 }

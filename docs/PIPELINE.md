@@ -36,13 +36,37 @@ animated 2). What the web app does with it is in `README.md`.
 
 ## 2. Inputs
 
-Tracked in git: the curated `data/*.json` files (stations, gazetteers, English
-names, `leg_overrides.json`, `pair_path_fixes.json`, `station_fixes.json`) and
-`pipeline/router/recipe.toml`. **Not** tracked: the OpenStreetMap China extract
-(`data/osm/`, from Geofabrik, §3 step 1), the timetables (`data/raw/`: the
-12306 `stops*.jsonl` / `trains*.jsonl` snapshots and the train export
-`train-exports-2026-10-25/`) and everything derived (`data/derived/`, build
-directories). Their formats are in `README.md`.
+Every input the pack build (`scripts/rebuild_pack.sh`) reads is committed or
+pinned by sha256 in `data/INPUTS.sha256`, which the rebuild checks first
+(decided 2026-12-13, `docs/DECISIONS.md`).
+
+Tracked in git:
+- the curated `data/*.json` files (stations, gazetteers, English names,
+  `leg_overrides.json`, `pair_path_fixes.json`, `station_fixes.json`), the
+  analyzer's station picks `data/station_resolution.json` and
+  `data/station_resolution_cs.json` (intercity run), the GTFS stop points
+  `data/gtfs-2026-10-21/stops.txt` (atlas places stations with them; written
+  by `osm_export`, §3 step 4) and `pipeline/router/recipe.toml`;
+- the frozen router baseline `data/baseline/{national,cs}/pair_{distances,paths}.json.br`
+  (provenance in `data/baseline/PROVENANCE.md`);
+- the train export `data/timetables/train-exports-2026-10-25/*.json.br`
+  (12306, delivered 2026-10-25; its `README.md`).
+
+Large inputs are stored as `<name>.br`; the loaders
+(`crfm_schedule::read_text`) read it when `<name>` is absent, so recipes keep
+naming the `.json` files.
+
+**Not** tracked:
+- the OpenStreetMap rail extract `data/osm/china-rail.osm` (536 MB, filtered
+  from Geofabrik's 1.7 GB China extract, §3 step 1): too large for git, so
+  `data/INPUTS.sha256` pins it, and the only line there. Nothing in
+  `staging/inputs` is read any more.
+- inputs of the older analyzer chain only (§3 steps 2 to 4): the 12306
+  `stops*.jsonl` / `trains*.jsonl` snapshots in `data/raw/`, and everything
+  derived (`data/derived/`, build directories). The pack build does not read
+  them.
+
+Their formats are in `README.md`.
 
 ## 3. Recreate everything
 
@@ -96,16 +120,21 @@ single-day `calendar_dates`. Gotchas (self-closing `<node/>` coords;
 station points from the streamed elements, not `osm_stations.json`;
 strip 12306's space-typeset names) are handled in `osm_export.rs`.
 
-**Steps 3–4 still feed the live pack.** Their outputs are frozen inputs of the
-corridor router and of atlas, so `analyze-rs`, `chainfill`, `paths` and their
-rail graph (`pipeline/analyze/src/graph.rs`, separate from the router's
-`pipeline/router/src/graph.rs`) stay in the tree:
-- `data/derived/{,cs_out/}pair_distances.json` and `pair_paths.json` are the
-  router's production baseline (`router/src/china.rs` `load_baseline`);
-  atlas also reads `pair_paths.json` (`analyze/src/inputs.rs`).
-- `data/station_resolution.json` and `derived/cs_out/station_resolution.json`
-  (the analyzer's cluster picks) and `osm_stations.json` give the router its
-  station points (`load_stations`).
+**Steps 3–4 still feed the live pack**, through outputs now committed as
+frozen inputs of the corridor router and of atlas (`docs/STATION_MATCHING.md`
+PRs 1 and 2); `analyze-rs`, `chainfill`, `paths` and their rail graph
+(`pipeline/analyze/src/graph.rs`, separate from the router's
+`pipeline/router/src/graph.rs`) stay in the tree until PR 7:
+- `data/baseline/{national,cs}/` hold the router's production baseline
+  (`[baseline] source = "frozen"` in `recipe.toml`; `router/src/china.rs`
+  `load_baseline`), slimmed from `data/derived/{,cs_out/}pair_distances.json`
+  and `pair_paths.json`. Atlas reads these only when `ATLAS_PAIR_PATHS` is
+  unset (`analyze/src/inputs.rs`), which the recipe never does.
+- `data/station_resolution.json` and `data/station_resolution_cs.json` (the
+  analyzer's cluster picks, from `derived/cs_out/station_resolution.json`) and
+  `osm_stations.json` give the router its station points (`load_stations`;
+  a missing file stops the router).
+- `data/gtfs-2026-10-21/stops.txt` places atlas's stations.
 
 Re-deriving these on the router's graph would route pairs differently and
 change flows: that is a data change (staged rebuild, `secdiff`, owner
@@ -156,7 +185,7 @@ file are 宜昌 174, 香港 110 and 拉萨 12. (The earlier 12306-era pack was a
 - **City close-ups (`station_table` `pt` / `city` / `closeup`)**: each station's `[lon, lat]` and `city_table` index (a point over 60 km from its city takes the name's OSM candidate nearest the city; one still that far keeps no `city`), and `closeup: true` on the major stations of the origin cities, which the client splits a city's dot into from z9. The rules (owner-approved 2026-10-27) are in `atlas/closeup.rs` `closeup_stations`: 20+ trains/day, and named after the city or the city + 东/西/南/北, or (at 3%+ of the city's station calls) 30+ long-distance (not C / S) trains starting or ending there, or 100+ stopping from 3+ neighbouring stations; at most 8 per city, a city with fewer than two splits into none. `data/closeup_stations.json` `include` / `exclude` win over the rules (the airport stations are included). `atlas` prints a `closeup` line per origin city (kept with their rule, dropped with trains/day); goldens gate `closeup_cities` / `closeup_stations`.
 - **Per-Train Section Indices (`out-tables` / `in-tables`)**: packs ordered section index lists (`dep_secs` / `arr_secs`) and per-call section cutoff counts (`sec_cnt`), allowing the client to highlight exact city-pair train corridors at 100% opacity over ~18% ghosted trunks.
 **Actual live recipe (verified 2026-10-25: the train-export pack).** The
-committed pack is built from the train export (`data/raw/train-exports-2026-10-25`,
+committed pack is built from the train export (`data/timetables/train-exports-2026-10-25`,
 see "Train export" below) with PR #55's atlas and router fixes, and
 WITH `data/leg_overrides.json` (44 variant legs). Build it from a clean
 export of the committed tree (`git archive HEAD | tar -x` into a scratch dir,
@@ -166,36 +195,46 @@ pass `CRFM_PIPELINE_TREE=$(git rev-parse HEAD:pipeline)`. Make every
 `pipeline/` commit (goldens included) before the build that ships, because
 any of them changes the tree hash.
 
-**One command:** `scripts/rebuild_pack.sh <out_dir> --audit` runs the atlas →
-atlaspack → audit part of the block below with these inputs (`R=<dir>` picks the
-router outputs). `node scripts/cmp_pack.mjs web/public/assets <out_dir>` then checks
+**One command:** `scripts/rebuild_pack.sh <out_dir> --audit` (`just
+pack-rebuild <out_dir>`) checks `data/INPUTS.sha256` (it stops on "missing or
+changed input: X"), then runs the corridor-router → atlas → atlaspack → audit
+block below on the committed inputs, the router into `<out_dir>/router`
+(`R=<dir>` reuses an earlier router run instead). `node scripts/cmp_pack.mjs web/public/assets <out_dir>` then checks
 the result byte for byte, ignoring the `build` provenance block. A refactor must
 print `PASS: pack identical`. Local paths in scripts stay repo-relative, so a
 moved checkout keeps working.
 
 Rebuild staged:
 ```bash
-# staging/ is a local, git-ignored scratch area. env.sh exports CRFM_DATA_DIR and
-# CRFM_OUTPUT_DIR (a copy of data/ and of the GTFS output, staging/inputs/{data,output}),
-# ATLAS_OVERRIDES=staging/inputs/data/leg_overrides.json, ATLAS_PAIR_PATHS, ATLAS_LEG_PATHS
-source ../staging/env.sh
-X=$PWD/../data/raw/train-exports-2026-10-25
+# From pipeline/. Every input is committed (data/) except the OSM extract
+# (data/INPUTS.sha256). The loaders read trains-all.json.br etc. when the plain
+# file is absent. CRFM_OUTPUT_DIR is not read by this recipe; point it at the
+# build directory so nothing falls back to output/.
+export CRFM_DATA_DIR=$PWD/../data
+export CRFM_OSM_PATH=$CRFM_DATA_DIR/osm/china-rail.osm
+export ATLAS_OVERRIDES=$CRFM_DATA_DIR/leg_overrides.json
+O=$PWD/../staging/swap-11k/run1
+export CRFM_OUTPUT_DIR=$O
+X=$CRFM_DATA_DIR/timetables/train-exports-2026-10-25
 export CRFM_SCHEDULE=$X/trains-all.json
 export CRFM_SCHEDULE_SUPPLEMENTS=$X/train-operating-days.json
 # Router inputs (since O17, 2026-10-24): one full, deterministic corridor-router
 # run; no splice. recipe.toml selects `[schedule] source = "export"` (paths
 # relative to --files). ~25 s; byte-identical run to run and across --threads,
-# apart from timings in summary.json:
-R=$PWD/../staging/swap-11k/run1/router
-../pipeline/target/release/corridor-router --data ../data --files $X --out $R \
-    --station-fixes ../data/station_fixes.json --config ../pipeline/router/recipe.toml
+# apart from timings in summary.json. `[baseline] source = "frozen"` reads
+# data/baseline/{national,cs} (national first); `--dump-config` prints the
+# effective configuration.
+R=$O/router
+./target/release/corridor-router --data ../data --files $X --out $R \
+    --station-fixes ../data/station_fixes.json --config router/recipe.toml
 # recipe.toml sets the canonical pair geometry to `[canon] mode = "hybrid"`
 # (production's path unless the pair's timetable favours another one; the
 # rule and its margins are in pipeline/router/README.md, PR #23) and
 # `[model] inner_reversal_penalty = 2.0` (PR #55).
 # The 12306 pack (the committed pack until 2026-10-25): a copy of recipe.toml
 # with `[schedule] source = "timetables"` (drop `export` / `supplements`),
-# `--files ../staging/inputs/output`, and CRFM_SCHEDULE /
+# `--files ../staging/inputs/output` (the analyzer's deliverables, not
+# committed; the copies in data/timetables differ slightly), and CRFM_SCHEDULE /
 # CRFM_SCHEDULE_SUPPLEMENTS unset; its goldens are
 # docs/history/goldens-12306fix.reference.json.
 # pair_path_fixes.json goes FIRST (first record per pair wins): pairs whose
@@ -205,8 +244,7 @@ R=$PWD/../staging/swap-11k/run1/router
 # owner: no synthetic connector). The pre-O17 corridor-v3-o9/ splice
 # (scripts/o9_splice_router.py, removed in PR #15; in git history) is retired.
 export ATLAS_LEG_PATHS=$R/leg_paths.json
-export ATLAS_PAIR_PATHS=$PWD/../data/pair_path_fixes.json,$R/pair_paths_canonical.json
-O=$PWD/../staging/swap-11k/run1
+export ATLAS_PAIR_PATHS=$CRFM_DATA_DIR/pair_path_fixes.json,$R/pair_paths_canonical.json
 ATLAS_OUT=$O/china-flow-atlas-data.json ./target/release/atlas
 ./target/release/atlaspack --in $O/china-flow-atlas-data.json --out-dir $O
 AUDIT_PACK_DIR=$O ./target/release/audit          # full audit + pack gates + goldens
@@ -239,7 +277,8 @@ unset), and a timetables build is unchanged byte for byte.
   `CRFM_SCHEDULE_SUPPLEMENTS=<dir>/train-operating-days.json` (relative to
   the working directory). The export's own stop lists become the
   schedules, so `data/raw/stops*.jsonl` is not read. GTFS stop points
-  (`CRFM_OUTPUT_DIR`) and `osm_stations.json` still place the stations.
+  (`data/gtfs-2026-10-21/stops.txt`, under `CRFM_DATA_DIR`) and
+  `osm_stations.json` still place the stations.
 - **One loader:** both sides load the schedule with the `crfm-schedule`
   crate (`pipeline/schedule`: `TrainExport` in `export.rs`, the 12306
   `TimetableJson` in `timetable.rs`, chosen by `Spec` in `select.rs`), so
@@ -517,7 +556,7 @@ China Railway kilometrage.
 
 ## Timetable input format
 
-The committed pack is built from a merged train export (`data/raw/train-exports-2026-10-25/trains-all.json`, 11,589 trains with an operating calendar, window 23 Oct – 6 Nov 2026; the recipe is in [`docs/PIPELINE.md`](docs/PIPELINE.md), "Train export"). The pipeline's original and still-supported input is the 12306 snapshot format below: timetable snapshots stored as JSON Lines (`.jsonl`) under `data/raw/` (e.g. `data/raw/trains.jsonl` and `data/raw/stops.jsonl` for national trunk services, and `data/raw/stops_cs.jsonl` for intercity C/S services). `data/raw/` is not tracked in git.
+The committed pack is built from a merged train export (`data/timetables/train-exports-2026-10-25/trains-all.json(.br)`, 11,589 trains with an operating calendar, window 23 Oct – 6 Nov 2026; the recipe is in [`docs/PIPELINE.md`](docs/PIPELINE.md), "Train export"). The pipeline's original and still-supported input is the 12306 snapshot format below: timetable snapshots stored as JSON Lines (`.jsonl`) under `data/raw/` (e.g. `data/raw/trains.jsonl` and `data/raw/stops.jsonl` for national trunk services, and `data/raw/stops_cs.jsonl` for intercity C/S services). `data/raw/` is not tracked in git (the train export is, under `data/timetables/`).
 
 ### 1. Discovered Trains (`data/raw/trains.jsonl`)
 

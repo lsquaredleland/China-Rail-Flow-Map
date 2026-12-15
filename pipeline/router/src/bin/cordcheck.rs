@@ -225,8 +225,8 @@ fn main() {
 
     // ---- which station-pair geometries feed each section ----
     let base = china::load_base_paths(&[
-        &data.join("derived/pair_paths.json"),
-        &data.join("derived/cs_out/pair_paths.json"),
+        &data.join("baseline/national/pair_paths.json"),
+        &data.join("baseline/cs/pair_paths.json"),
     ]);
     // (name, densified points, exact graph nodes)
     let mut geoms: Vec<(String, Vec<[f64; 2]>, HashSet<u32>)> = Vec::new();

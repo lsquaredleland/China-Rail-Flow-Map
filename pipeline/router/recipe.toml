@@ -34,3 +34,12 @@ supplements = ["train-operating-days.json"]
 # in the run-time model (pipeline/router/README.md).
 [model]
 inner_reversal_penalty = 2.0
+
+# The baseline the router improves on (pipeline/router/README.md): the frozen
+# analyzer geometry committed under data/baseline (PROVENANCE.md there), one
+# part per analyzer run, national first (the first path record of a pair wins).
+# source = "none" routes every pair from scratch (a large map change).
+[baseline]
+source = "frozen"
+dir = "baseline"
+parts = ["national", "cs"]

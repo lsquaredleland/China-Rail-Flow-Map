@@ -1,0 +1,10 @@
+# Inputs the pack build (scripts/rebuild_pack.sh) reads that are not in git,
+# pinned by SHA-256 (docs/DECISIONS.md, 2026-12-13; docs/PIPELINE.md, "Inputs").
+# Format: "<sha256>  <path from the repo root>"; lines starting with # are notes.
+# The rebuild checks every line first and stops on "missing or changed input".
+#
+# The OSM rail extract (536,327,415 bytes): filtered by pipeline/filter from the
+# Geofabrik China extract downloaded 2026-10-22, data/osm/china-latest.osm.pbf,
+# sha256 6a0e0a2da24c43defb11bcfa0cbd1afb2fd2957e90bb824d890c804fb09c309a
+# (not read by the rebuild, so not checked).
+7c3b18609128c4aaa5b72004a6b273a72ded2d62bec53ccf7af2a51bb3316cb7  data/osm/china-rail.osm

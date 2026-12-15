@@ -66,7 +66,7 @@ shots *args: build
 shots-cmp a b *args:
     cd web && node tools/shots/cmp.mjs {{a}} {{b}} {{args}}
 
-# Rebuild the pack into <out> from the local inputs and audit it (docs/PIPELINE.md step 5).
+# Rebuild the pack into <out> (router, atlas, atlaspack) from the committed inputs plus data/INPUTS.sha256, and audit it (docs/PIPELINE.md step 5).
 pack-rebuild out:
     scripts/rebuild_pack.sh {{out}} --audit
 

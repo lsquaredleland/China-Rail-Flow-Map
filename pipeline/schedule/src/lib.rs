@@ -13,18 +13,21 @@
 //! - `clock`: clock strings, travel time and dwell over either stop shape;
 //! - `timetable`: the 12306 timetable deliverables ([`TimetableJson`]);
 //! - `export`: a train export with an operating calendar ([`TrainExport`]);
-//! - `select`: [`Spec`], the one place a run's source is chosen by name.
+//! - `select`: [`Spec`], the one place a run's source is chosen by name;
+//! - `input`: reading an input file stored plain or as `<name>.br`.
 //!
 //! A new source is a module with a `ScheduleSource` impl and one
 //! [`SourceKind`] variant (`select.rs`); nothing else changes.
 
 mod clock;
 mod export;
+mod input;
 mod select;
 mod timetable;
 
 pub use clock::{dwell, parse_hhmm, travel_time, StopTimes};
 pub use export::{ExportCounts, TrainExport};
+pub use input::{read_bytes, read_text, stored_path};
 pub use select::{SourceKind, Spec};
 pub use timetable::{read_deliverable, TimetableJson, DELIVERABLES};
 

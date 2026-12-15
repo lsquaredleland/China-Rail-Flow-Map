@@ -1,0 +1,130 @@
+{
+  "嘉兴": {
+    "clusters_chosen": [
+      {
+        "point": [
+          30.767,
+          120.76
+        ],
+        "trains": 6
+      }
+    ]
+  },
+  "尖山": {
+    "clusters_chosen": [
+      {
+        "point": [
+          28.24,
+          112.882
+        ],
+        "trains": 39
+      }
+    ]
+  },
+  "屏山": {
+    "clusters_chosen": [
+      {
+        "point": [
+          28.852,
+          104.358
+        ],
+        "trains": 5
+      }
+    ]
+  },
+  "山南": {
+    "clusters_chosen": [
+      {
+        "point": [
+          29.25,
+          91.756
+        ],
+        "trains": 2
+      }
+    ]
+  },
+  "平湖": {
+    "clusters_chosen": [
+      {
+        "point": [
+          22.695,
+          114.12
+        ],
+        "trains": 52
+      }
+    ]
+  },
+  "永庆": {
+    "clusters_chosen": [
+      {
+        "point": [
+          42.708,
+          128.237
+        ],
+        "trains": 6
+      }
+    ]
+  },
+  "海阳": {
+    "clusters_chosen": [
+      {
+        "point": [
+          36.717,
+          121.175
+        ],
+        "trains": 5
+      }
+    ]
+  },
+  "福山": {
+    "clusters_chosen": [
+      {
+        "point": [
+          37.484,
+          121.211
+        ],
+        "trains": 2
+      }
+    ]
+  },
+  "迎宾路": {
+    "clusters_chosen": [
+      {
+        "point": [
+          30.984,
+          103.64
+        ],
+        "trains": 3
+      }
+    ]
+  },
+  "长安": {
+    "clusters_chosen": [
+      {
+        "point": [
+          22.782,
+          113.759
+        ],
+        "trains": 68
+      }
+    ]
+  },
+  "阳江": {
+    "clusters_chosen": [
+      {
+        "point": [
+          21.864,
+          111.877
+        ],
+        "trains": 37
+      },
+      {
+        "point": [
+          21.813,
+          111.986
+        ],
+        "trains": 16
+      }
+    ]
+  }
+}

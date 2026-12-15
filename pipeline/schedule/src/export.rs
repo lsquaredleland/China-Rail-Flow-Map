@@ -21,7 +21,6 @@
 use crate::{Calendar, Calendars, Error, ListedStop, ListedTrain, Schedule, ScheduleSource};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// A train export plus its stop-list supplements.
@@ -75,7 +74,7 @@ struct RawTrain {
 }
 
 fn read(p: &Path) -> Result<RawFile, Error> {
-    let txt = fs::read_to_string(p).map_err(|e| Error(format!("read {}: {e}", p.display())))?;
+    let txt = crate::read_text(p)?;
     serde_json::from_str(&txt).map_err(|e| Error(format!("parse {}: {e}", p.display())))
 }
 
@@ -178,6 +177,7 @@ impl ScheduleSource for TrainExport {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn write(dir: &Path, name: &str, body: &str) -> PathBuf {
         let p = dir.join(name);

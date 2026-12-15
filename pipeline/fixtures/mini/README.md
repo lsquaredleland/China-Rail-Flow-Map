@@ -29,7 +29,7 @@ branch).
 - **Junction** at node 5: the branch to 丁城 leaves the main line there.
 - Node ids are what `e2e_mini.rs` keys on (`NORTH`, `SOUTH`).
 
-## Station data (`data/`, `output/`)
+## Station data (`data/`)
 
 The files the binaries read, in the layout of the real inputs:
 
@@ -38,8 +38,9 @@ The files the binaries read, in the layout of the real inputs:
 | `data/osm_stations.json` | `[lat, lon]` of each station, at its track node |
 | `data/city_en.json` | English names |
 | `data/leg_overrides.json` | none (`[]`) |
-| `data/derived/{,cs_out/}pair_{distances,paths}.json` | empty production baseline: every pair is routed from scratch |
-| `output/gtfs-2026-10-21/stops.txt` | header only, so atlas falls back to `osm_stations.json` |
+| `data/station_resolution.json`, `data/station_resolution_cs.json` | none (`{}`); the router fails when either is missing |
+| `data/baseline/{national,cs}/pair_{distances,paths}.json` | empty frozen baseline (the recipe's `[baseline]`): every pair is routed from scratch |
+| `data/gtfs-2026-10-21/stops.txt` | header only, so atlas falls back to `osm_stations.json` |
 
 ## The timetable (`output/`)
 

@@ -1,25 +1,27 @@
 # Station matching in the router (proposal, 2026-12-13)
 
-Status: **approved in part** (2026-12-13: commit the baseline and the timetable export; see DECISIONS). PRs 1 to 5 and 7 are byte-identical; 6 and 8 still need the owner. The first step toward retiring the older
+Status: **approved in part** (2026-12-13: commit the baseline and the timetable export; see DECISIONS). **PRs 1 and 2 done** (2026-12-14, byte-identical router outputs and pack). PRs 3 to 5 and 7 are byte-identical; 6 and 8 still need the owner. The first step toward retiring the older
 analyzer pipeline and toward a second country. Owner decisions are marked.
 
 ## Why
 
 The live pack build (`scripts/rebuild_pack.sh`: router, atlas, atlaspack, audit)
-still reads files only the older analyzer pipeline produced:
+still reads files only the older analyzer pipeline produced (where they were
+before PRs 1 and 2, and where they are now):
 
-| Artifact | Written by | Read by | In git |
+| Artifact | Written by | Read by | In git before PR 1 / now |
 |---|---|---|---|
-| `data/osm_stations.json` (16,113 names) | nothing in the tree (a pre-port snapshot) | router `china.rs`, atlas `inputs.rs` | yes |
-| `data/station_resolution.json` (30 names) | `analyze-rs` per-train picks | router | yes |
-| `data/derived/cs_out/station_resolution.json` (11 names) | `analyze-rs --out-dir cs_out` | router | **no** |
-| `gtfs-2026-10-21/stops.txt` (1,955 stops) | `osm_export` | atlas station points | **no** (staging) |
-| `derived/pair_distances.json`, `pair_paths.json` (+ `cs_out`) | `analyze-rs --route`, `chainfill`, `paths` | router baseline | **no** |
-| `data/leg_overrides.json` | `legclass` | atlas | yes |
+| `data/osm_stations.json` (16,113 names) | nothing in the tree (a pre-port snapshot) | router `china.rs`, atlas `inputs.rs` | yes / yes |
+| `data/station_resolution.json` (30 names) | `analyze-rs` per-train picks | router | yes / yes |
+| `data/derived/cs_out/station_resolution.json` (11 names) | `analyze-rs --out-dir cs_out` | router | **no** / yes: `data/station_resolution_cs.json` |
+| `gtfs-2026-10-21/stops.txt` (1,955 stops) | `osm_export` | atlas station points | **no** (staging) / yes: `data/gtfs-2026-10-21/stops.txt` |
+| `derived/pair_distances.json`, `pair_paths.json` (+ `cs_out`) | `analyze-rs --route`, `chainfill`, `paths` | router baseline | **no** / yes: `data/baseline/{national,cs}/*.json.br` |
+| `data/leg_overrides.json` | `legclass` | atlas | yes / yes |
 
-Two problems follow. A fresh clone cannot rebuild the pack, because three inputs
-are untracked; and `china.rs` skips a missing station-resolution file silently,
-so station points change without an error. Freezing today's files is not enough
+Two problems followed (both fixed by PRs 1 and 2). A fresh clone could not
+rebuild the pack, because three inputs were untracked; and `china.rs` skipped a
+missing station-resolution file silently, so station points changed without an
+error. Freezing today's files is not enough
 on its own either: the first new 12306 station would have no point.
 
 ## Design
@@ -55,10 +57,10 @@ not a China change.
 
 | # | PR | Proof | Merge |
 |---|---|---|---|
-| 1 | commit the untracked station inputs (`station_resolution_cs.json`, the GTFS stop points); a missing station file fails the router | router outputs, pack-cmp | byte-identical |
-| 2 | frozen baseline in `data/baseline/`, loader, provenance (owner approved 2026-12-13) | router outputs, pack-cmp | byte-identical |
+| 1 | **done** (2026-12-14): commit the untracked station inputs (`station_resolution_cs.json`, the GTFS stop points); a missing station file fails the router | router outputs, pack-cmp | byte-identical |
+| 2 | **done** (2026-12-14): frozen baseline in `data/baseline/`, loader, provenance, `[baseline] source = "frozen" \| "none"` (owner approved 2026-12-13); with it the timetable export (`data/timetables/`) and the inputs manifest (`data/INPUTS.sha256`) | router outputs, pack-cmp, fresh clone | byte-identical |
 | 3 | router writes `stations.json`; atlas reads it | pack-cmp, e2e_mini | byte-identical |
-| 4 | `StationSource` layers and `[stations]` / `[baseline]` config | router outputs, `--dump-config`, pack-cmp | byte-identical |
+| 4 | `StationSource` layers and `[stations]` config (`[baseline]` landed with PR 2) | router outputs, `--dump-config`, pack-cmp | byte-identical |
 | 5 | OSM station stream, matcher, `derive` layer (off), `stationdiff` | router outputs, fixture tests | byte-identical |
 | 6 | turn on `derive = "unknown"` (4 unknown names today) | secdiff, audit | **owner: data change** |
 | 7 | delete `analyze-rs` main, `chainfill`, `paths`, `legclass`, `osm_export`, `analyze/src/graph.rs` (about 4,740 lines; net about -4,200) | `just check`, pack-cmp | byte-identical, after 1 to 3 |
