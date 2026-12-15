@@ -1,3 +1,5 @@
+use anyhow::Context;
+use clap::Parser;
 use osmpbf::{Element, ElementReader};
 use rustc_hash::FxHashSet;
 use std::fs::File;
@@ -49,11 +51,22 @@ fn esc(s: &str) -> String {
     o
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // optional args: filter [input.pbf] [output.osm] (defaults: the consts)
-    let argv: Vec<String> = std::env::args().collect();
-    let input: String = argv.get(1).cloned().unwrap_or_else(|| INPUT.to_string());
-    let output: String = argv.get(2).cloned().unwrap_or_else(|| OUTPUT.to_string());
+/// Filter an OSM PBF down to its railway ways, rail relations and their
+/// nodes, written as OSM XML.
+#[derive(Parser)]
+#[command(name = "filter")]
+struct Args {
+    /// The source OSM PBF.
+    #[arg(default_value = INPUT)]
+    input: String,
+    /// The OSM XML to write.
+    #[arg(default_value = OUTPUT)]
+    output: String,
+}
+
+fn main() -> anyhow::Result<()> {
+    let Args { input, output } = Args::parse();
+    let reading = || format!("reading {input}");
     let t0 = Instant::now();
 
     // ---- Pass 1: ways -> kept ways + referenced node ids; relations -> kept rels ----
@@ -64,7 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut n_ways = 0u64;
     let mut n_rels = 0u64;
 
-    let reader = ElementReader::from_path(&input)?;
+    let reader = ElementReader::from_path(&input).with_context(reading)?;
     reader.for_each(|el| match el {
         Element::Way(w) => {
             if has_railway_tag(w.tags()) {
@@ -106,7 +119,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ---- Pass 2: resolve node ids for extra member ways ----
     let t1 = Instant::now();
     if !extra_ways.is_empty() {
-        let reader = ElementReader::from_path(&input)?;
+        let reader = ElementReader::from_path(&input).with_context(reading)?;
         reader.for_each(|el| {
             if let Element::Way(w) = el {
                 if extra_ways.contains(&w.id()) {
@@ -133,15 +146,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Pass 3: write filtered OSM XML ----
     let t3 = Instant::now();
-    let out = File::create(&output)?;
+    let writing = || format!("writing {output}");
+    let out = File::create(&output).with_context(writing)?;
     let mut w = BufWriter::new(out);
-    writeln!(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>")?;
-    writeln!(w, "<osm version=\"0.6\" generator=\"china-rail-filter\">")?;
+    writeln!(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>").with_context(writing)?;
+    writeln!(w, "<osm version=\"0.6\" generator=\"china-rail-filter\">").with_context(writing)?;
 
     let mut c_nodes = 0u64;
     let mut c_ways = 0u64;
     let mut c_rels = 0u64;
-    let reader = ElementReader::from_path(&input)?;
+    let reader = ElementReader::from_path(&input).with_context(reading)?;
     reader.for_each(|el| match el {
         Element::Node(n) => {
             let keep = node_ids.binary_search(&n.id()).is_ok() || has_railway_tag(n.tags());
@@ -236,8 +250,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     })?;
-    writeln!(w, "</osm>")?;
-    w.flush()?;
+    writeln!(w, "</osm>").with_context(writing)?;
+    w.flush().with_context(writing)?;
     println!(
         "pass3: wrote {} nodes, {} ways, {} relations ({:.1}s)",
         c_nodes,

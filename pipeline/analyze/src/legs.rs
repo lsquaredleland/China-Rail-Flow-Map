@@ -215,12 +215,15 @@ pub fn leg_paths_file(data_dir: &Path) -> PathBuf {
 /// Load ATLAS_LEG_PATHS (or default corridor-v3 leg_paths) into the override map and LEG_PATHS.
 /// Keyed by train_no; by public code only when train_no is absent
 /// (codes are reused across physical trains).
-pub fn load_leg_paths(map: &mut OverrideMap, data_dir: &Path) {
+pub fn load_leg_paths(map: &mut OverrideMap, data_dir: &Path) -> anyhow::Result<()> {
+    use anyhow::Context;
     let mut paths: LegPathMap = HashMap::new();
     let p_path = leg_paths_file(data_dir);
     if p_path.exists() {
-        let recs: Vec<LegPath> =
-            serde_json::from_str(&fs::read_to_string(&p_path).unwrap()).unwrap();
+        let txt = fs::read_to_string(&p_path)
+            .with_context(|| format!("reading the leg paths {}", p_path.display()))?;
+        let recs: Vec<LegPath> = serde_json::from_str(&txt)
+            .with_context(|| format!("parsing the leg paths {}", p_path.display()))?;
         println!("leg paths loaded: {} from {}", recs.len(), p_path.display());
         for r in recs {
             let key_id = if r.train_no.is_empty() {
@@ -233,6 +236,7 @@ pub fn load_leg_paths(map: &mut OverrideMap, data_dir: &Path) {
         }
     }
     LEG_PATHS.set(paths).ok();
+    Ok(())
 }
 
 /// The router path behind a via token, if it is one.

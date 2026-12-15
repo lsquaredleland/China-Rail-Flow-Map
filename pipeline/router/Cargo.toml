@@ -12,6 +12,8 @@ quick-xml.workspace = true
 rayon.workspace = true
 crfm-core.workspace = true
 crfm-schedule.workspace = true
+clap.workspace = true
+anyhow.workspace = true
 toml = { version = "1", default-features = false, features = ["parse", "serde", "display"] }
 
 [dev-dependencies]

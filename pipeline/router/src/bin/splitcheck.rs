@@ -6,14 +6,27 @@
 // alongside section carrying the flow; a split one has several whose
 // flows add up.
 // Usage: splitcheck --old <v1.json> --new <v1.json> [--city <zh>]
+use anyhow::{Context, Result};
+use clap::Parser;
 use corridor_router::graph::{hav, LatLon};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 
-fn argval(flag: &str) -> Option<String> {
-    let a: Vec<String> = std::env::args().collect();
-    a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+/// Is each origin's widest corridor drawn as one line, or split across
+/// parallel sections? Compares two v1 atlas builds.
+#[derive(Parser)]
+#[command(name = "splitcheck")]
+struct Args {
+    /// The old v1 atlas JSON.
+    #[arg(long, value_name = "V1_JSON")]
+    old: String,
+    /// The new v1 atlas JSON.
+    #[arg(long, value_name = "V1_JSON")]
+    new: String,
+    /// Only this origin (its Chinese name); prints it even when not split.
+    #[arg(long, value_name = "ZH")]
+    city: Option<String>,
 }
 
 fn decode(s: &str) -> Vec<[f64; 2]> {
@@ -94,8 +107,9 @@ struct Build {
     origins: HashMap<String, Vec<(usize, i64)>>,
 }
 
-fn load(path: &str) -> Build {
-    let v: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+fn load(path: &str) -> Result<Build> {
+    let txt = fs::read_to_string(path).with_context(|| format!("reading {path}"))?;
+    let v: Value = serde_json::from_str(&txt).with_context(|| format!("parsing {path}"))?;
     let sections = v["sections"]
         .as_array()
         .unwrap()
@@ -116,13 +130,14 @@ fn load(path: &str) -> Build {
             (o["zh"].as_str().unwrap().to_string(), flows)
         })
         .collect();
-    Build { sections, origins }
+    Ok(Build { sections, origins })
 }
 
-fn main() {
-    let old = load(&argval("--old").unwrap());
-    let new = load(&argval("--new").unwrap());
-    let only = argval("--city");
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let old = load(&args.old)?;
+    let new = load(&args.new)?;
+    let only = args.city;
     let mut cities: Vec<&String> = old.origins.keys().collect();
     cities.sort();
     let (mut split, mut total) = (0, 0);
@@ -157,4 +172,5 @@ fn main() {
         }
     }
     println!("origins whose widest corridor gained parallel sections: {split} / {total}");
+    Ok(())
 }

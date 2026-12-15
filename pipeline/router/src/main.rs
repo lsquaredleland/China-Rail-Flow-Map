@@ -19,13 +19,11 @@
 //   7. self-checks on stopping trains: hide the stop, ask the model
 //      which corridor the train took, compare with where it stopped.
 //
-// Usage: corridor-router [--data <dir>] [--files <dir>] [--osm <file>]
-//                        [--project <dir>] [--out <dir>]
-//                        [--limit <n pairs>] [--pair "A,B"] [--threads <n>]
-//                        [--station-fixes <station_resolution-format json>]
-//                        [--config <toml>] [--dump-config]
+// Usage: corridor-router --help (the flags are the `Args` below).
 //
 // This file only wires the stages together; see README.md for modules.
+use anyhow::{anyhow, ensure, Context};
+use clap::Parser;
 use corridor_router::baseline::Baseline;
 use corridor_router::config::Config;
 use corridor_router::graph::{self, Buffers, FineIndex, SnapIndex};
@@ -35,18 +33,51 @@ use corridor_router::{bridge, candidates, canon, china, evidence, infer, legs, o
 use rayon::prelude::*;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 
-fn argval(flag: &str) -> Option<String> {
-    let a: Vec<String> = env::args().collect();
-    a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
-}
-
-fn has_flag(flag: &str) -> bool {
-    env::args().any(|a| a == flag)
+/// Per-train corridor inference: route every train leg over the OSM rail
+/// graph and write per-leg paths for atlas (ATLAS_LEG_PATHS).
+///
+/// The model settings come from the defaults, then --config, then the
+/// CV3_* environment overrides (router/README.md).
+#[derive(Parser)]
+#[command(name = "corridor-router")]
+struct Args {
+    /// The data directory [default: CRFM_DATA_DIR, else ./data, else ../data].
+    #[arg(long, value_name = "DIR")]
+    data: Option<String>,
+    /// The timetable directory [default: CRFM_OUTPUT_DIR, else ./output, else ../output].
+    #[arg(long, value_name = "DIR")]
+    files: Option<String>,
+    /// The OSM rail extract [default: <data>/osm/china-rail.osm, else <project>/china-rail.osm].
+    #[arg(long, value_name = "FILE")]
+    osm: Option<String>,
+    /// The project directory (the OSM extract's fallback location).
+    #[arg(long, value_name = "DIR", default_value = ".")]
+    project: PathBuf,
+    /// Where to write the outputs.
+    #[arg(long, value_name = "DIR", default_value = "out")]
+    out: PathBuf,
+    /// Route only the first N station pairs.
+    #[arg(long, value_name = "N")]
+    limit: Option<usize>,
+    /// Route only this station pair, "A,B".
+    #[arg(long, value_name = "A,B")]
+    pair: Option<String>,
+    /// Worker threads [default: one per core].
+    #[arg(long, value_name = "N")]
+    threads: Option<usize>,
+    /// Station fixes (station_resolution format), applied last.
+    #[arg(long, value_name = "JSON")]
+    station_fixes: Option<PathBuf>,
+    /// The TOML config (router/recipe.toml is the shipped recipe).
+    #[arg(long, value_name = "TOML")]
+    config: Option<PathBuf>,
+    /// Print the effective config as TOML and exit.
+    #[arg(long)]
+    dump_config: bool,
 }
 
 struct Timer {
@@ -75,26 +106,26 @@ impl Timer {
     }
 }
 
-fn main() {
-    let cfg = Config::load(argval("--config").map(PathBuf::from).as_deref())
-        .unwrap_or_else(|e| panic!("config: {e}"));
-    if has_flag("--dump-config") {
+fn main() -> anyhow::Result<()> {
+    let args = Args::parse();
+    let cfg = Config::load(args.config.as_deref()).map_err(|e| anyhow!("config: {e}"))?;
+    if args.dump_config {
         print!("{}", cfg.to_toml());
-        return;
+        return Ok(());
     }
     let mc = &cfg.model;
 
     let mut timer = Timer::new();
-    let project = PathBuf::from(argval("--project").unwrap_or_else(|| ".".into()));
-    let data = china::data_dir(argval("--data"));
-    let files = china::files_dir(argval("--files"));
-    let out = PathBuf::from(argval("--out").unwrap_or_else(|| "out".into()));
-    fs::create_dir_all(&out).unwrap();
-    if let Some(n) = argval("--threads").and_then(|s| s.parse().ok()) {
+    let project = args.project;
+    let data = china::data_dir(args.data);
+    let files = china::files_dir(args.files);
+    let out = args.out;
+    fs::create_dir_all(&out).with_context(|| format!("creating {}", out.display()))?;
+    if let Some(n) = args.threads {
         rayon::ThreadPoolBuilder::new()
             .num_threads(n)
             .build_global()
-            .unwrap();
+            .context("starting the thread pool")?;
     }
 
     // ---- inputs: schedule (`[schedule]`), baseline, stations ----
@@ -102,7 +133,7 @@ fn main() {
         .schedule
         .open(&files)
         .and_then(|src| src.load())
-        .unwrap_or_else(|e| panic!("schedule: {e}"));
+        .map_err(|e| anyhow!("schedule: {e}"))?;
     println!("{}", listed.note);
     let trains = crfm_schedule::normalise(&listed.trains);
     drop(listed);
@@ -110,8 +141,7 @@ fn main() {
     let baseline: Baseline = china::load_baseline(&data, &cfg.baseline);
     // --station-fixes (station_resolution format) is applied last, so it
     // replaces the analyzer's chosen clusters for the names it lists.
-    let stations: Stations =
-        china::load_stations(&data, argval("--station-fixes").map(PathBuf::from));
+    let stations: Stations = china::load_stations(&data, args.station_fixes);
     let mut unknown: Vec<&str> = trains
         .iter()
         .flat_map(|t| t.stops.iter().map(|s| s.name.as_str()))
@@ -129,7 +159,12 @@ fn main() {
     ));
 
     // ---- network ----
-    let osm_path = china::osm_path(argval("--osm"), &data, &project);
+    let osm_path = china::osm_path(args.osm, &data, &project);
+    ensure!(
+        osm_path.is_file(),
+        "OSM extract {} not found",
+        osm_path.display()
+    );
     let mut g = graph::build(&osm_path, &cfg.network);
     let prod_segs: Vec<&Vec<u64>> = baseline
         .paths
@@ -148,17 +183,18 @@ fn main() {
 
     // ---- legs and pairs ----
     let legs = legs::legs_of(&trains);
-    let only_pair = argval("--pair").map(|s| {
-        let mut it = s.split(',').map(normalize_name);
-        let (a, b) = (it.next().unwrap(), it.next().unwrap());
-        legs::pair_key(&a, &b).0
-    });
+    let only_pair = match &args.pair {
+        Some(s) => {
+            let mut it = s.split(',').map(normalize_name);
+            let (Some(a), Some(b)) = (it.next(), it.next()) else {
+                anyhow::bail!("--pair {s:?}: expected two station names, \"A,B\"");
+            };
+            Some(legs::pair_key(&a, &b).0)
+        }
+        None => None,
+    };
     let pair_legs = legs::by_pair(&legs);
-    let keys = legs::route_keys(
-        &pair_legs,
-        only_pair.as_ref(),
-        argval("--limit").and_then(|s| s.parse::<usize>().ok()),
-    );
+    let keys = legs::route_keys(&pair_legs, only_pair.as_ref(), args.limit);
     let snaps_ok = |pt: [f64; 2]| !snapper.snap(&g, pt).is_empty();
     let (pairs, dup_pairs) =
         legs::pair_infos(&keys, &pair_legs, &legs, &baseline, &stations, &snaps_ok);
@@ -374,4 +410,5 @@ fn main() {
     );
     println!("validation: {}", validation.summary);
     println!("TOTAL {:.2}s", timer.t0.elapsed().as_secs_f64());
+    Ok(())
 }

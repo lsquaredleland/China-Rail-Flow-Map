@@ -12,28 +12,56 @@
 
 use std::collections::BTreeMap;
 use std::env;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use analyze_rs::atlas::corridor::{Corridor, LegCaches};
 use analyze_rs::atlas::ctx::{select_cities, Ctx};
 use analyze_rs::audit::chain_checks::*;
-use analyze_rs::audit::goldens::run_goldens_gate;
+use analyze_rs::audit::goldens::gate_goldens;
 use analyze_rs::audit::outbound::outbound_works;
 use analyze_rs::audit::pack_pass::audit_pack;
 use analyze_rs::audit::recount::{global_atomic_sections, Model};
 use analyze_rs::inputs;
+use anyhow::ensure;
+use clap::Parser;
 
-fn main() {
+/// Check a built pack against the goldens and recount the atlas's flows.
+///
+/// Set AUDIT_PACK_DIR to the pack directory to run the pack pass. The
+/// recipe's inputs come from the environment (CRFM_DATA_DIR,
+/// CRFM_OUTPUT_DIR, CRFM_OSM_PATH, ATLAS_*; docs/PIPELINE.md). Exits 1
+/// when a hard check or the goldens gate fails.
+#[derive(Parser)]
+#[command(name = "audit")]
+struct Args {
+    /// With AUDIT_PACK_DIR: gate the pack counters only and stop (skips
+    /// the full recount, so it needs no recipe inputs).
+    #[arg(long)]
+    pack_only: bool,
+    /// The goldens file.
+    #[arg(long, value_name = "PATH", default_value = "goldens.json")]
+    goldens: PathBuf,
+    /// Rewrite the goldens file with the current counters instead of gating.
+    #[arg(long)]
+    update_goldens: bool,
+}
+
+fn main() -> anyhow::Result<()> {
+    let args = Args::parse();
     let mut pack: Option<(bool, BTreeMap<String, i64>)> = None;
     if let Ok(dir) = env::var("AUDIT_PACK_DIR") {
+        ensure!(
+            Path::new(&dir).is_dir(),
+            "AUDIT_PACK_DIR={dir}: no such directory"
+        );
         let r = audit_pack(Path::new(&dir));
-        if env::args().any(|a| a == "--pack-only") {
-            let ok = r.0 & run_goldens_gate(&r.1, true);
+        if args.pack_only {
+            let ok = r.0 & gate_goldens(&args.goldens, &r.1, args.update_goldens, true);
             std::process::exit(if ok { 0 } else { 1 });
         }
         pack = Some(r);
     }
-    let inp = inputs::load();
+    let inp = inputs::load()?;
     let cx = Ctx::new(&inp);
     let selected = select_cities(&cx, false);
     let corr = Corridor::build(&cx);
@@ -56,7 +84,8 @@ fn main() {
     if let Some((ok, mut counters)) = pack {
         counters.insert("dropped_chains".into(), dropped_chains as i64);
         counters.insert("flow_lost".into(), dropped_flow as i64);
-        let ok = ok & run_goldens_gate(&counters, false);
+        let ok = ok & gate_goldens(&args.goldens, &counters, args.update_goldens, false);
         std::process::exit(if ok { 0 } else { 1 });
     }
+    Ok(())
 }

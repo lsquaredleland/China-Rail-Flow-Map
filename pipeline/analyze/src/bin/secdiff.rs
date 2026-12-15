@@ -10,15 +10,61 @@
 //        secdiff --packs <old_dir> <new_dir> [--top N]   (v2 packs, Markdown summary)
 use serde_json::Value;
 use std::collections::HashMap;
-use std::env;
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use analyze_rs::packdiff;
 use analyze_rs::polyline::decode_latlon;
+use anyhow::{ensure, Context, Result};
+use clap::Parser;
 
-fn argval(flag: &str) -> Option<String> {
-    let a: Vec<String> = env::args().collect();
-    a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+/// Section-level diff between two atlas builds: two v1 atlases (--old,
+/// --new) or two v2 packs (--packs, a Markdown summary).
+#[derive(Parser)]
+#[command(name = "secdiff")]
+struct Args {
+    /// The old v1 atlas JSON.
+    #[arg(long, value_name = "V1_JSON", required_unless_present = "packs")]
+    old: Option<String>,
+    /// The new v1 atlas JSON.
+    #[arg(long, value_name = "V1_JSON", required_unless_present = "packs")]
+    new: Option<String>,
+    /// Only this origin (its Chinese name).
+    #[arg(long, value_name = "ZH")]
+    city: Option<String>,
+    /// Show every origin's summary, not only the changed ones.
+    #[arg(long)]
+    all: bool,
+    /// Compare per-atomic-edge totals.
+    #[arg(long)]
+    edges: bool,
+    /// Compare the per-edge class columns (G D C S Z T K plain); implies --edges.
+    #[arg(long)]
+    classes: bool,
+    /// Compare two v2 pack directories instead and print a Markdown summary.
+    #[arg(
+        long,
+        num_args = 2,
+        value_names = ["OLD_DIR", "NEW_DIR"]
+    )]
+    packs: Option<Vec<PathBuf>>,
+    /// With --packs: how many changed sections to list.
+    #[arg(long, value_name = "N", default_value_t = 10)]
+    top: usize,
+}
+
+/// Read and parse a v1 atlas.
+fn read_atlas(path: &str) -> Result<Value> {
+    let txt = fs::read_to_string(path).with_context(|| format!("reading {path}"))?;
+    serde_json::from_str(&txt).with_context(|| format!("parsing {path}"))
+}
+
+/// A v1 atlas's top-level array `key`.
+fn top_array(v: &Value, key: &str, path: &str) -> Result<Vec<Value>> {
+    v.get(key)
+        .and_then(|v| v.as_array())
+        .cloned()
+        .with_context(|| format!("{path}: no `{key}` array (not a v1 atlas?)"))
 }
 
 fn station_name(table: &[Value], idx: i64) -> String {
@@ -167,61 +213,35 @@ fn edge_flows(sections: &[Value], o: &Value, field: &str) -> HashMap<EdgeKey, Ed
 
 /// `--packs <old_dir> <new_dir> [--top N]`: Markdown summary of two v2 pack
 /// directories (`.json.br` or `.json`), matched through section polylines.
-fn packs_main(args: &[String]) {
-    let i = args.iter().position(|a| a == "--packs").unwrap();
-    let (Some(old_dir), Some(new_dir)) = (args.get(i + 1), args.get(i + 2)) else {
-        eprintln!("usage: secdiff --packs <old_dir> <new_dir> [--top N]");
-        std::process::exit(2);
-    };
-    let top = argval("--top").and_then(|s| s.parse().ok()).unwrap_or(10);
-    let old = packdiff::load(std::path::Path::new(old_dir));
-    let new = packdiff::load(std::path::Path::new(new_dir));
+fn packs_main(old_dir: &Path, new_dir: &Path, top: usize) -> Result<()> {
+    for d in [old_dir, new_dir] {
+        ensure!(d.is_dir(), "pack directory {} not found", d.display());
+    }
+    let old = packdiff::load(old_dir);
+    let new = packdiff::load(new_dir);
     print!("{}", packdiff::render(&old, &new, top));
+    Ok(())
 }
 
-fn main() {
-    let args: Vec<String> = env::args().collect();
-    if args.iter().any(|a| a == "--packs") {
-        return packs_main(&args);
+fn main() -> Result<()> {
+    let args = Args::parse();
+    if let Some(dirs) = &args.packs {
+        return packs_main(&dirs[0], &dirs[1], args.top);
     }
-    let old_path = argval("--old").unwrap();
-    let new_path = argval("--new").unwrap();
-    let city_filter = argval("--city");
-    let show_all = env::args().any(|a| a == "--all");
-    let classes_mode = env::args().any(|a| a == "--classes");
-    let edges_mode = classes_mode || env::args().any(|a| a == "--edges");
-    let old: Value = serde_json::from_str(&fs::read_to_string(&old_path).unwrap()).unwrap();
-    let new: Value = serde_json::from_str(&fs::read_to_string(&new_path).unwrap()).unwrap();
-    let old_st = old
-        .get("station_table")
-        .and_then(|v| v.as_array())
-        .unwrap()
-        .clone();
-    let new_st = new
-        .get("station_table")
-        .and_then(|v| v.as_array())
-        .unwrap()
-        .clone();
-    let old_secs = old
-        .get("sections")
-        .and_then(|v| v.as_array())
-        .unwrap()
-        .clone();
-    let new_secs = new
-        .get("sections")
-        .and_then(|v| v.as_array())
-        .unwrap()
-        .clone();
-    let old_isecs = old
-        .get("in_sections")
-        .and_then(|v| v.as_array())
-        .unwrap()
-        .clone();
-    let new_isecs = new
-        .get("in_sections")
-        .and_then(|v| v.as_array())
-        .unwrap()
-        .clone();
+    // clap requires both without --packs
+    let (old_path, new_path) = (args.old.unwrap_or_default(), args.new.unwrap_or_default());
+    let city_filter = args.city;
+    let show_all = args.all;
+    let classes_mode = args.classes;
+    let edges_mode = classes_mode || args.edges;
+    let old = read_atlas(&old_path)?;
+    let new = read_atlas(&new_path)?;
+    let old_st = top_array(&old, "station_table", &old_path)?;
+    let new_st = top_array(&new, "station_table", &new_path)?;
+    let old_secs = top_array(&old, "sections", &old_path)?;
+    let new_secs = top_array(&new, "sections", &new_path)?;
+    let old_isecs = top_array(&old, "in_sections", &old_path)?;
+    let new_isecs = top_array(&new, "in_sections", &new_path)?;
     let old_o = origin_map(&old);
     let new_o = origin_map(&new);
     let mut cities: Vec<&String> = old_o.keys().collect();
@@ -342,7 +362,7 @@ fn main() {
             if classes_mode { "class edges" } else { "edges" },
             changed_total
         );
-        return;
+        return Ok(());
     }
     // section diffs per origin/direction
     for zh in &cities {
@@ -385,4 +405,5 @@ fn main() {
             }
         }
     }
+    Ok(())
 }

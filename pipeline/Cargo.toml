@@ -26,6 +26,10 @@ osmpbf = "0.3"
 sha2 = "0.11"
 # Brotli: the pack files, and the committed inputs stored as `<name>.br`.
 brotli = "9"
+# Command-line parsing (derive) and error reports in the programs' mains.
+# No colour: plain help and error text.
+clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions", "env"] }
+anyhow = "1.0"
 # Property-based tests (dev-dependency only).
 proptest = "1.12"
 # versions with the paths, so cargo deny does not count them as wildcards
