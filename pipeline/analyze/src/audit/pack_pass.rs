@@ -57,6 +57,7 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
         None => println!("AUDIT pack build: none (pack predates the provenance block)"),
     }
     let mut ok = check_formats(&shared, &out_map, &in_map, &out_t, &in_t);
+    ok &= check_split(&shared, &in_map, &load("atlas-v2-lengths.json"));
     ok &= check_columns(dir, &out_t, &in_t);
     ok &= check_city_points(&shared);
     ok &= check_train_classes(&shared, country);
@@ -87,7 +88,7 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
     let n = |v: &Value| arr(v).len() as i64;
     g.insert("origins".into(), n(&out_map["origins"]));
     g.insert("sections".into(), n(&shared["sections"]));
-    g.insert("in_sections".into(), n(&shared["in_sections"]));
+    g.insert("in_sections".into(), n(&in_map["in_sections"]));
     g.insert("schedules_trains".into(), n(&sch["schedules"]));
     // City close-ups (atlas `closeup_stations`): flagged stations and the cities they split.
     let close: Vec<Value> = arr(&shared["station_table"])

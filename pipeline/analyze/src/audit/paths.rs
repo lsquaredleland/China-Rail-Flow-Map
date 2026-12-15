@@ -28,7 +28,7 @@ pub struct PathStats {
 /// Oriented per-train path continuity outside chord legs, and monotone call
 /// cutoffs, over the out and in tables.
 pub fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
-    let (shared, out_map) = (&f.shared, &f.out_map);
+    let (shared, out_map, in_map) = (&f.shared, &f.out_map, &f.in_map);
     let (out_t, in_t) = (&f.out_t, &f.in_t);
 
     // O1: path entries >= the section count are throats (`throats[v - n]`),
@@ -36,11 +36,11 @@ pub fn check_paths_and_cutoffs(f: &PackFiles) -> PathStats {
     let throat_ends = throat_ends(shared);
     let (n_out, n_in) = (
         arr(&shared["sections"]).len(),
-        arr(&shared["in_sections"]).len(),
+        arr(&in_map["in_sections"]).len(),
     );
     let (mut out_ends, mut in_ends) = (
         section_ends(shared, "sections"),
-        section_ends(shared, "in_sections"),
+        section_ends(in_map, "in_sections"),
     );
     out_ends.extend(&throat_ends);
     in_ends.extend(&throat_ends);

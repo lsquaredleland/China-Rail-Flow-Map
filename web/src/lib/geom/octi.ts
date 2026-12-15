@@ -3,7 +3,7 @@
    a geometry twin of the shared pack: the same section, throat, station and
    city ids with schematic positions, so flows, paths, trains and tables are
    untouched. The client only swaps the arrays before decoding. */
-import type { NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../../types";
+import type { LengthsData, NationalTrainsPack, OutlineData, RawOrigin, RawSection, SharedData } from "../../types";
 import type { Geom } from "../skin";
 
 export const OCTI_URL = "assets/atlas-v2-octi.json";
@@ -35,7 +35,7 @@ export interface OctiPack {
   throats: string[];
   extra: string[];
   /** Cumulative track km at each point of each schematic section, throat and
-      extra piece (as the shared pack's `sec_cum`), measured on the schematic
+      extra piece (as the lengths pack's `sec_cum`), measured on the schematic
       points: the animation's distance space on this geometry. */
   sec_cum: number[][];
   thr_cum: number[][];
@@ -59,7 +59,9 @@ export interface OctiPack {
 }
 
 /** Throw a FmtError unless `o` was built from this shared pack: same format,
-    same build stamp, one entry per section, throat, station and city. */
+    same build stamp, one entry per section, throat, station and city. The
+    inbound sections and the lengths are checked as their files arrive
+    (applyOctiInSections, applyOctiLengths). */
 export function requireOcti(o: OctiPack, shared: SharedData, url: string = OCTI_URL): void {
   const build = (shared as SharedData & { build?: unknown }).build;
   const ok =
@@ -68,7 +70,6 @@ export function requireOcti(o: OctiPack, shared: SharedData, url: string = OCTI_
     JSON.stringify(o.build) === JSON.stringify(build) &&
     o.n_sec === shared.sections.length &&
     o.sections.length === o.n_sec &&
-    o.n_in === shared.in_sections.length &&
     o.in_sections.length === o.n_in &&
     o.n_thr === shared.throats.length &&
     o.throats.length === o.n_thr &&
@@ -83,25 +84,25 @@ export function requireOcti(o: OctiPack, shared: SharedData, url: string = OCTI_
     o.station_pt.length === o.n_station &&
     o.n_city === shared.city_table.length &&
     o.city_pt.length === o.n_city;
-  if (ok) return;
-  const err = new Error(`${url}: schematic layout does not match the shared pack; rebuild it (scripts/octi/build.sh)`);
+  if (!ok) stale(url, "the shared pack");
+}
+
+function stale(url: string, what: string): never {
+  const err = new Error(`${url}: schematic layout does not match ${what}; rebuild it (scripts/octi/build.sh)`);
   err.name = "FmtError";
   throw err;
 }
 
-/** A copy of `shared` drawn on the schematic: section, in-section, network
-    and throat geometry with their track lengths, station and city points
-    swapped; everything else (ids, lines, speeds, tables) shared with the
-    original. The schematic has no water leg (no ferry polylines). */
+/** A copy of `shared` drawn on the schematic: section, network and throat
+    geometry, station and city points swapped; everything else (ids, lines,
+    speeds, tables) shared with the original. The schematic has no water leg
+    (no ferry polylines). */
 export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
   return {
     ...shared,
     sections: shared.sections.map((s, i) => ({ ...s, g: o.sections[i] })),
-    in_sections: shared.in_sections.map((s, i) => ({ ...s, g: o.in_sections[i] })),
     network: o.network,
     throats: o.throats,
-    sec_cum: o.sec_cum,
-    thr_cum: o.thr_cum,
     ferry: { sections: [], in_sections: [], network: [] },
     station_table: shared.station_table.map((t, i) => {
       const p = o.station_pt[i];
@@ -109,6 +110,20 @@ export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
     }),
     city_table: shared.city_table.map((c, i) => ({ ...c, pt: o.city_pt[i] })),
   };
+}
+
+/** The in-map file's inbound sections on the schematic. Throws a FmtError
+    when the counts disagree. */
+export function applyOctiInSections(secs: RawSection[], o: OctiPack, url: string = OCTI_URL): RawSection[] {
+  if (secs.length !== o.n_in) stale(url, "the inbound sections");
+  return secs.map((s, i) => ({ ...s, g: o.in_sections[i] }));
+}
+
+/** The track lengths measured on the schematic (the lengths file's counts
+    must match it). Throws a FmtError when the counts disagree. */
+export function applyOctiLengths(l: LengthsData, o: OctiPack, url: string = OCTI_URL): LengthsData {
+  if (l.sec_cum.length !== o.n_sec || l.thr_cum.length !== o.n_thr) stale(url, "the track lengths");
+  return { ...l, sec_cum: o.sec_cum, thr_cum: o.thr_cum };
 }
 
 /** National trains with their extra throat pieces on the schematic. Throws

@@ -1,12 +1,21 @@
 // Loads the committed pack (web/public/assets/*.json.br) the way the app
-// does: brotli-decode, requireFmt, decodeFlows, expandOutTables, prepAtlas.
+// does: brotli-decode, requireFmt, decodeFlows, expandOutTables, prepAtlas,
+// then the in-map file's inbound sections and the lengths file merged in.
 // The assets are stored under their source names; bundle.mjs content-hashes
 // them only in dist/, so the tests read the source files directly.
 import { existsSync, readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { dirname, join } from "node:path";
-import { buildOrigin, decodeFlows, expandOutTables, prepAtlas, requireFmt } from "../src/lib";
-import type { OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
+import {
+  applyInSections,
+  applyLengths,
+  buildOrigin,
+  decodeFlows,
+  expandOutTables,
+  prepAtlas,
+  requireFmt,
+} from "../src/lib";
+import type { InMapData, LengthsData, OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
 
 export const ASSETS = join(import.meta.dir, "../public/assets");
 
@@ -19,18 +28,25 @@ function build() {
   const map = loadJson<OutMapData>("atlas-v2-out-map.json");
   const tablesRaw = loadJson<OutTablesPack>("atlas-v2-out-tables.json");
   const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
+  const inMap = loadJson<InMapData>("atlas-v2-in-map.json");
+  const lengths = loadJson<LengthsData>("atlas-v2-lengths.json");
   requireFmt(shared.fmt, "shared");
+  requireFmt(inMap.fmt, "in-map");
+  requireFmt(lengths.fmt, "lengths");
   requireFmt(map.fmt, "map");
   requireFmt(tablesRaw.fmt, "tables");
   for (const o of map.origins) decodeFlows(o.flows);
   const tables = expandOutTables(tablesRaw);
   const data = {
     ...shared,
+    in_sections: [],
     about: "",
     origins: map.origins.map((o: any, i: number) => ({ ...o, ...tables.origins[i] })),
   };
   const atlas = Object.assign(prepAtlas(data), { schedules });
-  return { shared, map, tablesRaw, tables, atlas };
+  applyInSections(atlas, inMap.in_sections);
+  applyLengths(atlas, lengths);
+  return { shared, map, tablesRaw, tables, atlas, inMap, lengths };
 }
 
 const NATIONAL_TRAINS = "atlas-v2-national-trains.json.br";

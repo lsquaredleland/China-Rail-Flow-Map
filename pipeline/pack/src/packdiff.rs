@@ -410,7 +410,16 @@ pub fn render(old: &Pack, new: &Pack, top_n: usize) -> String {
         );
     }
 
-    let (so, sn) = (old.j(FILES[0]), new.j(FILES[0]));
+    // `in_sections` moved from shared to the in-map file (2026-12-15): read
+    // them from either, so packs from both sides of the move compare.
+    let with_in = |p: &Pack| {
+        let mut v = p.j(FILES[0]).clone();
+        if v.get("in_sections").is_none() {
+            v["in_sections"] = p.j(FILES[3])["in_sections"].clone();
+        }
+        v
+    };
+    let (so, sn) = (&with_in(old), &with_in(new));
     if so["fmt"] != sn["fmt"] {
         let _ = writeln!(
             s,
@@ -656,6 +665,28 @@ mod tests {
             "{md}"
         );
         assert!(md.contains("0 added, 0 removed, 0 total changed"), "{md}");
+    }
+
+    #[test]
+    fn in_sections_compare_across_the_move_to_in_map() {
+        let mut a = mini(&["x"], &[(0, 3)], Value::Null, &[0]);
+        a.files.get_mut(FILES[0]).unwrap().json["in_sections"] = json!([{ "g": "x" }]);
+        let mut b = mini(&["x"], &[(0, 3)], Value::Null, &[0]);
+        b.files.get_mut(FILES[3]).unwrap().json["in_sections"] = json!([{ "g": "x" }]);
+        let shared = b
+            .files
+            .get_mut(FILES[0])
+            .unwrap()
+            .json
+            .as_object_mut()
+            .unwrap();
+        shared.shift_remove("in_sections");
+        let md = render(&a, &b, 5);
+        assert!(md.contains("| in_sections | 1 |"), "{md}");
+        assert!(
+            md.contains("Inbound train paths**: 1 -> 1 trains; 0 changed"),
+            "{md}"
+        );
     }
 
     #[test]

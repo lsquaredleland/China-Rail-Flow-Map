@@ -3,7 +3,7 @@
    have the lengths the format ties together, and `fmt` matches. No row is
    validated (the files are tens of MB). A failure throws a FmtError, the
    error the load path already reports as "rebuild the data pack". */
-import type { InMapData, OutMapData, SharedData } from "../../types";
+import type { InMapData, LengthsData, OutMapData, SharedData } from "../../types";
 import { requireFmt } from "../decode";
 import type { Columns } from "../decode";
 import { FLOW_CLASSES } from "../origin";
@@ -40,30 +40,19 @@ export function requirePackHeader<T>(d: unknown, url: string): asserts d is T {
   header(d, url);
 }
 
-const SHARED_TABLES = [
-  "city_table",
-  "station_table",
-  "train_table",
-  "sections",
-  "in_sections",
-  "network",
-  "throats",
-] as const;
+const SHARED_TABLES = ["city_table", "station_table", "train_table", "sections", "network", "throats"] as const;
+// Fields that moved out of shared (docs/PACK_FORMAT.md, first-paint split):
+// a shared file that still carries them is from an older pack.
+const MOVED_OUT = ["in_sections", "sec_cum", "thr_cum"] as const;
 
 /** Throw a FmtError unless `d` is an atlas-v2-shared.json: every table
-    present, track lengths for every section and throat, the ferry facts,
-    and the class buckets in the order the client labels them. */
+    present, none of the fields that moved to the in-map and lengths files,
+    the ferry facts, and the class buckets in the order the client labels them. */
 export function requireShared(d: unknown, url: string): asserts d is SharedData {
   const o = header(d, url);
   if (!arrays(o, SHARED_TABLES)) fail(url, `shared pack needs ${SHARED_TABLES.join(", ")}`);
-  const len = (k: string) => {
-    const v = o[k];
-    return Array.isArray(v) ? v.length : -1;
-  };
+  if (MOVED_OUT.some((k) => k in o)) fail(url, `shared pack from before the split (${MOVED_OUT.join(", ")} moved out)`);
   const ferry = o["ferry"];
-  const lengthsOk =
-    arrays(o, ["sec_cum", "thr_cum"]) && len("sec_cum") === len("sections") && len("thr_cum") === len("throats");
-  if (!lengthsOk) fail(url, "shared pack needs sec_cum and thr_cum, one per section and throat");
   if (!isObj(ferry) || !arrays(ferry, ["sections", "in_sections", "network"])) {
     fail(url, "shared pack needs ferry {sections, in_sections, network}");
   }
@@ -84,9 +73,26 @@ export function requireOutMap(d: unknown, url: string): asserts d is OutMapData 
   requireOrigins(header(d, url), ["dests", "flows", "chords", "crow_km"], url);
 }
 
-/** Throw a FmtError unless `d` is an atlas-v2-in-map.json. */
+/** Throw a FmtError unless `d` is an atlas-v2-in-map.json: the inbound
+    sections and every origin's inbound fields. */
 export function requireInMap(d: unknown, url: string): asserts d is InMapData {
-  requireOrigins(header(d, url), ["srcs", "in_flows", "in_crow_km"], url);
+  const o = header(d, url);
+  if (!arrays(o, ["in_sections"])) fail(url, "in-map pack needs in_sections");
+  requireOrigins(o, ["srcs", "in_flows", "in_crow_km"], url);
+}
+
+/** Throw a FmtError unless `d` is an atlas-v2-lengths.json: `sec_cum` and
+    `thr_cum` lists. Their counts are checked against the atlas once both
+    are in (requireLengthsFit). */
+export function requireLengths(d: unknown, url: string): asserts d is LengthsData {
+  if (!arrays(header(d, url), ["sec_cum", "thr_cum"])) fail(url, "lengths pack needs sec_cum and thr_cum");
+}
+
+/** Throw a FmtError unless `l` has one length list per section and throat. */
+export function requireLengthsFit(l: LengthsData, nSec: number, nThr: number, url: string): void {
+  if (l.sec_cum.length !== nSec || l.thr_cum.length !== nThr) {
+    fail(url, `lengths do not match the shared pack (${nSec} sections, ${nThr} throats)`);
+  }
 }
 
 /** Throw a FmtError unless `t` is the `pack` tables file ("out-tables" or

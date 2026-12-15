@@ -1,21 +1,22 @@
-import type { InMapData, OutMapData, SharedData } from "./types";
-import { decodeFlows, isSafetensors, readSafetensors, requireInMap, requireOutMap } from "./lib";
+import type { InMapData, LengthsData, OutMapData, SharedData } from "./types";
+import { decodeFlows, isSafetensors, readSafetensors, requireInMap, requireLengths, requireOutMap } from "./lib";
 import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
 import type { GeomAdapter, OctiPack } from "./lib/geom";
 import { pageSession } from "./session";
 
-// The v2 atlas dataset ships in five split files (same origin order
-// throughout): the shared tables and geometry, and per direction a map
-// file (identity, aggregates, flows) and a tables file (the per-train
-// rows). Loading is staged so the map paints before the table data
-// arrives:
-//   phase 1: shared + out-map in parallel (plus in-map when the
+// The v2 atlas dataset ships in split files (same origin order
+// throughout): the shared tables and geometry, the track lengths, and per
+// direction a map file (identity, aggregates, flows; in-map also the
+// inbound sections) and a tables file (the per-train rows). Loading is
+// staged so the map paints before the table data arrives:
+//   phase 1: shared + out-map + outline in parallel (plus in-map when the
 //     persisted direction is inbound): the map renders and is fully
 //     interactive on this data alone;
-//   phase 2: the active direction's tables file (with the schedules asset,
-//     O16, in parallel), fetched immediately
+//   phase 2: the active direction's tables file (out: with the schedules
+//     asset, O16, and the track lengths in parallel; the timeline and the
+//     animation need both), fetched immediately
 //     behind phase 1; the departures table and histograms fill in
 //     when it lands;
 //   phase 3: the other direction loads the same way on the first
@@ -40,11 +41,21 @@ export async function fetchOutMap(): Promise<OutMapData> {
   for (const o of d.origins) decodeFlows(o.flows);
   return d;
 }
+// The inbound sections follow the session's geometry, as shared does.
 export async function fetchInMap(): Promise<InMapData> {
-  const d = await fetchData(IN_MAP_URL);
+  const [d, geom] = await Promise.all([fetchData(IN_MAP_URL), loadGeom()]);
   requireInMap(d, IN_MAP_URL);
   for (const o of d.origins) decodeFlows(o.in_flows);
-  return d;
+  return { ...d, in_sections: geom.inSections(d.in_sections) };
+}
+
+// The track lengths (sec_cum / thr_cum): the 24h animation's distance
+// space, read only by the timeline and national trains, so not first paint.
+export const LENGTHS_URL = "assets/atlas-v2-lengths.json";
+export async function fetchLengths(): Promise<LengthsData> {
+  const [d, geom] = await Promise.all([fetchData(LENGTHS_URL), loadGeom()]);
+  requireLengths(d, LENGTHS_URL);
+  return geom.lengths(d);
 }
 
 export const SCHEDULES_URL = "assets/atlas-v2-schedules.json";

@@ -68,6 +68,8 @@ export type {
 } from "./skin";
 export {
   DATA_FMT,
+  applyInSections,
+  applyLengths,
   decodeFlat,
   decodeFlows,
   decodeSecs,
@@ -87,6 +89,8 @@ export type { Columns } from "./decode";
 export {
   requireInMap,
   requireInTables,
+  requireLengths,
+  requireLengthsFit,
   requireOutMap,
   requireOutTables,
   requirePackHeader,

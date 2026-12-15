@@ -80,8 +80,8 @@ pub fn poly_ends<'a>(polys: impl IntoIterator<Item = &'a str>) -> Vec<Ends> {
 }
 
 /// The end points of every section polyline (`g`) under `key`.
-pub fn section_ends(shared: &Value, key: &str) -> Vec<Ends> {
-    let secs = arr(&shared[key]);
+pub fn section_ends(file: &Value, key: &str) -> Vec<Ends> {
+    let secs = arr(&file[key]);
     poly_ends(secs.iter().map(|s| s["g"].as_str().unwrap()))
 }
 

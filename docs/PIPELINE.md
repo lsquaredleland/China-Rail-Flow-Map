@@ -128,7 +128,7 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 ```bash
 ./target/release/atlas        # → china-flow-atlas-data.json (v1 combined)
 ./target/release/atlaspack    # → the v2 pack + combined v2:
-#   atlas-v2-{shared,out-map,out-tables,in-map,in-tables,schedules}.json(.br)
+#   atlas-v2-{shared,out-map,out-tables,in-map,in-tables,lengths,schedules}.json(.br)
 #   atlas-v2-{out-tables,in-tables}.safetensors(.br)  (the tables as integer columns)
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
 #   china-flow-atlas-data-v2.json(.br)  (original section numbering)
@@ -137,7 +137,7 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 ```
 
 **Asset swap (deploying a rebuilt pack).** `web/public/assets/` carries only
-the `.json.br` files the web app fetches: `atlas-v2-{shared,out-map,out-tables,in-map,in-tables,schedules}.json.br`,
+the `.json.br` files the web app fetches: `atlas-v2-{shared,out-map,out-tables,in-map,in-tables,lengths,schedules}.json.br`,
 the national files `atlas-v2-{national,national-trains,national-entries}.json.br`
 (fetched only in national mode; shipped since 2026-10-25) and
 `china-outline.json.br`, plus `atlas-v2-{out-tables,in-tables}.safetensors.br`. Copy just those.
@@ -154,7 +154,7 @@ national files above, array rows, integer-minute times, geometry at 1e4. The out
 102 origin cities; the busiest is 广州 with 1,498 outbound trains/day, and the smallest in the
 file are 宜昌 174, 香港 110 and 拉萨 12. (The earlier 12306-era pack was a strict top-100 cut,
 #1 广州 1,201/day … #100 麻城 137/day.)
-- **Infrastructure (`atlas-v2-shared.json`)**: `sections` (4,519 HSR / 4,587 conv, current pack; 12306-era: 4,274 / 3,257) and `in_sections` (4,495 HSR / 4,560 conv; 12306-era: 4,146 / 3,116) carry `h: 1` when OSM ways have `highspeed=yes` or `maxspeed >= 200` km/h.
+- **Infrastructure (`atlas-v2-shared.json`; `in_sections` in `atlas-v2-in-map.json` since 2026-12-15, [`PACK_FORMAT.md`](PACK_FORMAT.md) "First-paint split")**: `sections` (4,519 HSR / 4,587 conv, current pack; 12306-era: 4,274 / 3,257) and `in_sections` (4,495 HSR / 4,560 conv; 12306-era: 4,146 / 3,116) carry `h: 1` when OSM ways have `highspeed=yes` or `maxspeed >= 200` km/h.
 - **Line names and speed limits (shared, since 2026-10-28)**: `lines` is a table of OSM line names `[name, name:en]` (`""` when OSM has no English name), in order of first use. A section's `l` lists the indices of the lines holding at least 20% of its named length, largest share first; its `v` is the OSM `maxspeed` (km/h) over most of its tagged length, omitted when under half of it is tagged. Both come from non-`service` rail ways (`osm::scan_ways`; `atlas/sections.rs` `chain_lines` / `chain_speed`). Current pack: 814 lines, 96% of sections named, 88% with a `v`. The client shows them on the section card, and the limit of the section under a moving train.
 - **8-Class Flow Breakdown (`out-map` / `in-map`)**: `flows` and `in_flows` rows pack `[sec_idx, total, g, d, c, s, z, t, k, plain]` (trailing zero counts stripped).
 - **National table (`atlas-v2-national.json`, P3.1; shipped since 2026-10-25)**: `{fmt, trains, total, by_class}`, arrays parallel to `sections`: distinct trains/day per section, every train counted once nationally, split into the same 8 classes. Format and rule: `atlaspack.rs` header and `docs/history/DECKGL_MIGRATION.md` (P3.1 as built).

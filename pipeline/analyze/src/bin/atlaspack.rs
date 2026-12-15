@@ -65,7 +65,8 @@
 //!   "long paths first": the longest path of each train (trains in first-seen
 //!   order, stable-sorted by descending length) lists its not-yet-seen
 //!   sections in path order, then every remaining section keeps its old
-//!   relative order. Throat ids are not renumbered. `sections` / `in_sections` in the shared file, the map
+//!   relative order. Throat ids are not renumbered. `sections` (shared file) /
+//!   `in_sections` (in-map file), the map
 //!   flows and all path ids use the new numbering (out and in independently).
 //!   Map flow rows (`flows`, `in_flows`) are sorted by section id and
 //!   delta-encoded: column 0 is the difference to the previous row's section
@@ -124,6 +125,10 @@
 //!   atlas-v2-out-tables.json, atlas-v2-in-map.json, atlas-v2-in-tables.json
 //!   (shared is shared). The four origin files partition the combined
 //!   origins exactly; the packer asserts the partition before writing.
+//!   The in-map file also carries the top-level `in_sections` (only the
+//!   inbound view draws them, so they stay out of first paint).
+//! - atlas-v2-lengths.json: the track lengths `sec_cum` / `thr_cum` (see
+//!   the geometry facts below), loaded behind first paint with the tables.
 //! - atlas-v2-out-tables.safetensors / atlas-v2-in-tables.safetensors: the
 //!   two tables files as integer columns (`crfm_pack::columns`, docs/PACK_FORMAT.md), asserted to decode back to
 //!   the JSON exactly. The client loads these; the JSON stays for the tools.
@@ -212,7 +217,8 @@
 //!
 //! Geometry facts (T2, `crfm_pack::facts`; the client reads them instead of
 //! deriving them, docs/PACK_FORMAT.md):
-//! - shared `sec_cum[s]` / `thr_cum[t]`: per section / throat, the
+//! - lengths `sec_cum[s]` / `thr_cum[t]` (`atlas-v2-lengths.json`, `{fmt,
+//!   sec_cum, thr_cum}`): per section / throat, the
 //!   cumulative track km at each of its points (one per point, the first 0),
 //!   on the points as the client decodes them; the animation's distance space.
 //! - shared `class_buckets`: the 8 class bucket names in index order
@@ -1021,8 +1027,9 @@ fn cum_lists(v: &Value) -> Value {
     json!(polys(v).into_iter().map(facts::cum_km).collect::<Vec<_>>())
 }
 
-/// The geometry facts of the packed shared file (see the header).
-fn add_geometry_facts(shared: &mut Value) {
+/// The geometry facts of the packed shared file (see the header). Returns
+/// the lengths file (`sec_cum`, `thr_cum`), which ships on its own.
+fn add_geometry_facts(shared: &mut Value) -> Value {
     let strait = China.ferry();
     let ferry = json!({
         "sections": strait.split(&polys(get(shared, "sections"))),
@@ -1034,8 +1041,7 @@ fn add_geometry_facts(shared: &mut Value) {
     let m = shared.as_object_mut().unwrap();
     m.insert("class_buckets".into(), json!(China.class_buckets()));
     m.insert("ferry".into(), ferry);
-    m.insert("sec_cum".into(), sec_cum);
-    m.insert("thr_cum".into(), thr_cum);
+    json!({ "fmt": DATA_FMT, "sec_cum": sec_cum, "thr_cum": thr_cum })
 }
 
 /// `[[city, km]]` (ascending city) for the cities of `rows` (positional
@@ -1265,7 +1271,13 @@ fn main() -> Result<()> {
     let national_entries = national_trains
         .as_ref()
         .map(|nt| pack_national_entries(&shared5, nt, get(&v1, "schedules")));
-    add_geometry_facts(&mut shared5);
+    let lengths = add_geometry_facts(&mut shared5);
+    // The inbound geometry rides in the in-map file (see the header).
+    let in_sections = shared5
+        .as_object_mut()
+        .unwrap()
+        .shift_remove("in_sections")
+        .unwrap();
     let (ip, _, ich, ilen) = pack_paths(&origins, &IN, n_trains, &perm_in);
     let map5 = |maps: &[Value], key: &str, perm: &[usize]| -> Vec<Value> {
         maps.iter()
@@ -1336,12 +1348,13 @@ fn main() -> Result<()> {
     ));
     by_name.push((
         "atlas-v2-in-map.json",
-        json!({ "fmt": DATA_FMT, "origins": in_map5 }),
+        json!({ "fmt": DATA_FMT, "in_sections": in_sections, "origins": in_map5 }),
     ));
     by_name.push((
         "atlas-v2-in-tables.json",
         json!({ "fmt": DATA_FMT, "paths": ip, "chords": ich, "origins": in_tables5 }),
     ));
+    by_name.push(("atlas-v2-lengths.json", lengths));
     by_name.push((
         "atlas-v2-schedules.json",
         json!({ "extra_stations": [], "schedules": get(&v1, "schedules") }),

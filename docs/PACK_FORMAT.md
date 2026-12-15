@@ -114,10 +114,10 @@ them fails its load guard with "rebuild the data pack". Written by
 
 | Field | File | Shape | Meaning |
 |---|---|---|---|
-| `sec_cum` | shared | `[n_sec][points]` f64 | Per section, the cumulative track km at each of its points (the first 0). The animation's distance space; a section's length is its last value. |
-| `thr_cum` | shared | `[n_thr][points]` f64 | The same per throat. |
+| `sec_cum` | lengths | `[n_sec][points]` f64 | Per section, the cumulative track km at each of its points (the first 0). The animation's distance space; a section's length is its last value. |
+| `thr_cum` | lengths | `[n_thr][points]` f64 | The same per throat. |
 | `extra_cum` | national trains | `[n_extra][points]` f64 | The same per extra piece. |
-| `ferry` | shared | `{sections, in_sections, network}`, each `[[index, k...]]` | The polylines of each list that are the Qiongzhou Strait ferry corridor, ascending; step `k` (point `k - 1` to point `k`) is the water leg. A corridor polyline without a water step has no `k`. |
+| `ferry` | shared | `{sections, in_sections, network}`, each `[[index, k...]]` | The polylines of each list that are the Qiongzhou Strait ferry corridor, ascending; step `k` (point `k - 1` to point `k`) is the water leg. A corridor polyline without a water step has no `k`. `in_sections` indexes the in-map file's `in_sections`. |
 | `crow_km` | out-map, per origin | `[[city, km]]` f64 km, ascending by city | For each city with a departure row whose `km` is not positive (unknown), the crow-flies km from the origin's `pt` to the city's `pt`: that row's distance for the distance filter and histogram. Usually empty. |
 | `in_crow_km` | in-map, per origin | `[[city, km]]` | The same for source cities of arrival rows, measured from the city to the origin. |
 
@@ -133,12 +133,49 @@ compares every value with the client's former derivation over the whole pack.
 
 The octi schematic asset ships its own `sec_cum` / `thr_cum` / `extra_cum`
 measured the same way on its schematic points (`docs/OCTI.md`); the client's
-octi adapter swaps them in with the geometry, and empty `ferry` facts.
+octi adapter swaps them in as each file arrives (the lengths file, the
+national trains), with empty `ferry` facts.
 
 **No `fmt` bump.** Every field is new and optional to older readers (no
 existing field changes meaning, no id or row moves), and a client that needs
 them checks for them at load, so a stale pack fails loudly instead of
 drawing wrong. `DATA_FMT` stays 6.
+
+## First-paint split (2026-12-15)
+
+Phase 1 (`web/src/data.ts`) loads shared, out-map and the outline. The two
+largest fields of shared that first paint never reads live elsewhere:
+
+| Field | File | Loaded |
+|---|---|---|
+| `sec_cum`, `thr_cum` | `atlas-v2-lengths.json` (`{fmt, sec_cum, thr_cum}`) | phase 2, in parallel with the out tables (which wait for it); also with the national trains. Only the 24h timeline, the animation and the isolated train read them, and all of those need the out tables or the national trains first. |
+| `in_sections` | `atlas-v2-in-map.json` (top level, next to `origins`) | with in-map: phase 1 when the persisted direction is inbound, else on the first flip. Only the inbound view (its flows, tooltips, arrival rows) reads them, and it also needs in-map. |
+
+Sizes (brotli, the 2026-12-15 pack): shared 1,409,464 -> 627,562 bytes, so
+phase 1 (shared + out-map + outline) 2,004,163 -> 1,222,261 bytes, still over
+M16's 1.1 MB (`docs/THIN_CLIENT.md`). The lengths file is 759,121 bytes. In-map
+grows 565,757 -> 812,066: 8,605 of the 9,054 inbound sections repeat an
+outbound polyline, so next to `sections` they cost only about 28 KB, but
+alone they compress to about 246 KB. Moving them saves first paint 28 KB and
+costs the inbound view about 218 KB; storing a repeated polyline as its
+section index would recover that.
+
+The values are byte-identical to what shared held (same section order, same
+numbers). `ferry.in_sections` stays in shared (a few rows). Guards: shared
+must not carry any of the three fields (`requireShared` refuses a shared
+file from before the split), in-map must carry `in_sections`, the lengths
+file needs both lists with one entry per section and throat
+(`requireLengths`, `requireLengthsFit`). The audit checks the same
+(`check_split`).
+
+**No `fmt` bump.** A bump would mark every file (both safetensors headers,
+the national files, the octi asset) as changed while only three files'
+content moves, and `secdiff --packs` skips its structural comparison across
+a format change, so the PR could not show that no flow, path or schedule
+moved. The guards already refuse a mismatch on both sides at load: an older
+client's `requireShared` fails on the missing `sec_cum` / `in_sections`, and
+this client's refuses a shared file that still carries them, before the map
+draws. `DATA_FMT` stays 6.
 
 ## Changing the layout
 

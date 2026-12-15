@@ -5,7 +5,7 @@
 
 /** One shared track section: encoded geometry plus optional HSR flag
     (v2 dropped the endpoint station indices). */
-interface RawSection {
+export interface RawSection {
   g: string; // Google-polyline-encoded track geometry, precision 1e4
   h?: number; // 1 for high-speed rail (HSR), omitted/0 for conventional rail
   l?: number[]; // OSM line names it runs on: indices into `lines`, largest share first
@@ -177,7 +177,6 @@ export interface SharedData {
   station_table: RawStation[];
   train_table: RawTrain[];
   sections: RawSection[];
-  in_sections: RawSection[];
   /** OSM line names `[name, name:en]` (en "" when OSM has none) that a
       section's `l` indexes. Absent in packs from before it existed. */
   lines?: [string, string][];
@@ -185,11 +184,8 @@ export interface SharedData {
   /** fmt 6 (O1): station-throat pieces, geometry only. Path entry `n + j`
       (n = that direction's section count) is throat j; never a flow. */
   throats: string[];
-  /** Per section / throat: cumulative track km at each point (first 0), the
-      animation's distance space. */
-  sec_cum: number[][];
-  thr_cum: number[][];
-  /** The ferry corridor polylines and their water legs. */
+  /** The ferry corridor polylines and their water legs (`in_sections`
+      indexes the in-map file's `in_sections`). */
   ferry: FerryFacts;
   /** The class bucket names in index order (`ci`, the flow rows' class
       columns); the client checks it equals FLOW_CLASSES at load. */
@@ -279,10 +275,22 @@ interface InMapOrigin {
   in_crow_km: [number, number][];
 }
 
-/** atlas-v2-in-map.json: origins parallel by index. */
+/** atlas-v2-in-map.json: origins parallel by index, and the inbound
+    sections their `in_flows` index (only the inbound view draws them, so
+    they stay out of first paint). */
 export interface InMapData {
   fmt: number;
+  in_sections: RawSection[];
   origins: InMapOrigin[];
+}
+
+/** atlas-v2-lengths.json: per section / throat, the cumulative track km at
+    each point (first 0), the animation's distance space. Loaded behind
+    first paint, with the out tables. */
+export interface LengthsData {
+  fmt: number;
+  sec_cum: number[][];
+  thr_cum: number[][];
 }
 
 /** One origin's entry in atlas-v2-in-tables.json (fmt 6): `arr_len` is
@@ -316,6 +324,8 @@ export interface InTablesData {
 
 export interface AtlasData extends Omit<SharedData, "about"> {
   about: string;
+  /** The in-map file's inbound sections: empty until it merges. */
+  in_sections: RawSection[];
   origins: RawOrigin[];
 }
 
@@ -329,7 +339,8 @@ export interface DecodedSet {
   /** Posted speed limit per polyline, km/h (the pack's `v`); 0 = untagged. */
   speed: Uint16Array;
   /** Cumulative track km at each point of each polyline, from the pack; null
-      for sets the animation never measures (backdrop, outline). */
+      for sets the animation never measures (backdrop, outline) and, for the
+      sections and throats, until the lengths file merges. */
   cum: Float64Array[] | null;
   /** Ferry corridor polylines: index -> water-leg steps (step k runs from
       point k - 1 to k), from the pack. */
@@ -356,6 +367,7 @@ export interface DecodedOutline {
 export interface DecodedAtlas {
   data: AtlasData;
   sec: DecodedSet;
+  /** The inbound sections: empty until the in-map file merges (applyInSections). */
   inSec: DecodedSet;
   net: DecodedSet;
   /** Station-throat geometry (O1): only the dot animation reads it. */

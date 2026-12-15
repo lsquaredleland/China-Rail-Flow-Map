@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034  # the variables are read by the scripts that source this file
 # Sourced by the octi scripts: paths and build parameters, no side effects beyond mkdir.
 # SRC = this directory (committed code); W = work dir (git-ignored: LOOM build, decoded packs,
-# octi outputs); S / NT = the decoded shared pack / national trains (see decode_packs).
+# octi outputs); S / NT / INMAP = the decoded shared pack / national trains / in-map (see decode_packs).
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$SRC/../.." && pwd)
 # default work dir: output/octi of the main checkout (shared by its worktrees)
@@ -21,14 +21,15 @@ PART=$SRC/partition.json   # the committed tile partition (partition.py)
 # octi's grid cell in web-mercator metres: one value, octi_geom.GRID_M
 GRID_M=$(python3 -I -c "import sys; sys.path.insert(0, sys.argv[1]); from octi_geom import GRID_M; print(GRID_M)" "$SRC")
 
-S=$W/shared.json; NT=$W/national-trains.json; OUTMAP=$W/out-map.json; OUTLINE=$W/china-outline.json
+S=$W/shared.json; NT=$W/national-trains.json; OUTMAP=$W/out-map.json; INMAP=$W/in-map.json; OUTLINE=$W/china-outline.json
 OCTI=${OCTI:-$W/build/octi}
 DETMALLOC=$W/detmalloc.dylib
 
 # Decode the checkout's packs into the work dir (called once per build by build.sh).
 decode_packs() {
   local pair f
-  for pair in "$S:atlas-v2-shared" "$NT:atlas-v2-national-trains" "$OUTMAP:atlas-v2-out-map" "$OUTLINE:china-outline"; do
+  for pair in "$S:atlas-v2-shared" "$NT:atlas-v2-national-trains" "$OUTMAP:atlas-v2-out-map" "$INMAP:atlas-v2-in-map" \
+    "$OUTLINE:china-outline"; do
     f=${pair%%:*}
     brotli -dc "$ROOT/web/public/assets/${pair#*:}.json.br" > "$f"
   done
