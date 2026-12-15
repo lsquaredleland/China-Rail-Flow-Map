@@ -10,7 +10,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 | `web/public/assets/` | The committed data pack (`atlas-v2-*.br`). **Generated**: never edit by hand. |
 | `pipeline/` | Rust workspace that builds the pack: `core` (shared helpers: polyline codec, coordinate types), `router` (OSM corridor routing), `schedule` (the schedule loaders the router and analyze share), `analyze` (atlas, atlaspack, audit), `filter`, `outline`. |
 | `scripts/` | `rebuild_pack.sh` (rebuild and audit the pack), `cmp_pack.mjs` (byte compare), `octi/` (offline schematic build). |
-| `data/` | Hand-curated inputs: gazetteers, station coordinates, overrides. |
+| `data/` | Committed inputs: gazetteers, station coordinates, overrides, the frozen router baseline (`baseline/`), the timetable export (`timetables/`, as `.br`); `INPUTS.sha256` pins the OSM extract, the one input not in git. |
 | `docs/` | Reference docs, decisions, history. |
 
 ## Commands
@@ -21,7 +21,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 |---|---|
 | `just check` | Everything CI's fast jobs run (no em dashes; scripts lint; Rust fmt, clippy, tests; web format, typecheck, lint, dead code, build, tests). **Run it before every push.** |
 | `just serve` | Build and serve the site on http://localhost:8766 with the production headers. |
-| `just pack-rebuild <dir>` then `just pack-cmp <dir>` | Rebuild the pack from the local inputs and prove it byte-identical to the committed one. |
+| `just pack-rebuild <dir>` then `just pack-cmp <dir>` | Rebuild the pack (router included) from the committed inputs plus the OSM extract, and prove it byte-identical to the committed one. |
 | `just shots` / `just shots-cmp a b` | Screenshot scenarios and pixel-compare them (the visual gate). |
 
 ## How changes land
@@ -61,6 +61,6 @@ Each rule has a reason; the decision behind it is in [`docs/DECISIONS.md`](docs/
 | `e2e_mini` (in `cargo test`) | The router, atlas, atlaspack and audit run on a synthetic fixture, deterministically, with pinned output hashes and the two owner rules ([`pipeline/fixtures/mini`](pipeline/fixtures/mini/README.md)) | CI `pipeline` |
 | `just pack-audit` | The committed pack passes the goldens (`pipeline/goldens.json`) | CI `pack-audit` |
 | `secdiff` | What a pack change does, section by section | CI `pack-diff`, posted on the PR |
-| `just pack-cmp` | A rebuilt pack is byte-identical | local (needs the OSM extract and the timetable export) |
+| `just pack-cmp` | A rebuilt pack is byte-identical | local (needs the OSM extract, `data/INPUTS.sha256`) |
 | `just shots` + `just shots-cmp` | Pixel-identical rendering | local (macOS GPU) |
 | `web/tests/geom.test.ts` | The octi asset matches the committed pack | CI `web` |

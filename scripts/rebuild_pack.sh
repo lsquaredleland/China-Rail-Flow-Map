@@ -3,7 +3,7 @@
 # Rebuilds the live pack into <out_dir> with the shipped recipe (docs/PIPELINE.md
 # step 5): corridor-router -> atlas -> atlaspack, then optionally the full audit
 # with the goldens. --audit-only re-audits a pack already in <out_dir> (copy
-# *.br there first).
+# *.br there first; it reads the router outputs in <out_dir>/router, or R=<dir>).
 # Inputs: the committed data/ (station tables, the frozen router baseline in
 # data/baseline, the timetable export in data/timetables, stored as *.br) plus
 # the inputs pinned in data/INPUTS.sha256 (the OSM extract), checked first.

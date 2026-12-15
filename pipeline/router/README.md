@@ -212,6 +212,21 @@ rules (`pipeline/schedule/src/export.rs` header):
 
 Atlas and audit read the same source through the same loader
 (`CRFM_SCHEDULE`, `pipeline/analyze/src/inputs.rs`).
+Any input file may be committed as `<name>.br`: the loaders read it when
+`<name>` is absent (`crfm_schedule::read_text`).
+
+## The baseline
+
+`[baseline]` picks the production geometry the router improves on:
+
+| `source` | Reads |
+|---|---|
+| `none` (default) | Nothing: every pair is routed from scratch (`filled` / `chord` decisions only). A new network starts here. |
+| `frozen` | Per entry of `parts`, in order: `<--data>/<dir>/<part>/pair_distances.json` and `pair_paths.json` (the analyzer's format, `china::load_baseline`). The first path record of a pair wins. |
+
+The recipe reads China's frozen baseline (`dir = "baseline"`, `parts =
+["national", "cs"]`; `data/baseline/PROVENANCE.md`). About 85,000 of
+98,000 legs are keyed to it, so `none` is a large map change on China.
 
 ```toml
 [schedule]
