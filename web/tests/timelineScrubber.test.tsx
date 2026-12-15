@@ -39,6 +39,29 @@ describe("TimelineScrubber", () => {
     expect(h).toContain('<button type="button" class="tb-tick-item at-end"');
   });
 
+  test("waiting for its trains: a loading line with its icon, the counters hidden; none once loaded", () => {
+    const bar = (waiting: boolean) =>
+      renderToStaticMarkup(
+        <TimelineScrubber
+          mapRef={{ current: null }}
+          style={mapStyle("paper", "light")}
+          direction="out"
+          waiting={waiting}
+          onCollapse={noop}
+        />,
+      );
+    const h = bar(true);
+    expect(h).toContain('aria-busy="true"');
+    expect(h).toContain('<div class="tb-loading" role="status"><span class="ld-icon" aria-hidden="true"></span>');
+    expect(h).toContain("Loading the trains…");
+    expect(h).toContain('<div class="tb-metrics-group" hidden="">');
+    const done = bar(false);
+    expect(done).not.toContain("tb-loading");
+    expect(done).not.toContain("ld-icon");
+    expect(done).not.toContain("aria-busy");
+    expect(done).toContain('<div class="tb-metrics-group">');
+  });
+
   test("origin inbound mode: BOARDED, ARRIVED, TOTAL labels, and Finish present", () => {
     const h = renderToStaticMarkup(
       <TimelineScrubber

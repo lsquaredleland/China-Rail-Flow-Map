@@ -8,6 +8,8 @@ import {
   readSafetensors,
   requireInMap,
   requireInTables,
+  requireLengths,
+  requireLengthsFit,
   requireOutMap,
   requireOutTables,
   requirePackHeader,
@@ -43,6 +45,8 @@ describe("pack guards", () => {
     expect(() => requireShared(p.shared, "shared")).not.toThrow();
     expect(() => requireOutMap(p.map, "out-map")).not.toThrow();
     expect(() => requireInMap(loadJson("atlas-v2-in-map.json"), "in-map")).not.toThrow();
+    expect(() => requireLengths(p.lengths, "lengths")).not.toThrow();
+    expect(() => requireLengthsFit(p.lengths, p.shared.sections.length, "lengths")).not.toThrow();
     expect(() => requireOutTables(cols("atlas-v2-out-tables.safetensors"), "out")).not.toThrow();
     expect(() => requireInTables(cols("atlas-v2-in-tables.safetensors"), "in")).not.toThrow();
     expect(() => requirePackHeader(p.tablesRaw, "tables")).not.toThrow();
@@ -60,11 +64,10 @@ describe("pack guards", () => {
     fmtError(() => requireShared(rest, "x"), /shared pack needs/);
   });
 
-  test("shared: rejects a stale pack without the geometry facts or the class order", () => {
+  test("shared: rejects a pack from before the split, or without the ferry facts or the class order", () => {
     const sh = pack().shared;
-    const { sec_cum: _, ...noCum } = sh;
-    fmtError(() => requireShared(noCum, "x"), /sec_cum and thr_cum/);
-    fmtError(() => requireShared({ ...sh, thr_cum: sh.thr_cum.slice(1) }, "x"), /sec_cum and thr_cum/);
+    for (const moved of ["throats", "sec_cum", "thr_cum"])
+      fmtError(() => requireShared({ ...sh, [moved]: [] }, "x"), /from before the split/);
     const { ferry: __, ...noFerry } = sh;
     fmtError(() => requireShared(noFerry, "x"), /ferry/);
     fmtError(() => requireShared({ ...sh, class_buckets: ["D", "G"] }, "x"), /class_buckets/);
@@ -81,6 +84,14 @@ describe("pack guards", () => {
     );
     fmtError(() => requireInMap({ fmt: 6, origins: [{ srcs: [], in_flows: [] }] }, "x"), /in_crow_km/);
     expect(() => requireInMap({ fmt: 6, origins: [{ srcs: [], in_flows: [], in_crow_km: [] }] }, "x")).not.toThrow();
+  });
+
+  test("lengths: reject a missing list, a throat without a length, or a section count that does not match", () => {
+    const l = pack().lengths;
+    fmtError(() => requireLengths({ fmt: 6, sec_cum: [], thr_cum: [] }, "x"), /needs throats, sec_cum and thr_cum/);
+    fmtError(() => requireLengths({ ...l, fmt: 5 }, "x"), /unsupported data format 5/);
+    fmtError(() => requireLengths({ ...l, thr_cum: l.thr_cum.slice(1) }, "x"), /one thr_cum per throat/);
+    fmtError(() => requireLengthsFit(l, l.sec_cum.length + 1, "x"), /do not match/);
   });
 
   test("tables: reject the other direction, a missing column and a short column", () => {

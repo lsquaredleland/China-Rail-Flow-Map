@@ -121,16 +121,23 @@ describe("atlas loader: staged load order", () => {
     expect(s.dataRev).toBe(1);
     // Phase 1 asks for shared, out-map and the outline; phase 2 goes out after it.
     const phase1 = ["atlas-v2-out-map.json", "atlas-v2-shared.json", "china-outline.json"];
-    const phase2 = ["atlas-v2-out-tables.safetensors", "atlas-v2-schedules.json"];
+    const phase2 = ["atlas-v2-lengths.json", "atlas-v2-out-tables.safetensors", "atlas-v2-schedules.json"];
     expect(net.log.slice(0, 3).sort()).toEqual(phase1);
     expect(net.log.slice(3).sort()).toEqual(phase2);
     await until(() => loader.get().outline !== null, "outline");
+    // The throats and track lengths merged with the out tables.
+    const at = s.atlas!;
+    expect(at.sec.cum?.length).toBe(at.sec.len.length);
+    expect(at.thr.len.length).toBeGreaterThan(0);
+    expect(at.thr.cum?.length).toBe(at.thr.len.length);
+    expect(at.data.throats.length).toBe(at.thr.len.length);
+    expect(at.data.origins[ready].deps?.length).toBeGreaterThan(0);
 
     // The first flip to inbound: its map file, then its tables behind it.
     loader.ensureInMap();
     expect(loader.get().inMapLoading).toBe(true);
     await until(() => loader.get().inTablesReady, "in tables");
-    expect(net.log.slice(5)).toEqual(["atlas-v2-in-map.json", "atlas-v2-in-tables.safetensors"]);
+    expect(net.log.slice(6)).toEqual(["atlas-v2-in-map.json", "atlas-v2-in-tables.safetensors"]);
     expect(loader.get().inMapLoading).toBe(false);
     expect(loader.get().dataRev).toBe(3);
 
@@ -138,7 +145,7 @@ describe("atlas loader: staged load order", () => {
     loader.ensureOutTables();
     loader.ensureInMap();
     await settle();
-    expect(net.log.length).toBe(7);
+    expect(net.log.length).toBe(8);
     expect(loader.get().dataRev).toBe(3);
     expect(net.log.some((f) => f.includes("national"))).toBe(false);
   });
@@ -152,8 +159,12 @@ describe("atlas loader: staged load order", () => {
     expect(net.log).toContain("atlas-v2-in-map.json");
     expect(net.log.indexOf("atlas-v2-in-tables.safetensors")).toBeGreaterThan(net.log.indexOf("atlas-v2-in-map.json"));
     expect(net.log).not.toContain("atlas-v2-out-tables.safetensors");
+    expect(net.log).not.toContain("atlas-v2-lengths.json");
     expect(loader.get().outTablesReady).toBe(false);
     expect(loader.get().dataRev).toBe(2);
+    const at = loader.get().atlas!;
+    expect(at.sec.cum).toBeNull();
+    expect(at.thr.len.length).toBe(0); // the throats wait for the lengths file
   });
 
   test("a staged file that beats the atlas merges in when phase 1 lands", async () => {
@@ -183,6 +194,21 @@ describe("atlas loader: retry and failures", () => {
     expect(net.log.filter((f) => f === "atlas-v2-national-index.json").length).toBe(2);
     expect(loader.get().nationalIndexFailed).toBe(false);
     expect(loader.get().nationalIndex).toBeNull();
+  });
+
+  test("a failed lengths fetch leaves the tables on their loading state; the next ensure loads both", async () => {
+    const { loader } = newLoader();
+    net.fail.add("atlas-v2-lengths.json");
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {} });
+    await until(() => loader.get().atlas !== null, "atlas");
+    await until(() => net.log.includes("atlas-v2-lengths.json"), "lengths fetch");
+    await settle();
+    expect(loader.get().outTablesReady).toBe(false);
+    expect(loader.get().loadError).toBeNull();
+    expect(loader.get().atlas!.sec.cum).toBeNull();
+    loader.ensureOutTables();
+    await until(() => loader.get().outTablesReady, "out tables");
+    expect(loader.get().atlas!.sec.cum).not.toBeNull();
   });
 
   test("a failed out-tables fetch leaves the map usable and the next ensure loads them", async () => {

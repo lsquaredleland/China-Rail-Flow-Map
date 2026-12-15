@@ -64,7 +64,7 @@ describe("pack decode", () => {
 
   test("path ids < sections.len() + throats.len()", () => {
     const p = pack();
-    const limit = p.shared.sections.length + p.shared.throats.length;
+    const limit = p.shared.sections.length + p.lengths.throats.length;
     let max = -1;
     for (const path of p.tablesRaw.paths as number[][]) for (const v of path) max = Math.max(max, v < 0 ? ~v : v);
     expect(max).toBeLessThan(limit);

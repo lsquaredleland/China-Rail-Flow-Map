@@ -6,9 +6,10 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
-import type { DecodedOutline, NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../src/types";
+import type { DecodedOutline, LengthsData, NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../src/types";
 import {
   applyOcti,
+  applyOctiLengths,
   applyOctiOrigins,
   applyOctiTrains,
   requireOcti,
@@ -22,6 +23,8 @@ const bytes = (f: string): Buffer => brotliDecompressSync(readFileSync(`public/a
 const load = <T>(f: string): T => JSON.parse(bytes(f).toString());
 const sha256 = (f: string): string => createHash("sha256").update(bytes(f)).digest("hex");
 const STALE = "stale schematic: rebuild with scripts/octi/build.sh";
+
+const LENGTHS: LengthsData = { fmt: 6, throats: ["_seK_gsR"], sec_cum: [[0, 1]], thr_cum: [[0, 2]] };
 
 function tiny(): { shared: SharedData; octi: OctiPack } {
   const shared = {
@@ -37,7 +40,6 @@ function tiny(): { shared: SharedData; octi: OctiPack } {
     in_sections: [{ g: "_seK_gsR", l: [0], v: 300 }],
     lines: [["L", "L"]],
     network: ["_seK_gsR"],
-    throats: ["_seK_gsR"],
   } as unknown as SharedData;
   const octi: OctiPack = {
     fmt: 6,
@@ -81,8 +83,10 @@ describe("geomOcti", () => {
     expect(REAL_GEOM.shared(shared)).toBe(shared);
     const t = { extra: ["E"] } as unknown as NationalTrainsPack;
     expect(REAL_GEOM.trains(t)).toBe(t);
+    expect(REAL_GEOM.lengths(LENGTHS)).toBe(LENGTHS);
     const g = octiGeom(octi);
     expect(g.shared(shared).sections[0].g).toBe("S");
+    expect(g.lengths(LENGTHS)).toEqual({ fmt: 6, throats: ["T"], sec_cum: [[0]], thr_cum: [[0]] });
     expect(g.trains(t).extra).toEqual(["X"]);
     expect(() => g.shared({ ...shared, build: { a: 2 } } as unknown as SharedData)).toThrow(/does not match/);
     const origins = [{ zh: "甲", pt: [0, 0] }] as unknown as RawOrigin[];
@@ -109,8 +113,6 @@ describe("geomOcti", () => {
     expect(s.sections[0]).toEqual({ ...shared.sections[0], g: "S" });
     expect(s.in_sections[0].g).toBe("I");
     expect(s.network).toEqual(["N1", "N2"]);
-    expect(s.throats).toEqual(["T"]);
-    expect([s.sec_cum, s.thr_cum]).toEqual([[[0]], [[0]]]); // the schematic's own lengths
     expect(s.ferry).toEqual({ sections: [], in_sections: [], network: [] }); // no water leg
     expect(s.station_table[0].pt).toEqual([100.5, 30.5]);
     expect(s.station_table[1]).toBe(shared.station_table[1]); // null: kept
@@ -119,6 +121,10 @@ describe("geomOcti", () => {
     const t = applyOctiTrains({ extra: ["x"] } as NationalTrainsPack, octi);
     expect(t.extra).toEqual(["X"]);
     expect(t.extra_cum).toEqual([[0]]);
+    // the lengths file: the schematic's throats and its own lengths
+    const l = applyOctiLengths(LENGTHS, octi);
+    expect([l.throats, l.sec_cum, l.thr_cum]).toEqual([["T"], [[0]], [[0]]]);
+    expect(LENGTHS.throats).toEqual(["_seK_gsR"]); // input untouched
   });
 
   test("applyOctiOrigins: origin i takes origin_pt[i]", () => {
@@ -135,6 +141,8 @@ describe("geomOcti", () => {
     expect(() => requireOcti({ ...octi, n_sec: 2 }, shared)).toThrow(/does not match/);
     expect(() => requireOcti({ ...octi, sec_cum: [] }, shared)).toThrow(/does not match/);
     expect(() => applyOctiTrains({ extra: [] } as unknown as NationalTrainsPack, octi)).toThrow(/national trains/);
+    expect(() => applyOctiLengths({ ...LENGTHS, throats: [] }, octi)).toThrow(/lengths file/);
+    expect(() => applyOctiLengths({ ...LENGTHS, sec_cum: [] }, octi)).toThrow(/lengths file/);
   });
 
   test("the shipped asset matches the shipped packs", () => {
@@ -150,6 +158,7 @@ describe("geomOcti", () => {
     expect(octi.outline?.lines.length, STALE).toBe(outline.lines.length);
     requireOcti(octi, shared);
     expect(applyOctiTrains(nat, octi).extra.length).toBe(nat.extra.length);
+    expect(applyOctiLengths(load<LengthsData>("atlas-v2-lengths"), octi).throats.length).toBe(octi.n_thr);
     // every section decodes to >= 2 points; most lie on octilinear legs
     let legs = 0,
       oct = 0;

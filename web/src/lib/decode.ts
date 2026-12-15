@@ -8,6 +8,7 @@ import type {
   DecodedSet,
   InTablesData,
   InTablesPack,
+  LengthsData,
   OutTablesData,
   OutTablesPack,
   OutlineData,
@@ -63,7 +64,7 @@ export function decodeSet(
   strings: string[],
   hsrFlags?: ArrayLike<number>,
   speeds?: ArrayLike<number | undefined>,
-  facts?: { cum?: number[][]; ferry?: number[][] },
+  facts?: { cum?: readonly ArrayLike<number>[]; ferry?: number[][] },
 ): DecodedSet {
   const flats = new Array<number[]>(strings.length);
   let total = 0;
@@ -126,13 +127,14 @@ export function flatBB(f: number[]): BBox {
   return { x0, y0, x1, y1 };
 }
 
-/** Decode the shared geometry once: sections, backdrop network, data extent. */
+/** Decode the shared geometry once: sections, backdrop network, data extent.
+    The throats and the track lengths merge later (applyLengths). */
 export function prepAtlas(data: AtlasData): DecodedAtlas {
   const sec = decodeSet(
     data.sections.map((s) => s.g),
     data.sections.map((s) => (s.h ? 1 : 0)),
     data.sections.map((s) => s.v),
-    { cum: data.sec_cum, ferry: data.ferry.sections },
+    { ferry: data.ferry.sections },
   );
   const inSec = decodeSet(
     data.in_sections.map((s) => s.g),
@@ -141,7 +143,7 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
     { ferry: data.ferry.in_sections },
   );
   const net = decodeSet(data.network, undefined, undefined, { ferry: data.ferry.network });
-  const thr = decodeSet(data.throats || [], undefined, undefined, { cum: data.thr_cum });
+  const thr = decodeSet(data.throats);
   const e = { lon0: 1e9, lat0: 1e9, lon1: -1e9, lat1: -1e9 };
   for (let i = 0; i < data.network.length; i++) {
     if (net.bb[i * 4] < e.lon0) e.lon0 = net.bb[i * 4];
@@ -161,6 +163,16 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
   e.lat0 -= 1.0;
   e.lat1 += 1.0;
   return { data, sec, inSec, net, thr, extent: e };
+}
+
+/** Merge the lengths file into the atlas, in place (idempotent): the
+    throats (with their lengths) and the sections' lengths. The caller has
+    checked the counts (requireLengthsFit). */
+export function applyLengths(at: Pick<DecodedAtlas, "data" | "sec" | "thr">, l: LengthsData): void {
+  if (at.sec.cum) return;
+  at.data.throats = l.throats;
+  at.thr = decodeSet(l.throats, undefined, undefined, { cum: l.thr_cum });
+  at.sec.cum = l.sec_cum.map((c) => Float64Array.from(c));
 }
 
 /** Decode the China + islands outline rings and Nine-dash line once. */

@@ -14,7 +14,7 @@ import { describe, expect, test } from "bun:test";
 import { decodeSet, expandInTables, haversineKm, isFerrySection, splitFerry } from "../src/lib";
 import { ARR, DEP } from "../src/lib/pack/columns";
 import { getSecGeometry } from "../src/lib/timeline";
-import { applyOcti, applyOctiTrains } from "../src/lib/geom/octi";
+import { applyOcti, applyOctiLengths, applyOctiTrains } from "../src/lib/geom/octi";
 import type { OctiPack } from "../src/lib/geom/octi";
 import type { DecodedSet, InMapData, InTablesPack, NationalTrainsPack, SharedData } from "../src/types";
 import { loadJson, nationalTrains, origin, pack } from "./fixture";
@@ -123,22 +123,23 @@ describe("track lengths", () => {
   });
 
   test("throats plus the national trains' extra pieces", () => {
-    const { atlas, shared } = pack();
+    const { atlas, lengths } = pack();
     const nt = nationalTrains().data as NationalTrainsPack;
     expect(nt.extra_cum.length).toBe(nt.extra.length);
-    const thr = decodeSet([...shared.throats, ...nt.extra], undefined, undefined, {
-      cum: [...shared.thr_cum, ...nt.extra_cum],
+    const thr = decodeSet([...lengths.throats, ...nt.extra], undefined, undefined, {
+      cum: [...lengths.thr_cum, ...nt.extra_cum],
     });
     expectLengths(`throats + extra (${nationalTrains().source})`, thr);
-    expect(atlas.thr.len.length).toBe(shared.throats.length);
+    expect(atlas.thr.len.length).toBe(lengths.throats.length);
   });
 
   test("the octi schematic's own lengths", () => {
-    const { shared } = pack();
+    const { shared, lengths } = pack();
     const octi = loadJson<OctiPack>("atlas-v2-octi.json");
     const s = applyOcti(shared, octi);
-    expectLengths("octi sections", decodeSet(polys(s.sections), undefined, undefined, { cum: s.sec_cum }));
-    expectLengths("octi throats", decodeSet(s.throats, undefined, undefined, { cum: s.thr_cum }));
+    const l = applyOctiLengths(lengths, octi);
+    expectLengths("octi sections", decodeSet(polys(s.sections), undefined, undefined, { cum: l.sec_cum }));
+    expectLengths("octi throats", decodeSet(l.throats, undefined, undefined, { cum: l.thr_cum }));
     const nt = applyOctiTrains(nationalTrains().data as NationalTrainsPack, octi);
     expectLengths("octi extra", decodeSet(nt.extra, undefined, undefined, { cum: nt.extra_cum }));
   });

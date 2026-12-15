@@ -49,7 +49,7 @@ export function buildNational(
   // Ids past the shared throats are the file's extra pieces: one throat set.
   const thr = out.extra?.length
     ? decodeSet([...(atlas.data.throats || []), ...out.extra], undefined, undefined, {
-        cum: [...atlas.data.thr_cum, ...(out.extra_cum ?? [])],
+        cum: [...(atlas.thr.cum ?? []), ...(out.extra_cum ?? [])],
       })
     : atlas.thr;
   const geo = { sec: atlas.sec, thr };

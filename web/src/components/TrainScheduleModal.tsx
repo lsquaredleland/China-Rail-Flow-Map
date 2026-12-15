@@ -7,6 +7,7 @@ import { badgeAndNumber, cardSummary, journeyTicks, nowBlock, type TrainVM } fro
 import { useCloseWithTimeline, useEscape, useLiveAnim, useScheduleModel, useStopWindow } from "./schedule/hooks";
 import { NowSection, OriginLine, ScheduleActions, ScheduleHeader } from "./schedule/Header";
 import { ModalShell } from "./schedule/ModalShell";
+import { LoadingIcon } from "./LoadingIcon";
 import { StopTable } from "./schedule/StopTable";
 
 interface Props {
@@ -154,8 +155,15 @@ export default function TrainScheduleModal({
 
       <div className="sg-scroll" ref={scrollRef} onScroll={updateWindow}>
         {!alignedStops ? (
-          <div className="tsm-empty">
-            {schedulesData ? "Schedule not available for this service." : "Loading the timetable…"}
+          <div className="tsm-empty" role={schedulesData ? undefined : "status"}>
+            {schedulesData ? (
+              "Schedule not available for this service."
+            ) : (
+              <>
+                <LoadingIcon />
+                Loading the timetable…
+              </>
+            )}
           </div>
         ) : (
           <StopTable

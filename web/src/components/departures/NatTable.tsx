@@ -2,6 +2,7 @@ import type { DistUnit, RawTrain } from "../../types";
 import { fmtClock, fmtDist, fmtTime } from "../../lib";
 import type { NatRow, NatSortKey } from "../../lib";
 import EmptyMessage from "./EmptyMessage";
+import { LoadingIcon } from "../LoadingIcon";
 import TrainCell from "./TrainCell";
 import { RunsLabel } from "./RunsCell";
 import { ariaSort, sortArrow } from "./sorting";
@@ -65,7 +66,8 @@ export default function NatTable({
           <tbody id="depBody">
             {!loaded ? (
               <tr>
-                <td colSpan={7} className="dep-empty">
+                <td colSpan={7} className="dep-empty" role="status">
+                  <LoadingIcon />
                   Loading the timetable…
                 </td>
               </tr>

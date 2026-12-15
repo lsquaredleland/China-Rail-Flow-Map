@@ -43,7 +43,8 @@ pub struct PackFiles {
 /// `continuity_gaps_*` and `chord_leg_rows` counters already gate.
 pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, i64>) {
     let load = |n: &str| -> Value { pack::read_json(dir, n) };
-    let shared = load("atlas-v2-shared.json");
+    let mut shared = load("atlas-v2-shared.json");
+    let lengths = load("atlas-v2-lengths.json");
     let out_map = load("atlas-v2-out-map.json");
     let in_map = load("atlas-v2-in-map.json");
     let (mut out_t, mut in_t) = (
@@ -57,6 +58,10 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
         None => println!("AUDIT pack build: none (pack predates the provenance block)"),
     }
     let mut ok = check_formats(&shared, &out_map, &in_map, &out_t, &in_t);
+    ok &= check_split(&shared, &lengths);
+    // The throats ship in the lengths file (first-paint split); the checks
+    // below read them with the rest of the shared geometry.
+    shared["throats"] = lengths["throats"].clone();
     ok &= check_columns(dir, &out_t, &in_t);
     ok &= check_city_points(&shared);
     ok &= check_train_classes(&shared, country);

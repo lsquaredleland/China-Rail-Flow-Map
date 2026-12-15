@@ -4,6 +4,7 @@ import type {
   DecodedOutline,
   InMapData,
   InTablesData,
+  LengthsData,
   NationalEntriesPack,
   NationalFlowsPack,
   NationalIndexPack,
@@ -16,12 +17,14 @@ import type {
   SharedData,
 } from "./types";
 import {
+  applyLengths,
   copyFields,
   expandInColumns,
   expandOutColumns,
   prepAtlas,
   prepOutline,
   requireInTables,
+  requireLengthsFit,
   requireNationalEntries,
   requireNationalFlows,
   requireNationalIndex,
@@ -33,6 +36,7 @@ import {
 import {
   aboutText,
   IN_TABLES_URL,
+  LENGTHS_URL,
   NATIONAL_ENTRIES_URL,
   NATIONAL_FLOWS_URL,
   NATIONAL_INDEX_URL,
@@ -44,6 +48,7 @@ import {
   fetchData,
   fetchInMap,
   fetchColumns,
+  fetchLengths,
   fetchOutMap,
   loadGeom,
 } from "./data";
@@ -165,17 +170,41 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     return schedulesPromise;
   };
 
+  // The throats and track lengths (lengths file): not part of first paint. Every
+  // reader of them (the out timeline, the national trains) loads them with
+  // its own file and merges them first, so no timeline is built without
+  // them. A failed fetch is retried by the next load that needs them.
+  let lengthsPromise: Promise<LengthsData> | null = null;
+  let lengthsData: LengthsData | null = null;
+  const loadLengths = () => {
+    if (!lengthsPromise) {
+      lengthsPromise = fetchLengths().then((d) => (lengthsData = d));
+      lengthsPromise.catch(() => {
+        lengthsPromise = null;
+      });
+    }
+    return lengthsPromise;
+  };
+  const fitLengths = (at: DecodedAtlas) => {
+    if (lengthsData) requireLengthsFit(lengthsData, at.sec.len.length, LENGTHS_URL);
+  };
+  const mergeLengths = (at: DecodedAtlas) => {
+    if (lengthsData) applyLengths(at, lengthsData);
+  };
+
   /* ---------- staged loads (phases 2 and 3) ---------- */
   const outTables = createResource<OutTablesData, DecodedAtlas>({
     fetch: () =>
-      Promise.all([fetchColumns(OUT_TABLES_URL), loadSchedules()]).then(([d, sched]) => {
+      Promise.all([fetchColumns(OUT_TABLES_URL), loadSchedules(), loadLengths()]).then(([d, sched]) => {
         requireOutTables(d, OUT_TABLES_URL);
         schedData = sched;
         if (sched) set({ schedulesData: sched });
         return expandOutColumns(d);
       }),
     context: atlas,
+    check: (_d, at) => fitLengths(at),
     onApply: (d, at) => {
+      mergeLengths(at);
       if (schedData) at.schedules = schedData.schedules;
       // copyFields keeps the tables' per-origin fields lazy (decode.ts).
       for (let i = 0; i < d.origins.length; i++) copyFields(at.data.origins[i], d.origins[i]);
@@ -184,6 +213,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     onLoaded: () => clearError(OUT_TABLES_URL),
     // A failed fetch leaves the table on its loading note, as on main.
     onError: failOnFmt,
+    onCheckFail: (err) => failLoad(err.message),
   });
   const inTables = createResource<InTablesData, DecodedAtlas>({
     fetch: () =>
@@ -282,23 +312,31 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   // checked against the atlas once both exist; the schedules time them.
   const nationalTrains = createResource<NationalTrainsData, DecodedAtlas>({
     fetch: () =>
-      Promise.all([fetchData(NATIONAL_TRAINS_URL), loadSchedules(), loadGeom()]).then(([raw, sched, geom]) => {
-        requirePackHeader<NationalTrainsPack>(raw, NATIONAL_TRAINS_URL);
-        const d = geom.trains(raw);
-        if (!sched) throw new Error(SCHEDULES_URL + ": not loaded");
-        set({ schedulesData: sched });
-        return { trains: d, schedules: sched.schedules };
-      }),
+      Promise.all([fetchData(NATIONAL_TRAINS_URL), loadSchedules(), loadGeom(), loadLengths()]).then(
+        ([raw, sched, geom]) => {
+          requirePackHeader<NationalTrainsPack>(raw, NATIONAL_TRAINS_URL);
+          const d = geom.trains(raw);
+          if (!sched) throw new Error(SCHEDULES_URL + ": not loaded");
+          set({ schedulesData: sched });
+          return { trains: d, schedules: sched.schedules };
+        },
+      ),
     context: atlas,
-    check: (d, at) =>
+    check: (d, at) => {
+      fitLengths(at);
+      // The throats arrive with the lengths file, merged in onApply.
       requireNationalTrains(
         d.trains,
         at.sec.len.length,
-        at.thr.len.length,
+        lengthsData?.throats.length ?? at.thr.len.length,
         at.data.train_table.length,
         NATIONAL_TRAINS_URL,
-      ),
-    onApply: (d) => set({ nationalTrains: d }),
+      );
+    },
+    onApply: (d, at) => {
+      mergeLengths(at);
+      set({ nationalTrains: d });
+    },
     onStart: () => set({ nationalTrainsFailed: false }),
     onLoaded: () => clearError(NATIONAL_TRAINS_URL),
     // Only a wrong format blocks the map; a failed fetch leaves the
@@ -360,6 +398,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
         geom.origins(outMap.origins, shared);
         const data: AtlasData = {
           ...shared,
+          throats: [], // the lengths file's, merged with it
           about: aboutText(shared),
           origins: outMap.origins,
         };

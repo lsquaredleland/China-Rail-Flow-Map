@@ -114,8 +114,8 @@ them fails its load guard with "rebuild the data pack". Written by
 
 | Field | File | Shape | Meaning |
 |---|---|---|---|
-| `sec_cum` | shared | `[n_sec][points]` f64 | Per section, the cumulative track km at each of its points (the first 0). The animation's distance space; a section's length is its last value. |
-| `thr_cum` | shared | `[n_thr][points]` f64 | The same per throat. |
+| `sec_cum` | lengths | `[n_sec][points]` f64 | Per section, the cumulative track km at each of its points (the first 0). The animation's distance space; a section's length is its last value. |
+| `thr_cum` | lengths | `[n_thr][points]` f64 | The same per throat. |
 | `extra_cum` | national trains | `[n_extra][points]` f64 | The same per extra piece. |
 | `ferry` | shared | `{sections, in_sections, network}`, each `[[index, k...]]` | The polylines of each list that are the Qiongzhou Strait ferry corridor, ascending; step `k` (point `k - 1` to point `k`) is the water leg. A corridor polyline without a water step has no `k`. |
 | `crow_km` | out-map, per origin | `[[city, km]]` f64 km, ascending by city | For each city with a departure row whose `km` is not positive (unknown), the crow-flies km from the origin's `pt` to the city's `pt`: that row's distance for the distance filter and histogram. Usually empty. |
@@ -133,12 +133,48 @@ compares every value with the client's former derivation over the whole pack.
 
 The octi schematic asset ships its own `sec_cum` / `thr_cum` / `extra_cum`
 measured the same way on its schematic points (`docs/OCTI.md`); the client's
-octi adapter swaps them in with the geometry, and empty `ferry` facts.
+octi adapter swaps them in as each file arrives (the lengths file, the
+national trains), with empty `ferry` facts.
 
 **No `fmt` bump.** Every field is new and optional to older readers (no
 existing field changes meaning, no id or row moves), and a client that needs
 them checks for them at load, so a stale pack fails loudly instead of
 drawing wrong. `DATA_FMT` stays 6.
+
+## First-paint split (2026-12-15)
+
+Phase 1 (`web/src/data.ts`) loads shared, out-map and the outline. What only
+the animation reads lives in its own file:
+
+| Field | File | Loaded |
+|---|---|---|
+| `throats`, `sec_cum`, `thr_cum` | `atlas-v2-lengths.json` (`{fmt, throats, sec_cum, thr_cum}`) | phase 2, in parallel with the out tables (which wait for it); also with the national trains. Only the 24h timeline, the animation and the isolated train read them, and all of those need the out tables or the national trains first. Until it merges, the atlas has no throats and no lengths (`applyLengths`). |
+
+The values are byte-identical to what shared held. Guards: shared must not
+carry any of the three fields (`requireShared` refuses a shared file from
+before the split); the lengths file needs all three, one `thr_cum` per throat
+(`requireLengths`) and one `sec_cum` per section (`requireLengthsFit`). The
+audit checks the same (`check_split`). The octi asset's throats and lengths
+swap in when the lengths file arrives (`applyOctiLengths`).
+
+Sizes (brotli, the 2026-12-15 pack): shared 1,409,464 -> 571,315 bytes, so
+phase 1 (shared + out-map + outline) 2,004,163 -> 1,166,014 bytes. The
+lengths file is 845,519 bytes.
+
+`in_sections` stays in shared. Moving it to in-map was tried (plan A) and
+reverted: 8,605 of the 9,054 inbound sections repeat an outbound polyline,
+so next to `sections` they cost about 28 KB of brotli, but alone in in-map
+about 246 KB. The move saved first paint 28 KB and cost the inbound view
+218 KB.
+
+**No `fmt` bump.** A bump would mark every file (both safetensors headers,
+the national files, the octi asset) as changed while only two files'
+content moves, and `secdiff --packs` skips its structural comparison across
+a format change, so the PR could not show that no flow, path or schedule
+moved. The guards already refuse a mismatch on both sides at load: an older
+client's `requireShared` fails on the missing `throats` / `sec_cum`, and this
+client's refuses a shared file that still carries them, before the map
+draws. `DATA_FMT` stays 6.
 
 ## Changing the layout
 

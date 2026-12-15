@@ -182,13 +182,6 @@ export interface SharedData {
       section's `l` indexes. Absent in packs from before it existed. */
   lines?: [string, string][];
   network: string[]; // encoded backdrop polylines
-  /** fmt 6 (O1): station-throat pieces, geometry only. Path entry `n + j`
-      (n = that direction's section count) is throat j; never a flow. */
-  throats: string[];
-  /** Per section / throat: cumulative track km at each point (first 0), the
-      animation's distance space. */
-  sec_cum: number[][];
-  thr_cum: number[][];
   /** The ferry corridor polylines and their water legs. */
   ferry: FerryFacts;
   /** The class bucket names in index order (`ci`, the flow rows' class
@@ -285,6 +278,19 @@ export interface InMapData {
   origins: InMapOrigin[];
 }
 
+/** atlas-v2-lengths.json: what only the animation reads, loaded behind
+    first paint with the out tables (and the national trains). */
+export interface LengthsData {
+  fmt: number;
+  /** fmt 6 (O1): station-throat pieces, geometry only. Path entry `n + j`
+      (n = that direction's section count) is throat j; never a flow. */
+  throats: string[];
+  /** Per section / throat: cumulative track km at each point (first 0), the
+      animation's distance space. */
+  sec_cum: number[][];
+  thr_cum: number[][];
+}
+
 /** One origin's entry in atlas-v2-in-tables.json (fmt 6): `arr_len` is
     the length of each arr row's prefix of its train's full path. */
 interface InTablesPackOrigin {
@@ -316,6 +322,8 @@ export interface InTablesData {
 
 export interface AtlasData extends Omit<SharedData, "about"> {
   about: string;
+  /** The lengths file's station throats: empty until it merges (applyLengths). */
+  throats: string[];
   origins: RawOrigin[];
 }
 
@@ -329,7 +337,8 @@ export interface DecodedSet {
   /** Posted speed limit per polyline, km/h (the pack's `v`); 0 = untagged. */
   speed: Uint16Array;
   /** Cumulative track km at each point of each polyline, from the pack; null
-      for sets the animation never measures (backdrop, outline). */
+      for sets the animation never measures (backdrop, outline) and, for the
+      sections and throats, until the lengths file merges. */
   cum: Float64Array[] | null;
   /** Ferry corridor polylines: index -> water-leg steps (step k runs from
       point k - 1 to k), from the pack. */
@@ -358,7 +367,8 @@ export interface DecodedAtlas {
   sec: DecodedSet;
   inSec: DecodedSet;
   net: DecodedSet;
-  /** Station-throat geometry (O1): only the dot animation reads it. */
+  /** Station-throat geometry (O1): only the dot animation reads it. Empty
+      until the lengths file merges (applyLengths). */
   thr: DecodedSet;
   extent: Extent;
   /** schedules[t] once the schedules asset has loaded (station-level dwells). */

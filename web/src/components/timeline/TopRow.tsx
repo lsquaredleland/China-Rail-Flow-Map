@@ -2,6 +2,7 @@
 // speed, Finish and collapse. The clock, badge and counters are written by
 // the animation ticks through `dom` (their rendered text is the initial state).
 import SpeedSelect from "../SpeedSelect";
+import { LoadingIcon } from "../LoadingIcon";
 import type { Direction } from "../../types";
 import type { TimelineDom } from "./dom";
 
@@ -10,6 +11,8 @@ interface TopRowProps {
   isPlaying: boolean;
   isNational: boolean;
   direction: Direction;
+  /** The trains are still loading: a loading line instead of the counters. */
+  waiting: boolean;
   speed: number;
   onTogglePlay: () => void;
   onSetSpeed: (s: number) => void;
@@ -22,7 +25,13 @@ export function TimelineTopRow(p: TopRowProps) {
   return (
     <div className="tb-row">
       <TopLeft dom={p.dom} isPlaying={p.isPlaying} onTogglePlay={p.onTogglePlay} />
-      <TopMetrics dom={p.dom} isNational={p.isNational} direction={p.direction} />
+      {p.waiting && (
+        <div className="tb-loading" role="status">
+          <LoadingIcon />
+          Loading the trains…
+        </div>
+      )}
+      <TopMetrics dom={p.dom} isNational={p.isNational} direction={p.direction} hidden={p.waiting} />
       <TopRight speed={p.speed} onSetSpeed={p.onSetSpeed} onFinish={p.onFinish} onCollapse={p.onCollapse} />
     </div>
   );
@@ -69,9 +78,11 @@ function TopLeft({ dom, isPlaying, onTogglePlay }: { dom: TimelineDom; isPlaying
 }
 
 /* Center: Departed / Arrived / Total columnar stats */
-function TopMetrics({ dom, isNational, direction }: { dom: TimelineDom; isNational: boolean; direction: Direction }) {
+function TopMetrics(p: { dom: TimelineDom; isNational: boolean; direction: Direction; hidden: boolean }) {
+  const { dom, isNational, direction } = p;
+  // Kept mounted while hidden: the animation ticks write into its refs.
   return (
-    <div className="tb-metrics-group">
+    <div className="tb-metrics-group" hidden={p.hidden}>
       <div className="tb-metric-col">
         <span ref={dom.departed} className="tb-metric-val is-accent">
           0
