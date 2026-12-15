@@ -9,9 +9,13 @@ the schedule's running times. The recipe command and its inputs are in
 corridor-router --data ../data --files <timetable dir> \
     --out <dir> --station-fixes ../data/station_fixes.json \
     [--osm <extract.osm>] [--config <router.toml>] [--threads <n>] \
-    [--pair "A,B"] [--limit <n pairs>]
+    [--pair "A,B"] [--limit <n pairs>] [--project <dir>]
 corridor-router --dump-config        # print the effective config as TOML
+corridor-router --help               # every flag, its default and meaning
 ```
+
+A missing input (config, schedule, OSM extract) or a bad flag value stops
+the run with an error that names it, instead of a panic.
 
 ## Modules
 

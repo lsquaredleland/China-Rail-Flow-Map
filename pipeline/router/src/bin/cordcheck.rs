@@ -3,7 +3,10 @@
 // OSM track (nodes, line names) each lies on, and which station-pair
 // geometries (production pair_paths, router leg paths) feed it.
 // Usage: cordcheck --atlas <v1.json> --origin <zh> --at <lon,lat>
-//                  [--radius <km>] [--project <dir>] [--legs <leg_paths.json>]
+//                  [--radius <km>] [--project <dir>] [--data <dir>] [--osm <file>]
+//                  [--legs <leg_paths.json>]
+use anyhow::{anyhow, ensure, Context, Result};
+use clap::Parser;
 use corridor_router::china;
 use corridor_router::config::NetworkConfig;
 use corridor_router::graph::{self, hav, FineIndex, Graph, LatLon};
@@ -12,9 +15,42 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
-fn argval(flag: &str) -> Option<String> {
-    let a: Vec<String> = std::env::args().collect();
-    a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+/// Explain a "cord inside a cord": one origin's outbound atlas sections
+/// near a point, how far apart they run, which OSM track each lies on and
+/// which station-pair geometries feed it.
+#[derive(Parser)]
+#[command(name = "cordcheck")]
+struct Args {
+    /// The v1 atlas JSON.
+    #[arg(long, value_name = "V1_JSON")]
+    atlas: PathBuf,
+    /// The origin (its Chinese name).
+    #[arg(long, value_name = "ZH")]
+    origin: String,
+    /// The point to look at, "lon,lat".
+    #[arg(long, value_name = "LON,LAT", allow_hyphen_values = true)]
+    at: String,
+    /// Search radius around the point, km.
+    #[arg(long, value_name = "KM", default_value_t = 0.5)]
+    radius: f64,
+    /// The project directory (the OSM extract's fallback location).
+    #[arg(long, value_name = "DIR", default_value = ".")]
+    project: PathBuf,
+    /// The data directory [default: CRFM_DATA_DIR, else ./data, else ../data].
+    #[arg(long, value_name = "DIR")]
+    data: Option<PathBuf>,
+    /// The OSM rail extract [default: <data>/osm/china-rail.osm, else <project>/china-rail.osm].
+    #[arg(long, value_name = "FILE")]
+    osm: Option<PathBuf>,
+    /// Router leg paths (leg_paths.json) to list as well.
+    #[arg(long, value_name = "JSON")]
+    legs: Option<PathBuf>,
+}
+
+/// Read and parse a JSON input, naming the file on failure.
+fn read_json(path: &std::path::Path) -> Result<Value> {
+    let txt = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    serde_json::from_str(&txt).with_context(|| format!("parsing {}", path.display()))
 }
 
 fn decode(s: &str) -> Vec<[f64; 2]> {
@@ -92,32 +128,30 @@ fn covered(a: &[[f64; 2]], b: &[[f64; 2]], km: f64) -> f64 {
     n as f64 / a.len().max(1) as f64
 }
 
-fn main() {
-    let atlas: Value =
-        serde_json::from_str(&fs::read_to_string(argval("--atlas").unwrap()).unwrap()).unwrap();
-    let origin = argval("--origin").unwrap();
-    let at: Vec<f64> = argval("--at")
-        .unwrap()
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let atlas = read_json(&args.atlas)?;
+    let origin = args.origin;
+    let at: Vec<f64> = args
+        .at
         .split(',')
-        .map(|x| x.parse().unwrap())
-        .collect();
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()
+        .filter(|v: &Vec<f64>| v.len() == 2)
+        .ok_or_else(|| anyhow!("--at {:?}: expected \"lon,lat\"", args.at))?;
     let at = [at[1], at[0]];
-    let radius: f64 = argval("--radius")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0.5);
-    let project = PathBuf::from(argval("--project").unwrap_or_else(|| ".".into()));
-    let data = argval("--data").map_or_else(
-        || {
-            if let Ok(d) = std::env::var("CRFM_DATA_DIR") {
-                PathBuf::from(d)
-            } else if PathBuf::from("data").exists() {
-                PathBuf::from("data")
-            } else {
-                PathBuf::from("../data")
-            }
-        },
-        PathBuf::from,
-    );
+    let radius = args.radius;
+    let project = args.project;
+    let data = args.data.unwrap_or_else(|| {
+        if let Ok(d) = std::env::var("CRFM_DATA_DIR") {
+            PathBuf::from(d)
+        } else if PathBuf::from("data").exists() {
+            PathBuf::from("data")
+        } else {
+            PathBuf::from("../data")
+        }
+    });
 
     let st = atlas["station_table"].as_array().unwrap();
     let sname = |i: &Value| -> String {
@@ -133,7 +167,7 @@ fn main() {
         .unwrap()
         .iter()
         .find(|o| o["zh"] == origin.as_str())
-        .expect("origin");
+        .with_context(|| format!("origin {origin} not in {}", args.atlas.display()))?;
     let mut near: Vec<(usize, i64, Vec<[f64; 2]>)> = Vec::new();
     for f in o["flows"].as_array().unwrap() {
         let (si, n) = (f[0].as_u64().unwrap() as usize, f[1].as_i64().unwrap());
@@ -170,15 +204,17 @@ fn main() {
     }
 
     // ---- which OSM track: nearest graph nodes + line names ----
-    let osm_path = argval("--osm").map_or_else(
-        || {
-            if data.join("osm/china-rail.osm").exists() {
-                data.join("osm/china-rail.osm")
-            } else {
-                project.join("china-rail.osm")
-            }
-        },
-        PathBuf::from,
+    let osm_path = args.osm.unwrap_or_else(|| {
+        if data.join("osm/china-rail.osm").exists() {
+            data.join("osm/china-rail.osm")
+        } else {
+            project.join("china-rail.osm")
+        }
+    });
+    ensure!(
+        osm_path.is_file(),
+        "OSM extract {} not found",
+        osm_path.display()
     );
     let g: Graph = graph::build(&osm_path, &NetworkConfig::default());
     let fine = FineIndex::new(&g);
@@ -253,8 +289,8 @@ fn main() {
             ));
         }
     }
-    if let Some(lp) = argval("--legs") {
-        let v: Value = serde_json::from_str(&fs::read_to_string(lp).unwrap()).unwrap();
+    if let Some(lp) = &args.legs {
+        let v = read_json(lp)?;
         let mut seen: HashSet<String> = HashSet::new();
         for r in v.as_array().unwrap() {
             let id = r["id"].as_str().unwrap().to_string();
@@ -343,4 +379,5 @@ fn main() {
             println!("      {n}");
         }
     }
+    Ok(())
 }
