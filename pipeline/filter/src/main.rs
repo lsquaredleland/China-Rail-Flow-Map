@@ -105,6 +105,7 @@ fn main() -> anyhow::Result<()> {
         _ => {}
     })?;
     // remove already-kept ways from the extra set
+    #[expect(clippy::iter_over_hash_type, reason = "removes from a set")]
     for id in &kept_ways {
         extra_ways.remove(id);
     }

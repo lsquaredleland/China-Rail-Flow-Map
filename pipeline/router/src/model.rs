@@ -279,6 +279,10 @@ const SHAPE_NEAR_KM: f64 = 0.15;
 const SHAPE_CELL: f64 = 400.0; // 1/400 degree, ~0.28 km
 
 impl Shape {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees to shape grid cells; coordinates are small"
+    )]
     pub fn of(g: &Graph, k: &Cand) -> Shape {
         let mut samples = Vec::new();
         let mut grid: std::collections::HashMap<(i32, i32), Vec<[f64; 2]>> = Default::default();
@@ -302,6 +306,10 @@ impl Shape {
     }
 
     /// Whether any node of this path lies within `km` of `p`.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "quantises degrees and a small radius to shape grid cells"
+    )]
     pub fn near(&self, p: [f64; 2], km: f64) -> bool {
         let r = (km * SHAPE_CELL / 111.0).ceil() as i32 + 1;
         let (cx, cy) = ((p[0] * SHAPE_CELL) as i32, (p[1] * SHAPE_CELL) as i32);
@@ -319,6 +327,11 @@ impl Shape {
     }
 
     /// Share of this path lying within 150 m of `other` (0..=1).
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "quantises degrees to shape grid cells; sample counts are small"
+    )]
     pub fn covered_by(&self, other: &Shape) -> f64 {
         if self.samples.is_empty() {
             return 0.0;
@@ -356,6 +369,12 @@ pub struct Calibration {
     med_logpdf: [f64; NCLASS],
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "the index is rounded from 0..=len-1 times q in 0..=1, so it is a valid index"
+)]
 fn quantile(sorted: &[f64], q: f64) -> f64 {
     if sorted.is_empty() {
         return 0.0;
@@ -367,6 +386,13 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
 impl Calibration {
     /// Fit from (class, x) samples; classes with < `min_n` samples borrow
     /// the pooled distribution.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        reason = "grid indices are clamped to the grid and checked against its bounds; sample counts are far below 2^52"
+    )]
     pub fn fit(samples: &[(usize, f64)], min_n: usize) -> Calibration {
         let mut per: Vec<Vec<f64>> = vec![Vec::new(); NCLASS];
         for &(c, x) in samples {
@@ -429,6 +455,11 @@ impl Calibration {
         cal
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the index is clamped to the grid"
+    )]
     fn grid_logpdf(&self, c: usize, x: f64) -> f64 {
         let i = ((x.clamp(GRID_LO, GRID_HI) - GRID_LO) / GRID_STEP).round() as usize;
         self.logpdf[c][i.min(self.logpdf[c].len() - 1)]
@@ -605,6 +636,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::cast_possible_truncation, reason = "a tiny test node count")]
     fn inner_reversals_count_turn_backs_not_curves_or_spikes() {
         // 0.001 deg lat ~ 0.111 km; north 1.1 km on one track, then back
         // south 1.1 km on the parallel one (other nodes)

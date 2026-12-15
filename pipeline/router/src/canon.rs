@@ -88,6 +88,7 @@ fn production_gap_free(cands: &[Cand]) -> Option<usize> {
 /// longer one. Against the fast edge, not the median, so ordinary spread
 /// and speed-tag error on the path are no evidence either. None when some
 /// leg's class cannot use `k`.
+#[expect(clippy::cast_precision_loss, reason = "a leg count is far below 2^52")]
 fn mean_error(k: &Cand, legs: &[LegTime], ratio: &[f64; NCLASS], mc: &ModelConfig) -> Option<f64> {
     let mut sum = 0.0;
     for l in legs {

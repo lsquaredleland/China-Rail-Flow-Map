@@ -118,6 +118,10 @@ pub fn principal_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
         }
     }
     let mut city_pt: HashMap<String, [f64; 2]> = HashMap::new(); // [lat, lon]
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "each pass writes only its own city's entry, from its own sorted station list"
+    )]
     for (cty, sts) in &city_stations {
         let mut ordered: Vec<(&String, &(u64, usize))> = sts.iter().collect();
         ordered.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.1 .1.cmp(&b.1 .1)));

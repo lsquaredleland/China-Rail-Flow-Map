@@ -79,6 +79,7 @@ pub fn city_recounts(m: &Model, edge_to_chain: &EdgeToChain) -> Vec<CityRecount>
                     .iter()
                     .filter_map(|e| edge_to_chain.get(e).copied())
                     .collect();
+                #[expect(clippy::iter_over_hash_type, reason = "integer counts per chain")]
                 for ch in hit {
                     *recount.entry(ch).or_insert(0) += 1;
                 }
@@ -99,6 +100,7 @@ pub fn audit_dedup_recount(m: &Model, recounts: &[CityRecount]) {
         let mut diffs = 0usize;
         let mut maxd = 0i64;
         let keys: HashSet<usize> = r.sig_flow.keys().chain(r.recount.keys()).copied().collect();
+        #[expect(clippy::iter_over_hash_type, reason = "integer count and maximum")]
         for ch in keys {
             let a = r.sig_flow.get(&ch).copied().unwrap_or(0) as i64;
             let b = r.recount.get(&ch).copied().unwrap_or(0) as i64;

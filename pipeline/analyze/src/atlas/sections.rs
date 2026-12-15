@@ -150,6 +150,10 @@ fn count_edges<'a>(
         for (k, (cidx, _, legs)) in train_leg_keys.iter().enumerate() {
             let eset = flows::train_edges(legs, seqs_of, coords, |p| near_station(station_grid, p));
             let mark = chains::train_mark(ci, k);
+            #[expect(
+                clippy::iter_over_hash_type,
+                reason = "integer counts and a wrapping (commutative) sum per edge"
+            )]
             for e in eset {
                 let m = edge_trains.entry(e).or_insert(0);
                 *m = m.wrapping_add(mark);
@@ -171,6 +175,10 @@ fn count_edges<'a>(
 
 /// Turn the section chains into `AtlasSection`s (interning their endpoint
 /// stations) and the per-city packed flow rows.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a section's train count is far below 2^32"
+)]
 fn build_sections(
     cx: &Ctx,
     ways: &osm::WayClasses,
@@ -240,6 +248,7 @@ fn build_sections(
     }
     // edges per section (row_path's partial re-coverage, national heads)
     let mut sec_edges = vec![0usize; sections.len()];
+    #[expect(clippy::iter_over_hash_type, reason = "integer counts per section")]
     for &(s, rev) in edge_dir_to_sec.values() {
         sec_edges[s] += usize::from(!rev);
     }
@@ -331,7 +340,9 @@ mod tests {
 
     /// Nodes 1..=4 along the equator, 0.01 degrees (about 1.1 km) apart.
     fn line_ways() -> (osm::WayClasses, HashMap<i64, [f64; 2]>) {
-        let coords = (1..=4).map(|i| (i, [i as f64 * 0.01, 0.0])).collect();
+        let coords = (1..=4i32)
+            .map(|i| (i64::from(i), [f64::from(i) * 0.01, 0.0]))
+            .collect();
         let ways = osm::WayClasses {
             hsr_edges: HashSet::new(),
             conv_edges: HashSet::new(),

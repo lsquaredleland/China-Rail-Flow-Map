@@ -45,6 +45,10 @@ pub struct PairInfo {
 }
 
 /// Every leg of every train, in train then stop order.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "minutes are far below 2^52, so the conversion is exact"
+)]
 pub fn legs_of(trains: &[Train]) -> Vec<Leg> {
     let mut legs: Vec<Leg> = Vec::new();
     for (ti, t) in trains.iter().enumerate() {

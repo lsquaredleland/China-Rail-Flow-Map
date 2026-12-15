@@ -60,6 +60,11 @@ struct InSide {
     arrs_out: Vec<AtlasArr>,
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "rounded km and u64 train counts written to the atlas JSON as i64, all far below 2^53; the exact casts are the pack bytes"
+)]
 fn assemble_outbound(
     m: &Model,
     os: &SectionSet,
@@ -238,6 +243,11 @@ fn assemble_outbound(
     }
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "rounded km and u64 train counts written to the atlas JSON as i64, all far below 2^53; the exact casts are the pack bytes"
+)]
 fn assemble_inbound(
     m: &Model,
     is_: &SectionSet,
@@ -475,6 +485,11 @@ pub fn assemble_origins(
 
 /// O1 throat geometry, simplified like the sections; also fills the national
 /// trains' extra pieces. Returns the throat pieces.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a signed path entry's id (`!id` when reversed) is a non-negative table index"
+)]
 pub fn throat_geometry(
     cx: &Ctx,
     asm: &Assembled,

@@ -430,7 +430,7 @@ Run it from the repo root as `pipeline/target/release/outline [<pbf> [<out.json>
 `data/osm/china-latest.osm.pbf` and `$CRFM_OUTPUT_DIR/china-outline.json`, i.e. `output/`). It is
 deterministic: the same extract gives the same bytes, because ways are chained in way-id order,
 never in hash order (before 2026-12-13 the ring start points, and so the simplified point counts,
-varied run to run). The crate warns on `clippy::iter_over_hash_type` to keep it that way.
+varied run to run). The workspace lints `clippy::iter_over_hash_type` in every crate to keep it that way.
 
 
 ## 4. The corridor-routing fix (leg overrides)

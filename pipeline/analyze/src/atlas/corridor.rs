@@ -59,11 +59,19 @@ impl Corridor {
         }
         {
             let mut all_stations: HashSet<String> = HashSet::new();
+            #[expect(
+                clippy::iter_over_hash_type,
+                reason = "inserts into a set; order cannot matter"
+            )]
             for (a, b) in path_map.keys() {
                 all_stations.insert(a.clone());
                 all_stations.insert(b.clone());
             }
             let mut by_city: HashMap<String, Vec<String>> = HashMap::new();
+            #[expect(
+                clippy::iter_over_hash_type,
+                reason = "each city's list and the city list are sorted below"
+            )]
             for s in &all_stations {
                 by_city
                     .entry(cx.inp.country.city_of(s))

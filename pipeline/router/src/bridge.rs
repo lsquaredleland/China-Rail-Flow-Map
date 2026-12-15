@@ -23,6 +23,10 @@ pub fn pick_bridge(found: Vec<(f64, f64, u32, u32)>) -> Option<(u32, u32)> {
 /// connections the smallest gap wins; connections within 50 m of that gap
 /// compete on total length, then on node ids, so the winner depends on the
 /// candidate set only, never on iteration order.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "quantises degrees to 1/20 degree grid cells; coordinates are small"
+)]
 pub fn min_gap_bridge(
     g: &Graph,
     p: &PairInfo,
@@ -36,6 +40,10 @@ pub fn min_gap_bridge(
     let tb = graph::reach(g, sb, radius);
     let grid_of = |t: &HashMap<u32, (f64, u32)>| {
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "cell order only orders the candidates, and pick_bridge's choice ignores their order"
+        )]
         for &v in t.keys() {
             let c = g.coords[v as usize];
             grid.entry(((c[0] * 20.0) as i32, (c[1] * 20.0) as i32))
@@ -57,6 +65,10 @@ pub fn min_gap_bridge(
                 a_side: bool,
                 dangling_only: bool,
                 found: &mut Vec<(f64, f64, u32, u32)>| {
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "pick_bridge's choice ignores the candidates' order (bridge_choice_ignores_candidate_order)"
+        )]
         for (&u, &(du, _)) in from {
             if dangling_only && g.degree[u as usize] != 1 {
                 continue;

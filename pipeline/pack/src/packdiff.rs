@@ -131,6 +131,11 @@ fn origin_names(out_map: &Value) -> Vec<String> {
 }
 
 /// `(origin zh, section key) -> [total, 8 class counts]` for one direction.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a negative id wraps to a huge index that `get` rejects"
+)]
 fn flow_rows(
     map: &Value,
     flows_key: &str,
@@ -252,7 +257,7 @@ fn path_keys(
         .flatten()
         .map(|t| t.as_str().unwrap_or(""))
         .collect();
-    let n = secs.len() as i64;
+    let n = secs.len();
     let tk = train_keys(shared);
     let mut out = HashMap::new();
     for (t, p) in tables["paths"].as_array().into_iter().flatten().enumerate() {
@@ -260,13 +265,10 @@ fn path_keys(
             .into_iter()
             .map(|v| {
                 let e = pack::Entry::decode(v);
-                let key = if e.is_flow(n as usize) {
+                let key = if e.is_flow(n) {
                     secs[e.id].clone()
                 } else {
-                    format!(
-                        "T:{}",
-                        throats.get(e.id - n as usize).copied().unwrap_or("")
-                    )
+                    format!("T:{}", throats.get(e.id - n).copied().unwrap_or(""))
                 };
                 (key, e.rev)
             })
@@ -293,6 +295,7 @@ fn diff_keyed<T: PartialEq>(old: &HashMap<String, T>, new: &HashMap<String, T>) 
         new: new.len(),
         ..Default::default()
     };
+    #[expect(clippy::iter_over_hash_type, reason = "integer counts")]
     for (k, v) in old {
         match new.get(k) {
             None => d.only_old += 1,
@@ -339,6 +342,10 @@ fn fmt_i(n: i64) -> String {
     }
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "sizes and counts in a report are far below 2^63"
+)]
 fn arrow(a: usize, b: usize) -> String {
     if a == b {
         fmt_i(a as i64)
@@ -353,6 +360,10 @@ fn arrow(a: usize, b: usize) -> String {
 }
 
 /// Markdown summary of `old` -> `new`; `top_n` biggest flow changes per direction.
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "sizes and counts in a report are far below 2^63"
+)]
 pub fn render(old: &Pack, new: &Pack, top_n: usize) -> String {
     let mut s = String::new();
     if unchanged(old, new) {
@@ -522,6 +533,7 @@ mod tests {
     }
 
     /// A one-origin pack: sections `gs`, flows `(section, total)`, build `b`.
+    #[expect(clippy::cast_possible_wrap, reason = "test section indices are tiny")]
     fn mini(gs: &[&str], flows: &[(usize, i64)], build: Value, path: &[i64]) -> Pack {
         let secs: Vec<Value> = gs.iter().map(|g| json!({ "g": g })).collect();
         let mut prev = 0i64;

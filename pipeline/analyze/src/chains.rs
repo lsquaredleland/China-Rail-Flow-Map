@@ -28,6 +28,10 @@ pub fn train_mark(ci: usize, k: usize) -> u64 {
 }
 
 /// Intern edge signatures. Ids are assigned in sorted-signature order.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "signature ids are far below 2^32"
+)]
 pub fn intern_sigs(
     edge_counts: &HashMap<(i64, i64), HashMap<usize, u64>>,
     edge_class_counts: &HashMap<(i64, i64), HashMap<usize, [u32; 8]>>,
@@ -81,6 +85,7 @@ pub fn build_section_chains(
         nadj.entry(e.0).or_default().push((e.1, *sid));
         nadj.entry(e.1).or_default().push((e.0, *sid));
     }
+    #[expect(clippy::iter_over_hash_type, reason = "sorts each list on its own")]
     for v in nadj.values_mut() {
         v.sort_unstable();
     }

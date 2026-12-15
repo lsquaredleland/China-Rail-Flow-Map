@@ -132,6 +132,11 @@ pub fn schedules_phase(m: &Model, it: &mut Interner) -> Vec<Vec<ScheduleRow>> {
 /// A leg's timetable average speed (km/h, rounded) from its km and the
 /// departure / arrival minutes either side; 0 when either is unknown or the
 /// result is no train's (over `LEG_KMH_MAX`: a timetable or distance slip).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "a leg's minutes are far below 2^52; the rounded km/h is the pack's leg speed"
+)]
 fn leg_kmh(km: f64, dep: Option<i64>, arr: Option<i64>) -> i64 {
     const LEG_KMH_MAX: f64 = 400.0;
     match (dep, arr) {

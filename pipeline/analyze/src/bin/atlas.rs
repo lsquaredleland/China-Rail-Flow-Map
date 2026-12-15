@@ -37,6 +37,11 @@ struct Args {
     out: Option<PathBuf>,
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "table sizes reported as i64 stats and a file size in MB; all far below 2^52"
+)]
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let inp = inputs::load(&China)?;

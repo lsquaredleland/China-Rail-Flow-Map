@@ -219,6 +219,10 @@ pub fn check_cutoffs(
             per.entry(idx).or_default().push((key, cnt));
         }
     }
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "each value is sorted on its own; the pushed message is the same for every hit"
+    )]
     for v in per.values_mut() {
         v.sort();
         if v.windows(2).any(|w| w[1].1 < w[0].1) {

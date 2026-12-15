@@ -47,6 +47,10 @@ struct Args {
     update_goldens: bool,
 }
 
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "counters reported to the goldens as i64 are far below 2^63"
+)]
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let mut pack: Option<(bool, BTreeMap<String, i64>)> = None;

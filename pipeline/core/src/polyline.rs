@@ -14,6 +14,11 @@
 //! | `decode_latlon` | `[lat, lon]` degrees | any | secdiff (1e5 v1 JSON), the e2e fixture test (1e4) |
 
 /// Encode integer pairs (first coordinate, then second) in their own units.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "each value is a polyline character, 63..=126 by construction"
+)]
 pub fn encode_ints(pts: &[[i64; 2]]) -> String {
     let mut out = String::new();
     let mut last = [0i64; 2];
@@ -61,6 +66,10 @@ pub fn decode_ints(s: &str) -> Vec<[i64; 2]> {
 
 /// Encode `[lon, lat]` degree points at `scale` (1e5 or 1e4), latitude
 /// first, each coordinate rounded half away from zero.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "quantises degrees to the polyline's integer units (far below 2^63); the exact cast is the pack bytes"
+)]
 pub fn encode_lonlat(pts: &[[f64; 2]], scale: f64) -> String {
     let ints: Vec<[i64; 2]> = pts
         .iter()
@@ -75,6 +84,10 @@ pub fn polyline_encode(pts: &[[f64; 2]]) -> String {
 }
 
 /// Decode to `[lat, lon]` degrees at `scale` (1e5 for v1 JSON, 1e4 for v2 packs).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "polyline integers are degrees times 1e5 at most, far below 2^52, so the conversion is exact"
+)]
 pub fn decode_latlon(s: &str, scale: f64) -> Vec<[f64; 2]> {
     decode_ints(s)
         .into_iter()
@@ -83,6 +96,10 @@ pub fn decode_latlon(s: &str, scale: f64) -> Vec<[f64; 2]> {
 }
 
 /// Decode a v2-pack polyline (1e4 precision) into `[lon, lat]` degrees.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "polyline integers are degrees times 1e4, far below 2^52, so the conversion is exact"
+)]
 pub fn decode_poly4(s: &str) -> Vec<[f64; 2]> {
     decode_ints(s)
         .into_iter()

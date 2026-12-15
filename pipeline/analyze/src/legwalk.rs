@@ -191,6 +191,10 @@ impl Throats {
     /// (a stretch of a section the train only partly covers) is kept however
     /// short and recorded as `(throat index, section)` in `on_sec`; any other
     /// run shorter than THROAT_MIN_KM is a sliver and dropped.
+    #[expect(
+        clippy::cast_possible_wrap,
+        reason = "section ids are far below 2^63; the exact cast is the pack bytes"
+    )]
     fn flush(
         &mut self,
         run: &mut Vec<i64>,
@@ -252,6 +256,10 @@ pub struct RowPath {
 #[expect(
     clippy::too_many_arguments,
     reason = "the inputs are independent; a parameter struct would not make the call sites clearer"
+)]
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "section ids are far below 2^63; the exact casts are the pack bytes"
 )]
 pub fn row_path<'g>(
     leg_keys: &[(String, String, String)],
@@ -413,6 +421,10 @@ pub fn chain_cuts<'r, 'g>(
     let key = |u: i64, v: i64| if u < v { (u, v) } else { (v, u) };
     // node -> (neighbour, signature) over the signed edges
     let mut nadj: HashMap<i64, Vec<(i64, u32)>> = HashMap::new();
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "the lists are read only by an any() test"
+    )]
     for (&(u, v), &s) in edge_sig {
         nadj.entry(u).or_default().push((v, s));
         nadj.entry(v).or_default().push((u, s));
@@ -494,7 +506,9 @@ mod tests {
 
     /// Nodes on the equator, 0.1 deg of lon (about 9.6 km) apart.
     fn line_coords() -> HashMap<i64, [f64; 2]> {
-        (1..=4).map(|i| (i, [0.1 * (i - 1) as f64, 0.0])).collect()
+        (1..=4i32)
+            .map(|i| (i64::from(i), [0.1 * f64::from(i - 1), 0.0]))
+            .collect()
     }
 
     #[test]

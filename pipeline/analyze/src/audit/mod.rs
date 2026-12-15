@@ -42,6 +42,12 @@
 //! - `chain_checks`: the flow lost to chains without geometry, the
 //!   per-train dedup recount against the signature flows, the worst chain's
 //!   breakdown, and flow balance at junctions.
+#![expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the audit reads pack JSON integers as indices and reports counts as i64 goldens; every value is a non-negative index or count far below 2^31, and it never writes the pack"
+)]
 
 pub mod chain_checks;
 pub mod goldens;

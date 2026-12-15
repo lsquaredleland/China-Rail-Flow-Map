@@ -29,6 +29,10 @@ struct Args {
     city: Option<String>,
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "polyline integers are degrees times 1e5, far below 2^52, so the conversion is exact"
+)]
 fn decode(s: &str) -> Vec<[f64; 2]> {
     let b = s.as_bytes();
     let (mut i, mut lat, mut lng) = (0usize, 0i64, 0i64);
@@ -59,6 +63,12 @@ fn decode(s: &str) -> Vec<[f64; 2]> {
 }
 
 /// Points every ~100 m along a polyline.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "point counts are small and the step count is at least 1"
+)]
 fn densify(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for w in pts.windows(2) {
@@ -77,6 +87,11 @@ fn densify(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
     out
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "quantises degrees to grid cells, and point counts are small"
+)]
 fn share_near(a: &[[f64; 2]], b: &[[f64; 2]]) -> f64 {
     if a.is_empty() {
         return 0.0;
@@ -107,6 +122,10 @@ struct Build {
     origins: HashMap<String, Vec<(usize, i64)>>,
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "indices fit in usize on the 64-bit hosts the pipeline runs on"
+)]
 fn load(path: &str) -> Result<Build> {
     let txt = fs::read_to_string(path).with_context(|| format!("reading {path}"))?;
     let v: Value = serde_json::from_str(&txt).with_context(|| format!("parsing {path}"))?;

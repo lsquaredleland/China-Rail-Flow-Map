@@ -61,6 +61,10 @@ impl Stations {
 
 /// Single-linkage clusters of `pts` at `km`, as centroids, in a stable
 /// order (as paths.rs does).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a cluster's size is far below 2^52"
+)]
 pub fn cluster(pts: &[[f64; 2]], km: f64) -> Vec<[f64; 2]> {
     let n = pts.len();
     let mut parent: Vec<usize> = (0..n).collect();

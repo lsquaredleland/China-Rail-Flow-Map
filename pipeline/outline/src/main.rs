@@ -1,7 +1,6 @@
 // Extract China, Taiwan, Hainan, and South China Sea boundary geometry from the OSM PBF.
 // Chains member ways into closed rings + open lines, Douglas-Peucker simplifies at ~1 km (0.009 deg),
 // and writes Google-polyline-encoded geometry at 1e4 precision to china-outline.json.
-#![warn(clippy::iter_over_hash_type)] // byte-identical output: never loop over a hash container
 
 use anyhow::Context;
 use clap::Parser;
@@ -499,6 +498,11 @@ fn main() -> anyhow::Result<()> {
 
     let txt = serde_json::to_string(&out)?;
     std::fs::write(&out_path, &txt).with_context(|| format!("writing {out_path}"))?;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a file size in KB for the log line"
+    )]
+    let kb = txt.len() as f64 / 1024.0;
     println!(
         "rings: {} ({} pts), lines: {} ({} pts) -> wrote {} ({:.1} KB)",
         keep_rings.len(),
@@ -506,7 +510,7 @@ fn main() -> anyhow::Result<()> {
         keep_lines.len(),
         line_pts,
         out_path,
-        txt.len() as f64 / 1024.0
+        kb
     );
     Ok(())
 }
@@ -537,9 +541,9 @@ mod tests {
             way_refs.insert(2000 + w, vec![100 + w, 100 + (w + 1) % 6]);
             ids.push(2000 + w);
         }
-        let coords = (0..=12i64)
+        let coords = (0..=12i32)
             .chain(100..=105)
-            .map(|n| (n, [n as f64, n as f64]))
+            .map(|n| (i64::from(n), [f64::from(n), f64::from(n)]))
             .collect();
         (ids, way_refs, coords)
     }
