@@ -5,6 +5,7 @@ import { maybeReloadForStale } from "./staleReload";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
 import type { GeomAdapter, OctiPack } from "./lib/geom";
 import { pageSession } from "./session";
+import { OUT_MAP_URL } from "./phase1";
 
 // The v2 atlas dataset ships in split files (same origin order
 // throughout): the shared tables and geometry, the animation's geometry
@@ -23,14 +24,12 @@ import { pageSession } from "./session";
 //     flip: its map file (paint), then its tables behind it.
 // Every file is fetched at most once and cached for the session; each
 // merge goes into the origins in place, by index.
-export const SHARED_URL = "assets/atlas-v2-shared.json";
-export const OUT_MAP_URL = "assets/atlas-v2-out-map.json";
+export { SHARED_URL, OUT_MAP_URL, OUTLINE_URL } from "./phase1";
 // The tables files ship as safetensors integer columns (docs/PACK_FORMAT.md):
 // the same content as the JSON tables, without the parse or the heap.
 export const OUT_TABLES_URL = "assets/atlas-v2-out-tables.safetensors";
 export const IN_MAP_URL = "assets/atlas-v2-in-map.json";
 export const IN_TABLES_URL = "assets/atlas-v2-in-tables.safetensors";
-export const OUTLINE_URL = "assets/china-outline.json";
 // Every data file carries the pack format (fmt 6: renumbered sections,
 // delta-coded map flows, per-train paths with station throats); older packs would draw wrong,
 // so each file is checked on load and refused otherwise.
