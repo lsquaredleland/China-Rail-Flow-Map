@@ -76,6 +76,12 @@ describe("national train modal", () => {
     expect(h).toContain('class="sg-jump-btn"');
     expect(h).toContain('aria-live="polite"');
   });
+  test("before the schedules load: a loading line with its icon; none once they are in", () => {
+    const h = modal(t, { schedulesData: null });
+    expect(h).toContain('<div class="tsm-empty" role="status"><span class="ld-icon" aria-hidden="true"></span>');
+    expect(h).toContain("Loading the timetable…");
+    expect(modal(t)).not.toContain("ld-icon");
+  });
   test("the isolated train offers to show all again", () => {
     expect(modal(t, { isIsolated: true })).toContain("Show all trains");
   });

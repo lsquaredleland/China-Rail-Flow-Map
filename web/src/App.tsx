@@ -19,6 +19,8 @@ import Toolbar from "./components/Toolbar";
 import ActiveFilterBar from "./components/ActiveFilterBar";
 import { MapCardSlot, cardBand } from "./components/MapCards";
 import { IsolationChip, TimelineExpandButton } from "./components/MapOverlays";
+import { LoadingIcon } from "./components/LoadingIcon";
+import { mapWaitNote, timelineWaiting } from "./lib/loading";
 import type { CityPointVM } from "./types";
 import { useNationalTable } from "./hooks/useNationalTable";
 import { track, tracked } from "./lib/analytics";
@@ -283,6 +285,20 @@ export default function App() {
   };
 
   const timelineOpen = (direction === "out" || national) && showTimeline && !isTimelineCollapsed;
+  // What the map and the animation bar were asked for and still wait on (lib/loading).
+  const wait = {
+    national,
+    direction,
+    timelineOpen,
+    isolated: isolatedTrainCode !== null,
+    outTablesReady,
+    natFlowsOn,
+    nationalFlowsLoaded: nationalFlows !== null,
+    nationalFlowsFailed,
+    nationalTrainsLoaded: nationalTrains !== null,
+    nationalTrainsFailed,
+  };
+  const mapWait = mapWaitNote(wait);
   const timelineRef = useRef<HTMLDivElement | null>(null);
   // Opening the panel scrolls the page just far enough that its bottom edge
   // meets the viewport bottom (instantly under reduced motion); closing it
@@ -394,6 +410,12 @@ export default function App() {
           onViewChange={handleViewChange}
         >
           <MapCardSlot />
+          {mapWait && (
+            <div className="map-loading" role="status">
+              <LoadingIcon />
+              {mapWait}
+            </div>
+          )}
           {(direction === "out" || national) && isolatedTrainCode && isolatedTrainCode !== selectedTrainCode && (
             <IsolationChip
               code={isolatedTrainCode}
@@ -462,6 +484,7 @@ export default function App() {
             mapRef={mapRef}
             style={style}
             direction={direction}
+            waiting={timelineWaiting(wait)}
             originZh={cur?.o.zh}
             onCollapse={collapseTimeline}
           />

@@ -131,6 +131,16 @@
   align-items: center;
   gap: 24px;
 }
+.tb-metrics-group[hidden] {
+  display: none;
+}
+/* The trains are still loading (lib/loading): in place of the counters. */
+.tb-loading {
+  font-style: italic;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
 .tb-right {
   display: flex;
   align-items: center;

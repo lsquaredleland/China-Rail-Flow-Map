@@ -253,3 +253,7 @@
 :root[data-skin="terminal"] .tb-tick-item:hover {
   color: var(--t-active);
 }
+:root[data-skin="terminal"] .tb-loading {
+  font-style: normal;
+  color: var(--t-soft);
+}

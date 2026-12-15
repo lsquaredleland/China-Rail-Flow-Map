@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { DestVM, Direction, OriginVM, SrcVM } from "../../types";
+import { LoadingIcon } from "../LoadingIcon";
 
 /* The section shell shown while the active direction's per-train tables
    are still in flight: heading and note from map-file aggregates over a
@@ -94,6 +95,7 @@ export default function LoadingSection({
       <h2>{heading}</h2>
       <p className="dep-note">{note}</p>
       <p className="dep-empty" role="status">
+        <LoadingIcon />
         Loading the train tables&hellip;
       </p>
     </section>

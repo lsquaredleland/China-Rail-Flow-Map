@@ -35,7 +35,11 @@ describe("DeparturesTable modes", () => {
     const h = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" outTablesReady={false} />);
     expect(h).toContain("Departures from");
     expect(h).toContain("Loading the train tables");
+    expect(h).toContain('role="status"><span class="ld-icon" aria-hidden="true"></span>');
     expect(h).not.toContain('id="depBody"');
+    // loaded: no loading line, no icon
+    const done = renderToStaticMarkup(<DeparturesTable {...baseProps} cur={o} direction="out" />);
+    expect(done).not.toContain("ld-icon");
   });
 
   test("outbound mode with class filter: heading reflects class tag and filtered count", () => {

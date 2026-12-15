@@ -114,3 +114,22 @@
       0 0 3px var(--paper);
   }
 }
+/* What the map was asked to draw and still waits for (lib/loading): a
+   passive note over the map, in the #loading voice. */
+.map-loading {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  padding: 6px 12px;
+  background: var(--panel);
+  border: 1.5px solid var(--panel-edge);
+  border-radius: 3px;
+  box-shadow: var(--shadow-panel);
+  font-style: italic;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}

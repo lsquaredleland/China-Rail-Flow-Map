@@ -254,6 +254,30 @@
   font-style: normal;
   color: var(--t-soft);
 }
+:root[data-skin="terminal"] .map-loading {
+  font-style: normal;
+  color: var(--t-soft);
+  border: 1px solid var(--t-edge);
+  border-radius: 0;
+  background: var(--t-cell);
+  box-shadow: none;
+}
+/* The terminal's loading icon: a blinking block cursor. */
+:root[data-skin="terminal"] .ld-icon {
+  width: 0.55em;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  animation: ld-blink 1s steps(2, jump-none) infinite;
+}
+@keyframes ld-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 :root[data-skin="terminal"] .deck-notice {
   border: 1px solid var(--t-edge);
   background: var(--t-cell);
@@ -494,4 +518,9 @@
 }
 :root[data-skin="terminal"] .filter-pill button:hover {
   background: var(--t-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="terminal"] .ld-icon {
+    animation: none;
+  }
 }

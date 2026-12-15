@@ -11,6 +11,7 @@ import { endPointer, onPointerDown, onPointerLeave, onPointerMove } from "./map/
 import { loadDeck } from "./map/deck/load";
 import type { DeckHandle } from "./map/deck/DeckHost";
 import { RELOAD_NOTICE, onStaleReload } from "../staleReload";
+import { LoadingIcon } from "./LoadingIcon";
 
 export type { AnimListener, AnimState, MapApi } from "./map/context";
 
@@ -345,9 +346,15 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
           ) : deckState === "error" ? (
             "The map renderer could not be loaded. Please reload the page."
           ) : deckState === "loading" && cur ? (
-            "Loading the map renderer…"
+            <span role="status">
+              <LoadingIcon />
+              Loading the map renderer…
+            </span>
           ) : (
-            "Unfolding the timetable…"
+            <span role="status">
+              <LoadingIcon />
+              Unfolding the timetable…
+            </span>
           )}
         </div>
       )}

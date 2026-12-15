@@ -13,11 +13,13 @@ export interface TimelineScrubberProps {
   /** The resolved map style (skin × mode). */
   style: MapStyle;
   direction: Direction;
+  /** Its trains are still loading (lib/loading timelineWaiting). */
+  waiting?: boolean;
   originZh?: string | undefined;
   onCollapse?: (() => void) | undefined;
 }
 
-export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, direction, onCollapse }) => {
+export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, direction, waiting, onCollapse }) => {
   const dom = useTimelineDom();
   const live = useRef<TimelineLive>({
     playing: false,
@@ -81,12 +83,13 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, dir
   if (isCollapsed && !onCollapse) return <CollapsedBar onExpand={handleExpand} />;
 
   return (
-    <div className="timeline-bar-dock">
+    <div className="timeline-bar-dock" aria-busy={waiting || undefined}>
       <TimelineTopRow
         dom={dom}
         isPlaying={isPlaying}
         isNational={isNational}
         direction={direction}
+        waiting={waiting === true}
         speed={speed}
         onTogglePlay={() => map()?.togglePlaying?.()}
         onSetSpeed={handleSetSpeed}
