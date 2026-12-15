@@ -374,7 +374,10 @@ recounts independently, in its own copy of the per-edge / per-city train
 counting: dropped chains and flow lost, the per-chain dedup recount, the
 junction-flag check and the variant-leg tally, and, on the pack, its own
 fmt-6 decode with the path / stop / chord / schedule invariants and the
-goldens gate. None of that reads the build's final aggregation.
+goldens gate. None of that reads the build's final aggregation. The atlas
+stages live in `atlas/` and the audit's checks in `audit/` (one module per
+kind of check, listed in `audit/mod.rs`); `bin/atlas.rs` and `bin/audit.rs`
+only wire them.
 
 **Verify against the goldens (§7) before trusting any rebuild.** The country outline comes from the
 `outline` crate (`pipeline/outline`) → `china-outline.json`. (The old `flowmap` / `flowstations`

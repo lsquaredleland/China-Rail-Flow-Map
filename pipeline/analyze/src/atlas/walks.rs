@@ -2,7 +2,9 @@
 //! the per-city works and the leg caches; produces each resolved leg's walk
 //! oriented key.0 -> key.1 (`orient_legs`, failing loudly on a pair path
 //! stored the wrong way), the station grids that trim throats
-//! (`throat_grid`, `near_station`) and the section endpoint station points.
+//! (`throat_grid`, `near_station`) and the section endpoint station points
+//! (`section_station_points`, `nearest_station`). `audit` uses the grid and
+//! station helpers too.
 
 use std::collections::{HashMap, HashSet};
 
@@ -168,6 +170,19 @@ pub fn section_station_points(cx: &Ctx) -> HashMap<String, [f64; 2]> {
         }
     }
     station_pts_all
+}
+
+/// The station nearest `pt` (`[lon, lat]`) among `station_pts`, within 5 km
+/// (ties to the smaller name), or `""` when none is that close.
+pub fn nearest_station(station_pts: &HashMap<String, [f64; 2]>, pt: [f64; 2]) -> String {
+    let mut best: Option<(&String, f64)> = None;
+    for (nm, sp) in station_pts {
+        let d = equirect_km_china(LonLat(pt), LonLat(*sp));
+        if d < 5.0 && best.is_none_or(|(bn, bd)| d < bd || (d == bd && nm < bn)) {
+            best = Some((nm, d));
+        }
+    }
+    best.map(|(nm, _)| nm.clone()).unwrap_or_default()
 }
 
 /// Everything the section, assembly and national phases read once the
