@@ -285,7 +285,7 @@ export function decodeTables(u8: Uint8Array, pack: "out-tables" | "in-tables", s
     const xv = col("dep_off_val");
     if (xr.length !== xv.length) fail(url, "the dep_off exceptions do not match");
     for (let i = 0; i < xr.length; i++) {
-      if (xr[i] >= nRows) fail(url, "a dep_off exception is out of range");
+      if (xr[i] < 0 || xr[i] >= nRows) fail(url, "a dep_off exception is out of range");
       marks[xr[i]] = xv[i];
     }
   } else if (markRow) {

@@ -421,7 +421,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     },
     onApply: (d, at) => {
       mergeLengths(at);
-      set({ nationalTrains: d, lengthsReady: true });
+      set({ nationalTrains: d, lengthsReady: true, lengthsFailed: false });
     },
     onStart: () => set({ nationalTrainsFailed: false }),
     onLoaded: () => clearError(NATIONAL_TRAINS_URL),
