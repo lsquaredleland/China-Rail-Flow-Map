@@ -99,7 +99,10 @@ strongest argument for rule 4 and it has nothing to do with where logic lives.
 
 Shared section geometry (7,922 polylines, 75,044 points) **[measured]**: polyline strings 194 KB
 brotli; int32 absolute 1e4 224 KB; **int16 deltas + int32 first point 197 KB**; float32 307 KB.
-So binary columnar saves ≈ 22 % of out-tables transfer and ≈ 0 % of geometry. Brotli already
+So binary columnar saves ≈ 22 % of out-tables transfer and ≈ 0 % of geometry. (A model-based
+coder does save on geometry: since 2026-12-16 the shared file ships its polylines as
+range-coded streams, 571 to 416 KB brotli for the whole file, `PACK_FORMAT.md` "Compact
+geometry"; the client decodes them back to the same strings before `prepAtlas`.) Brotli already
 removes the JSON syntax. The cost it does remove is the **19 ms parse + 30 MB heap per tables
 file [measured]** that becomes a zero-copy view, and the 55 MB of `expand*Tables` copies that
 become offset arithmetic. Any "binary for size" argument should be dropped from the premise;

@@ -50,6 +50,7 @@ import {
   fetchColumns,
   fetchLengths,
   fetchOutMap,
+  fetchShared,
   loadGeom,
 } from "./data";
 import { createResource } from "./resource";
@@ -381,7 +382,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     // out-map, which always loads.
     const phase1: [Promise<SharedData>, Promise<OutMapData>, Promise<InMapData | null>, Promise<GeomAdapter>] = [
       // The session's geometry swaps the shared geometry before decoding.
-      Promise.all([fetchData(SHARED_URL), loadGeom()]).then(([d, geom]) => {
+      Promise.all([fetchShared(), loadGeom()]).then(([d, geom]) => {
         requireShared(d, SHARED_URL);
         return geom.shared(d);
       }),

@@ -1,0 +1,94 @@
+// The compact shared file (atlas-v2-shared.safetensors, `crfm-geom-1`)
+// against the JSON shared file it was encoded from, over the committed pack:
+// every point of every section, inbound section and network line, the
+// polyline strings and the rest of the JSON. Runs in JavaScriptCore (bun
+// test); the decoder is integer-only, so V8 decodes the same points (checked
+// when the format shipped, docs/PACK_FORMAT.md). Malformed bytes must fail
+// as a FmtError, never decode to wrong lines.
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { brotliDecompressSync } from "node:zlib";
+import { decodeFlat } from "../src/lib";
+import { decodeSharedFile, toPolyline } from "../src/lib/pack/geomCodec";
+import type { SharedData } from "../src/types";
+import { ASSETS, loadJson } from "./fixture";
+
+const FILE = join(ASSETS, "atlas-v2-shared.safetensors.br");
+const have = existsSync(FILE);
+const bytes = (): Uint8Array => new Uint8Array(brotliDecompressSync(readFileSync(FILE)));
+
+/** decodeFlat's [lon, lat] degrees back to the pack's 1e4 integers. */
+const ints = (g: string): number[] => decodeFlat(g).map((v) => Math.round(v * 1e4));
+
+describe.if(have)("shared file: compact geometry", () => {
+  test("decodes to exactly the JSON shared file, point for point", async () => {
+    const json = loadJson<SharedData>("atlas-v2-shared.json");
+    const t0 = performance.now();
+    const got = (await decodeSharedFile(bytes())) as SharedData;
+    console.log(`decode ${Math.round(performance.now() - t0)} ms`);
+    // every point, compared as integers (not only through the strings)
+    for (const [k, a, b] of [
+      ["sections", got.sections.map((s) => s.g), json.sections.map((s) => s.g)],
+      ["in_sections", got.in_sections.map((s) => s.g), json.in_sections.map((s) => s.g)],
+      ["network", got.network, json.network],
+    ] as const) {
+      expect(a.length, k).toBe(b.length);
+      let points = 0;
+      for (let i = 0; i < a.length; i++) {
+        const p = ints(a[i]);
+        const q = ints(b[i]);
+        if (p.length !== q.length || p.some((v, j) => v !== q[j])) throw new Error(`${k} ${i} differs`);
+        points += p.length / 2;
+      }
+      console.log(`${k}: ${a.length} lines, ${points} points equal`);
+    }
+    // and the whole file, down to the JSON text
+    expect(JSON.stringify(got)).toBe(JSON.stringify(json));
+  });
+
+  test("toPolyline is the pack's polyline encoding", () => {
+    const json = loadJson<SharedData>("atlas-v2-shared.json");
+    for (const g of [...json.network.slice(0, 500), "", "_p~iF~ps|U_ulLnnqC_mqNvxq`@"]) {
+      expect(toPolyline(Int32Array.from(ints(g)))).toBe(g);
+    }
+  });
+
+  test("malformed files fail as a FmtError", async () => {
+    const good = bytes();
+    const hl = new DataView(good.buffer, good.byteOffset, 8).getUint32(0, true);
+    const h = JSON.parse(new TextDecoder().decode(good.subarray(8, 8 + hl)));
+    const at = (name: string) => 8 + hl + (h[name].data_offsets[0] as number);
+    const end = (name: string) => 8 + hl + (h[name].data_offsets[1] as number);
+    const cases: Uint8Array[] = [
+      new Uint8Array(0),
+      new TextEncoder().encode('{"fmt":6}'),
+      good.subarray(0, good.length - 10), // a truncated stream
+    ];
+    // a stream with a nonzero first byte, and one with a flipped byte inside
+    for (const [name, off] of [
+      ["sec", 0],
+      ["in", 0],
+      ["net", 0],
+      ["sec", 3000],
+      ["net", 2000],
+    ] as const) {
+      const c = good.slice();
+      c[at(name) + off] ^= 0x55;
+      cases.push(c);
+    }
+    // a stream cut short in place (its tail zeroed)
+    const z = good.slice();
+    z.fill(0, end("net") - 40, end("net"));
+    cases.push(z);
+    for (const c of cases) {
+      let err: unknown = null;
+      try {
+        await decodeSharedFile(c);
+      } catch (e) {
+        err = e;
+      }
+      expect(err instanceof Error && err.name === "FmtError" && /rebuild the data pack/.test(err.message)).toBe(true);
+    }
+  });
+});

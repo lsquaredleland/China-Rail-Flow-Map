@@ -1,5 +1,6 @@
 //! File-level checks on the pack: every file carries the data format, the
-//! safetensors tables and the compact flow maps decode to their JSON, city points sit inside China,
+//! safetensors tables, the shared file and the compact flow maps decode to
+//! their JSON, city points sit inside China,
 //! train rows carry the class bucket the client reads, flow rows' class
 //! columns add up to their total, and `shared.about` is what the calendar
 //! derives.
@@ -12,6 +13,7 @@ use super::pack_pass::PackFiles;
 use crate::country::Country;
 use crfm_pack::columns;
 use crfm_pack::flows;
+use crfm_pack::geomcodec;
 use crfm_pack::pack::{self, DATA_FMT};
 use crfm_pack::provenance;
 
@@ -82,6 +84,30 @@ pub fn check_flow_maps(dir: &Path) -> bool {
         ok &= same;
     }
     ok
+}
+
+/// The shared file the client loads (`atlas-v2-shared.safetensors`, compact
+/// geometry) decodes to exactly the JSON shared file every other check reads,
+/// down to the JSON text (geomcodec.rs).
+pub fn check_shared_geometry(dir: &Path, shared: &Value) -> bool {
+    let name = "atlas-v2-shared.safetensors";
+    let result = if pack::exists(dir, name) {
+        geomcodec::decode_shared(&pack::read_bytes(dir, name)).and_then(|v| {
+            let same = serde_json::to_string(&v).ok() == serde_json::to_string(shared).ok();
+            if same {
+                Ok(())
+            } else {
+                Err("differs from its JSON".into())
+            }
+        })
+    } else {
+        Err("missing".into())
+    };
+    match &result {
+        Ok(()) => println!("AUDIT pack {name}: PASS (equals its JSON)"),
+        Err(e) => println!("AUDIT pack {name}: FAIL ({e})"),
+    }
+    result.is_ok()
 }
 
 /// Every table and map file carries `fmt: DATA_FMT`.

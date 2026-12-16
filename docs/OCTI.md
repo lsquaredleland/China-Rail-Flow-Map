@@ -48,7 +48,9 @@ The work directory is `output/octi` of the main checkout (git-ignored, shared by
 
 **Rebuild the asset whenever the shared pack changes.** The client refuses a layout whose
 `build` stamp or counts differ from the shared pack (`requireOcti`) and shows the load error.
-CI checks it too: `web/tests/geom.test.ts` compares the asset's `octi.shared_sha256` and
+CI checks it too: `web/tests/geom.test.ts` compares the asset's `octi.shared_sha256` (of
+`atlas-v2-shared.json`, which stays in `web/public/assets` for this and the tools although the
+client loads the compact `atlas-v2-shared.safetensors`, `docs/PACK_FORMAT.md`) and
 `octi.national_trains_sha256` with the committed packs and its `origin_pt` with the out-map
 origins, and fails with "rebuild with scripts/octi/build.sh".
 

@@ -30,6 +30,8 @@ c8b26f09c6be43b52308ac945bf4c600277f817fb9ad58b1a6b98bdd1e76ee40  pack/atlas-v2-
 65988783d3090a19bdbb417539223624cf48efb42f4505acbbe79138720d55cd  pack/atlas-v2-schedules.json.br
 c74fb8f8370fea844915fa3f7f3e53e24b266417109d535231d374105b5ea8d7  pack/atlas-v2-shared.json
 87d0102741d5f3b7cca170a5c1f40438a6d622709ee27b2710308417bd4305c8  pack/atlas-v2-shared.json.br
+4cc952b44b550b473e9116a488062f22a70e8d18f7a161e495cbd0fd36b6e9a3  pack/atlas-v2-shared.safetensors
+744d8103d3ad92527f72ad18b8c085bcc29eb1d56f2c3ac7ba3e09dfa2b1835a  pack/atlas-v2-shared.safetensors.br
 b2d71622daadbdf37bf16c9aa968c764db5906ec1741a2623c2cde9ddc8bf511  pack/china-flow-atlas-data-v2.json
 bb050290c19fd7ba1d52bb7ab66dbbcf97655ed988aca7b886b48a1bb2e53656  pack/china-flow-atlas-data-v2.json.br
 bf661ad217c05afefce7e6e453b710b77e18e2ba9821490e54111cbe396d404e  pack/china-flow-atlas-data.json

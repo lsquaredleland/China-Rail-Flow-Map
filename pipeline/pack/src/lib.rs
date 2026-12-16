@@ -12,11 +12,14 @@
 //!   `shared.about` block.
 //! - `facts`: geometry facts the client reads instead of deriving (track
 //!   lengths on the client's own decoded points, a water crossing's split).
+//! - `geomcodec`: the compact track-geometry format of the shared file
+//!   (`crfm-geom-1`, range-coded streams; encoder and decoder).
 //! - `packdiff`: the diff of two packs that `secdiff --packs` prints.
 
 pub mod columns;
 pub mod facts;
 pub mod flows;
+pub mod geomcodec;
 pub mod pack;
 pub mod packdiff;
 pub mod provenance;

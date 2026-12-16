@@ -6,7 +6,7 @@ How the data pack in `web/public/assets/` is built from OpenStreetMap and a
 timetable, and how to check a rebuild. The maintained parts are **§3 (the
 recipe, especially step 5)** and **§7 (the goldens)**. Binaries:
 `pipeline/analyze/src/bin/{atlas,atlaspack,audit}.rs`,
-`pipeline/pack/src/bin/secdiff.rs`,
+`pipeline/pack/src/bin/{secdiff,geompack}.rs`,
 `pipeline/filter` (main, `probe`), `pipeline/router`
 (main, `cordcheck`, `splitcheck`) and `pipeline/outline` (main), over
 `pipeline/core` (`crfm-core`: the polyline codec and the `LatLon` / `LonLat`
@@ -131,6 +131,7 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 #   atlas-v2-{shared,out-map,out-tables,in-map,in-tables,lengths,schedules}.json(.br)
 #   atlas-v2-{out-tables,in-tables}.safetensors(.br)  (the tables as integer columns)
 #   atlas-v2-{out-map,in-map}.bin(.br)  (the flow maps as compact streams)
+#   atlas-v2-shared.safetensors(.br)  (the shared file, geometry as compact streams)
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
 #   china-flow-atlas-data-v2.json(.br)  (original section numbering)
 ./target/release/audit        # the audit gate, must report:
@@ -141,10 +142,11 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 the `.json.br` files the web app fetches: `atlas-v2-{shared,out-map,out-tables,in-map,in-tables,lengths,schedules}.json.br`,
 the national files `atlas-v2-{national,national-trains,national-entries}.json.br`
 (fetched only in national mode; shipped since 2026-10-25) and
-`china-outline.json.br`, plus `atlas-v2-{out-tables,in-tables}.safetensors.br` and
+`china-outline.json.br`, plus `atlas-v2-{out-tables,in-tables,shared}.safetensors.br` and
 `atlas-v2-{out-map,in-map}.bin.br`. Copy just those.
-The client loads the tables from the `.safetensors.br` twins (integer columns,
-`docs/PACK_FORMAT.md`); the two `*-tables.json.br` stay in the
+The client loads the tables, the shared file and the flow maps from these twins (integer
+columns; the shared file's geometry and the flow maps as compact streams,
+`docs/PACK_FORMAT.md`); `atlas-v2-{out-tables,in-tables,shared,out-map,in-map}.json.br` stay in the
 directory for `audit`, the tests and the tools, and `bundle.mjs` leaves them
 out of `dist/`. Likewise the client loads the map files from the `.bin.br` twins
 (`docs/PACK_FORMAT.md` "Flow maps") and the two `*-map.json.br` stay for the tools.
