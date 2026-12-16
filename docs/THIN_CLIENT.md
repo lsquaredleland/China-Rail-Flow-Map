@@ -10,7 +10,7 @@
 | T1 Manifest + pack id | ❌ | |
 | T2 Facts out of the client (ferry flag, class table, romanised names, section lengths, `pStart`, `boardAbs`, `firstVisit`) | ◐ | done: the national trains file (#16, PR #43); the class bucket per train (`train_table[].ci`, #158); the ferry corridor and its water legs (shared `ferry`), the track lengths per point (shared `sec_cum` / `thr_cum`, national trains `extra_cum`, the octi asset's own), a distance for every table row (map `crow_km` / `in_crow_km`) (2026-12-13, `docs/PACK_FORMAT.md`). Open: romanised names, `pStart`, `boardAbs`, `firstVisit` |
 | T3 Client consumes T2 | ❌ | waits on T2 |
-| T4 Binary columnar container | ◐ | tables as safetensors columns (PR #140, `docs/PACK_FORMAT.md`); geometry still JSON |
+| T4 Binary columnar container | ◐ | tables as safetensors columns (PR #140, `docs/PACK_FORMAT.md`); the flow maps as `crfm-flows-1` streams (2026-12-16, `docs/PACK_FORMAT.md` "Flow maps"); geometry still JSON |
 | T5 New timetable ingest | ✅ | the 11k train export, on fmt 6 (2026-10-25) |
 | T6 Optional later | ❌ | |
 

@@ -130,6 +130,10 @@
 //! - atlas-v2-out-tables.safetensors / atlas-v2-in-tables.safetensors: the
 //!   two tables files as integer columns (`crfm_pack::columns`, docs/PACK_FORMAT.md), asserted to decode back to
 //!   the JSON exactly. The client loads these; the JSON stays for the tools.
+//! - atlas-v2-out-map.bin / atlas-v2-in-map.bin: the two map files as
+//!   compact integer streams (`crfm_pack::flows`, docs/PACK_FORMAT.md "Flow
+//!   maps"), asserted to decode back to the JSON text exactly. The client
+//!   loads these; the JSON stays for the tools.
 //! - atlas-v2-schedules.json
 //! - atlas-v2-national.json (P3.1; only when the v1 input has `national`)
 //! - atlas-v2-national-trains.json (P2.2 data source; only when the v1 input
@@ -244,6 +248,7 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use crfm_pack::columns;
 use crfm_pack::facts;
+use crfm_pack::flows;
 use crfm_pack::pack::DATA_FMT;
 use crfm_pack::provenance;
 use serde_json::{json, Map, Value};
@@ -1406,6 +1411,24 @@ fn main() -> Result<()> {
         }
     }
     println!("safetensors tables: PASS (both decode back to their JSON exactly)");
+    // Compact twins of the two map files: what the client loads (flows.rs).
+    for (name, val) in &by_name {
+        let twin = match *name {
+            "atlas-v2-out-map.json" => Some(("atlas-v2-out-map.bin", "out-map")),
+            "atlas-v2-in-map.json" => Some(("atlas-v2-in-map.bin", "in-map")),
+            _ => None,
+        };
+        if let Some((tn, pack)) = twin {
+            let b = flows::encode_map(val, pack).map_err(|e| anyhow::anyhow!("{tn}: {e}"))?;
+            let back = flows::decode_map(&b).map_err(|e| anyhow::anyhow!("{tn}: {e}"))?;
+            anyhow::ensure!(
+                serde_json::to_string(&back)? == serde_json::to_string(val)?,
+                "{tn}: does not decode back to {name}"
+            );
+            items.push((tn, b));
+        }
+    }
+    println!("flow maps: PASS (both decode back to their JSON exactly)");
     items.extend(
         by_name
             .into_iter()

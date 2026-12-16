@@ -1,5 +1,5 @@
 //! File-level checks on the pack: every file carries the data format, the
-//! safetensors tables decode to their JSON, city points sit inside China,
+//! safetensors tables and the compact flow maps decode to their JSON, city points sit inside China,
 //! train rows carry the class bucket the client reads, flow rows' class
 //! columns add up to their total, and `shared.about` is what the calendar
 //! derives.
@@ -11,6 +11,7 @@ use super::json::*;
 use super::pack_pass::PackFiles;
 use crate::country::Country;
 use crfm_pack::columns;
+use crfm_pack::flows;
 use crfm_pack::pack::{self, DATA_FMT};
 use crfm_pack::provenance;
 
@@ -46,6 +47,30 @@ pub fn check_columns(dir: &Path, out_t: &Value, in_t: &Value) -> bool {
     ] {
         let same = pack::exists(dir, name)
             && columns::decode_tables(&pack::read_bytes(dir, name)).as_ref() == Ok(t);
+        println!(
+            "AUDIT pack {name}: {}",
+            if same {
+                "PASS (equals its JSON)"
+            } else {
+                "FAIL (missing or differs from its JSON)"
+            }
+        );
+        ok &= same;
+    }
+    ok
+}
+
+/// The compact flow maps (what the client loads) decode to exactly the text
+/// of their JSON files (flows.rs).
+pub fn check_flow_maps(dir: &Path) -> bool {
+    let mut ok = true;
+    for (name, json) in [
+        ("atlas-v2-out-map.bin", "atlas-v2-out-map.json"),
+        ("atlas-v2-in-map.bin", "atlas-v2-in-map.json"),
+    ] {
+        let same = pack::exists(dir, name)
+            && flows::decode_map(&pack::read_bytes(dir, name))
+                .is_ok_and(|v| serde_json::to_string(&v).ok() == Some(pack::read_text(dir, json)));
         println!(
             "AUDIT pack {name}: {}",
             if same {

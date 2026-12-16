@@ -1,5 +1,13 @@
 import type { InMapData, LengthsData, OutMapData, SharedData } from "./types";
-import { decodeFlows, isSafetensors, readSafetensors, requireInMap, requireLengths, requireOutMap } from "./lib";
+import {
+  decodeFlowMap,
+  isFlowMap,
+  isSafetensors,
+  readSafetensors,
+  requireInMap,
+  requireLengths,
+  requireOutMap,
+} from "./lib";
 import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
@@ -28,22 +36,21 @@ export { SHARED_URL, OUT_MAP_URL, OUTLINE_URL } from "./phase1";
 // The tables files ship as safetensors integer columns (docs/PACK_FORMAT.md):
 // the same content as the JSON tables, without the parse or the heap.
 export const OUT_TABLES_URL = "assets/atlas-v2-out-tables.safetensors";
-export const IN_MAP_URL = "assets/atlas-v2-in-map.json";
+export const IN_MAP_URL = "assets/atlas-v2-in-map.bin";
 export const IN_TABLES_URL = "assets/atlas-v2-in-tables.safetensors";
 // Every data file carries the pack format (fmt 6: renumbered sections,
 // delta-coded map flows, per-train paths with station throats); older packs would draw wrong,
 // so each file is checked on load and refused otherwise.
-// Fetch the out/in map files with their flows decoded and format checked.
+// Fetch the out/in map files (compact flow maps, docs/PACK_FORMAT.md "Flow
+// maps"), decoded with absolute flow section ids and format checked.
 export async function fetchOutMap(): Promise<OutMapData> {
-  const d = await fetchData(OUT_MAP_URL);
+  const d = decodeFlowMap(await fetchBytes(OUT_MAP_URL, isFlowMap), "out-map", OUT_MAP_URL);
   requireOutMap(d, OUT_MAP_URL);
-  for (const o of d.origins) decodeFlows(o.flows);
   return d;
 }
 export async function fetchInMap(): Promise<InMapData> {
-  const d = await fetchData(IN_MAP_URL);
+  const d = decodeFlowMap(await fetchBytes(IN_MAP_URL, isFlowMap), "in-map", IN_MAP_URL);
   requireInMap(d, IN_MAP_URL);
-  for (const o of d.origins) decodeFlows(o.in_flows);
   return d;
 }
 
@@ -139,26 +146,31 @@ export function aboutText(shared: Pick<SharedData, "about" | "calendar">): strin
   return ABOUT_PROSE + (shared.about?.source ?? sourceSentence(shared.calendar));
 }
 
-/* Fetch one safetensors tables file, as fetchData: the Brotli twin
-   (vercel.json sends it with Content-Encoding: br, so the bytes are the
-   file itself), else the plain file. A file that fails to read throws (not
-   a fallback). */
+/* Fetch one safetensors tables file (fetchBytes). */
 export async function fetchColumns(url: string): Promise<Columns> {
+  return readSafetensors(await fetchBytes(url, isSafetensors));
+}
+
+/* Fetch one binary pack file, as fetchData: the Brotli twin (vercel.json
+   sends it with Content-Encoding: br, so the bytes are the file itself) when
+   `isFile` accepts it, else the plain file. The caller's reader throws on a
+   plain file it cannot read (not a fallback). */
+async function fetchBytes(url: string, isFile: (u8: Uint8Array) => boolean): Promise<Uint8Array> {
   let u8: Uint8Array | null = null;
   try {
     const u = brUrl(url);
     const res = await fetch(u);
     if (!res.ok && maybeReloadForStale(res.status, u)) {
-      return new Promise<Columns>(() => {}); // the page is about to reload
+      return new Promise<Uint8Array>(() => {}); // the page is about to reload
     }
     if (res.ok) u8 = new Uint8Array(await res.arrayBuffer());
   } catch {
     /* fall through to the plain file */
   }
-  if (u8 && isSafetensors(u8)) return readSafetensors(u8);
+  if (u8 && isFile(u8)) return u8;
   const r = await fetch(url);
   if (!r.ok) throw new Error("HTTP " + r.status);
-  return readSafetensors(new Uint8Array(await r.arrayBuffer()));
+  return new Uint8Array(await r.arrayBuffer());
 }
 
 /* Fetch one dataset file, preferring its Brotli twin (the .br asset).

@@ -1,5 +1,7 @@
 # SHA-256 of every e2e_mini output (pipeline/analyze/tests/e2e_mini.rs).
 # Regenerate: UPDATE_MINI_GOLDENS=1 cargo test -p analyze-rs --test e2e_mini
+26e1e72119f59b67ab80e609cc9b0a72f876424be4a4d4fea178c7d9ea6cec6c  pack/atlas-v2-in-map.bin
+4959b350025b45a48fe641b06ab6978166ad6d2aafb3534112619a76cd442871  pack/atlas-v2-in-map.bin.br
 b89ee669b02a8f2df8d3fcc81b090789683be08e0979668b8cfc41d55cd83940  pack/atlas-v2-in-map.json
 8b21672c7a84f1e80aeddcdf9eb9373c371337316c57c0a332f11cddac627969  pack/atlas-v2-in-map.json.br
 e8b8cdfd982e95035da39631c2f5b4a4cb922aa81457c1863988d46ceee10f17  pack/atlas-v2-in-tables.json
@@ -16,6 +18,8 @@ b928475c7412cb2ac9c3432451d1d36c5c7a99e3b9c089942c3378971b01f9d8  pack/atlas-v2-
 f9e560867f63f869a04404d71f2cec3fd044cff9fa8fe4074d7852a164e6d76e  pack/atlas-v2-national-trains.json.br
 cdd86a1e3ca8049c5f0d9a2bafd153ecb61fae8d0399efb507ad15cca8679170  pack/atlas-v2-national.json
 266a47555011d89dae2d435422071fcb3400828c33a13e8cc9259b0cda6c8a1b  pack/atlas-v2-national.json.br
+fb6df282827baea828a809c133e60f5cc86dc21b51d85b3aa84c8142c52759bb  pack/atlas-v2-out-map.bin
+848282a07fad44f3f6d178494bc0c6b5778c1237405db9d3a8255b726d5146d1  pack/atlas-v2-out-map.bin.br
 c8b26f09c6be43b52308ac945bf4c600277f817fb9ad58b1a6b98bdd1e76ee40  pack/atlas-v2-out-map.json
 46194f6de2e98438d0efeed122c10e405b4977cf0224d6f8f9801751f227a550  pack/atlas-v2-out-map.json.br
 0a4ad711eed84e909d2cc7209613072fa562ba490c44a3aaee0a17ce695bd7b2  pack/atlas-v2-out-tables.json
