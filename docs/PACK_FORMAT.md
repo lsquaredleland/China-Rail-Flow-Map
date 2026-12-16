@@ -261,9 +261,9 @@ them fails its load guard with "rebuild the data pack". Written by
 
 | Field | File | Shape | Meaning |
 |---|---|---|---|
-| `sec_cum` | lengths | `[n_sec][points]` f64 | Per section, the cumulative track km at each of its points (the first 0). The animation's distance space; a section's length is its last value. |
-| `thr_cum` | lengths | `[n_thr][points]` f64 | The same per throat. |
-| `extra_cum` | national trains | `[n_extra][points]` f64 | The same per extra piece. |
+| `sec_step_m` | lengths | `[n_sec][points]` integer metres | Per section, one step per point (the first 0): the running sum is the cumulative track length at that point, rounded to the metre. The client's running sum / 1000 is `sec_cum`, the cumulative km and the animation's distance space; a section's length is its last value. |
+| `thr_step_m` | lengths | `[n_thr][points]` integer metres | The same per throat (`thr_cum`). |
+| `extra_cum` | national trains | `[n_extra][points]` f64 | Per extra piece, the cumulative track km at each point (the first 0), full precision. |
 | `ferry` | shared | `{sections, in_sections, network}`, each `[[index, k...]]` | The polylines of each list that are the Qiongzhou Strait ferry corridor, ascending; step `k` (point `k - 1` to point `k`) is the water leg. A corridor polyline without a water step has no `k`. |
 | `crow_km` | out-map, per origin | `[[city, km]]` f64 km, ascending by city | For each city with a departure row whose `km` is not positive (unknown), the crow-flies km from the origin's `pt` to the city's `pt`: that row's distance for the distance filter and histogram. Usually empty. |
 | `in_crow_km` | in-map, per origin | `[[city, km]]` | The same for source cities of arrival rows, measured from the city to the origin. |
@@ -278,10 +278,27 @@ by one ulp, `docs/DECISIONS.md`). JSON numbers are the shortest round-trip
 form, so the client reads back the exact f64. `web/tests/packFacts.test.ts`
 compares every value with the client's former derivation over the whole pack.
 
+**The lengths file is rounded to 1 m (2026-12-16, owner decision).** Each
+cumulative value is rounded to whole metres first and then stored as the
+difference from the value before (`facts::steps_m`); the steps are never
+rounded themselves, so the error does not pile up along a polyline: every
+decoded value is within 0.5 m of the exact one, and a value never falls
+below the one before. The client sums the steps and divides by 1000
+(`decodeLengths`), so the atlas holds the same `sec_cum` / `thr_cum` km
+lists as before, rounded. `packFacts.test.ts` allows 0.5 m per value there
+(and 1e-15 relative elsewhere); the audit recomputes every value from the
+geometry (`check_lengths`: one step per point, the first 0, none negative,
+within 0.5 m). The field names carry the unit, so an older client
+(`sec_cum` expected) and an older file (`sec_cum` shipped) each fail the
+other's guard with "rebuild the data pack". `extra_cum` and the octi
+asset's lengths stay full-precision km: they ship in files that change for
+other reasons, and the client reads them unchanged.
+
 The octi schematic asset ships its own `sec_cum` / `thr_cum` / `extra_cum`
-measured the same way on its schematic points (`docs/OCTI.md`); the client's
-octi adapter swaps them in as each file arrives (the lengths file, the
-national trains), with empty `ferry` facts.
+measured the same way on its schematic points, as full-precision km
+(`docs/OCTI.md`); the client's octi adapter swaps them in as each file
+arrives (the lengths file once decoded, the national trains), with empty
+`ferry` facts.
 
 **No `fmt` bump.** Every field is new and optional to older readers (no
 existing field changes meaning, no id or row moves), and a client that needs
@@ -295,18 +312,19 @@ the animation reads lives in its own file:
 
 | Field | File | Loaded |
 |---|---|---|
-| `throats`, `sec_cum`, `thr_cum` | `atlas-v2-lengths.json` (`{fmt, throats, sec_cum, thr_cum}`) | phase 2, in parallel with the out tables (which wait for it); also with the national trains. Only the 24h timeline, the animation and the isolated train read them, and all of those need the out tables or the national trains first. Until it merges, the atlas has no throats and no lengths (`applyLengths`). |
+| `throats`, `sec_cum`, `thr_cum` | `atlas-v2-lengths.json` (`{fmt, throats, sec_step_m, thr_step_m}` since 2026-12-16, see "Geometry facts") | phase 2, in parallel with the out tables (which wait for it); also with the national trains. Only the 24h timeline, the animation and the isolated train read them, and all of those need the out tables or the national trains first. Until it merges, the atlas has no throats and no lengths (`applyLengths`). |
 
-The values are byte-identical to what shared held. Guards: shared must not
-carry any of the three fields (`requireShared` refuses a shared file from
-before the split); the lengths file needs all three, one `thr_cum` per throat
-(`requireLengths`) and one `sec_cum` per section (`requireLengthsFit`). The
-audit checks the same (`check_split`). The octi asset's throats and lengths
+The values were byte-identical to what shared held (until the 1 m rounding
+of 2026-12-16). Guards: shared must not carry any of the three fields
+(`requireShared` refuses a shared file from before the split); the lengths
+file needs the throats and both step lists, one `thr_step_m` per throat
+(`requireLengths`) and one `sec_step_m` per section (`requireLengthsFit`).
+The audit checks the same (`check_split`). The octi asset's throats and lengths
 swap in when the lengths file arrives (`applyOctiLengths`).
 
 Sizes (brotli, the 2026-12-15 pack): shared 1,409,464 -> 571,315 bytes, so
 phase 1 (shared + out-map + outline) 2,004,163 -> 1,166,014 bytes. The
-lengths file is 845,519 bytes.
+lengths file is 845,519 bytes (263,139 since the 1 m rounding of 2026-12-16).
 
 `in_sections` stays in shared. Moving it to in-map was tried (plan A) and
 reverted: 8,605 of the 9,054 inbound sections repeat an outbound polyline,

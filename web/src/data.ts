@@ -2,6 +2,7 @@ import type { InMapData, LengthsData, OutMapData, SharedData } from "./types";
 import {
   decodeFlowMap,
   decodeFlows,
+  decodeLengths,
   isFlowMap,
   isSafetensors,
   requireInMap,
@@ -79,14 +80,15 @@ export async function fetchInMap(): Promise<InMapData> {
   return d;
 }
 
-// The throats and the track lengths (sec_cum / thr_cum): the 24h
-// animation's geometry and distance space, read only by the timeline and
-// the national trains, so not first paint.
+// The throats and the track lengths (whole-metre steps, decoded to the
+// cumulative km sec_cum / thr_cum): the 24h animation's geometry and
+// distance space, read only by the timeline and the national trains, so not
+// first paint.
 export const LENGTHS_URL = "assets/atlas-v2-lengths.json";
 export async function fetchLengths(): Promise<LengthsData> {
   const [d, geom] = await Promise.all([fetchData(LENGTHS_URL), loadGeom()]);
   requireLengths(d, LENGTHS_URL);
-  return geom.lengths(d);
+  return geom.lengths(decodeLengths(d));
 }
 
 // National per-section flows (P3.1/P3.2): fetched only when national flows

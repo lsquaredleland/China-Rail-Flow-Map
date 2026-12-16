@@ -1,6 +1,6 @@
 # How the data pack got smaller
 
-**Status:** draft for discussion, 2026-12-16. Steps 1 to 4 are live. Step 5 is built and not merged. Step 6 is being built, so its sizes come from research prototypes. The exact layouts are in [`PACK_FORMAT.md`](../PACK_FORMAT.md).
+**Status:** draft for discussion, 2026-12-16. Sizes are those of the committed files. The exact layouts are in [`PACK_FORMAT.md`](../PACK_FORMAT.md).
 
 ## The short version
 
@@ -38,7 +38,8 @@ KB are thousands of bytes, after Brotli. "One visit" is all the data an outbound
 | 15 Dec | Step 4: first map split from the animation | 1,166 | 4,309 |
 | 16 Dec | Step 5: smaller flow maps and track shapes | 810 | 3,953 |
 | 16 Dec | Step 5: plus the starter file for 广州 | **385** | 4,306 |
-| Next | Step 6: smaller timetable and tables | **385** | **about 2,970** |
+| 16 Dec | Step 6: smaller timetable and tables | **385** | 2,973 |
+| 16 Dec | Step 7: track lengths rounded to 1 m | **385** | **2,390** |
 
 The pack did not only shrink. It grew when we added trains, and again when we moved calculations out of the browser. Those were choices about correctness, and each was followed by work to win the space back.
 
@@ -84,16 +85,20 @@ Only the animation needs track lengths, so they moved to their own file that loa
 
 Measured on slow 4G with a slowed processor, step 5 moves the live map from 9.7 s to 5.3 s, for the same total download.
 
-## Step 6: smaller timetable and tables (being built)
+## Step 6: smaller timetable and tables (16 December)
 
-**Timetable, 625 to about 176 KB.** Whole trains rarely repeat: 84% have a unique set of stops. The legs between stations do. So the distance comes from the last train on that leg, the running time from the last similar train, and the speed from distance and time. Only the corrections are stored.
+**Timetable, 625 to 179 KB.** Whole trains rarely repeat: 84% have a unique set of stops. The legs between stations do. So the distance comes from the last train on that leg, the running time from the last similar train, and the speed from distance and time. Only the corrections are stored.
 
-**Tables, 1,672 to about 787 KB.** Two ideas:
+**Tables, 1,672 to 785 KB.** Two ideas:
 
 - **Point to the timetable.** Departure and arrival times were stored in both files. The tables now refer to the stop in the timetable.
 - **Routes as station-to-station legs.** Trains between the same two stations nearly always use the same track. Each leg is stored once, and a route is a list of legs.
 
 The price is an order: the tables cannot be read until the timetable is in.
+
+## Step 7: track lengths to the metre (16 December)
+
+**846 to 263 KB.** The lengths were stored to far more digits than anyone can see. Now each distance along a track is rounded to the metre and stored as the step from the point before, a small whole number. This is the only step that gives up any precision. A train moves by 0.28 m typically and 4.5 m at most, about a tenth of a pixel at the closest zoom.
 
 ## What we tried and left out
 
@@ -117,7 +122,7 @@ The price is an order: the tables cannot be read until the timetable is in.
 
 No, but it is close to where the effort stops paying for itself. We have not measured the theoretical limit. Points to discuss:
 
-1. **Track lengths (846 KB)** will be the largest file after step 6. Tighter storage gives about 653 KB with nothing lost. Rounding to 1 cm gives about 210 KB. Computing them in the browser gives about 41 KB, but undoes step 3.
+1. **Track lengths: is 1 m the right rounding?** The other options were tighter storage with nothing lost (about 653 KB), 1 cm (353 KB, trains move by 4.6 cm at most) and computing the lengths in the browser (about 41 KB, but it undoes step 3).
 2. **Is the track shape format worth its complexity?** It is the hardest one to maintain, and it takes about 0.3 s to unpack on a slow phone. It saves 155 KB.
 3. **The starter file is still JSON.** Moving it to the step 5 formats should make the first map faster again.
 4. **Which cities deserve a starter file?** Each adds a file to the pack but costs other visitors nothing.

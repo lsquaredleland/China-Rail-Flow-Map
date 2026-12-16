@@ -6,7 +6,15 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
-import type { DecodedOutline, LengthsData, NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../src/types";
+import type {
+  DecodedOutline,
+  LengthsData,
+  LengthsFile,
+  NationalTrainsPack,
+  OutlineData,
+  RawOrigin,
+  SharedData,
+} from "../src/types";
 import {
   applyOcti,
   applyOctiLengths,
@@ -16,7 +24,7 @@ import {
   urlWithGeom,
   type OctiPack,
 } from "../src/lib/geom/octi";
-import { decodeFlat } from "../src/lib/decode";
+import { decodeFlat, decodeLengths } from "../src/lib/decode";
 import { REAL_GEOM, octiGeom } from "../src/lib/geom";
 
 const bytes = (f: string): Buffer => brotliDecompressSync(readFileSync(`public/assets/${f}.json.br`));
@@ -158,7 +166,9 @@ describe("geomOcti", () => {
     expect(octi.outline?.lines.length, STALE).toBe(outline.lines.length);
     requireOcti(octi, shared);
     expect(applyOctiTrains(nat, octi).extra.length).toBe(nat.extra.length);
-    expect(applyOctiLengths(load<LengthsData>("atlas-v2-lengths"), octi).throats.length).toBe(octi.n_thr);
+    expect(applyOctiLengths(decodeLengths(load<LengthsFile>("atlas-v2-lengths")), octi).throats.length).toBe(
+      octi.n_thr,
+    );
     // every section decodes to >= 2 points; most lie on octilinear legs
     let legs = 0,
       oct = 0;

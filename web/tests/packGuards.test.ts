@@ -16,7 +16,7 @@ import {
   requireShared,
 } from "../src/lib";
 import type { Columns } from "../src/lib";
-import type { SchedulesData } from "../src/types";
+import type { LengthsFile, SchedulesData } from "../src/types";
 import { ASSETS, loadJson, pack } from "./fixture";
 
 const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
@@ -52,7 +52,7 @@ describe("pack guards", () => {
     expect(() => requireShared(p.shared, "shared")).not.toThrow();
     expect(() => requireOutMap(p.map, "out-map")).not.toThrow();
     expect(() => requireInMap(loadJson("atlas-v2-in-map.json"), "in-map")).not.toThrow();
-    expect(() => requireLengths(p.lengths, "lengths")).not.toThrow();
+    expect(() => requireLengths(loadJson("atlas-v2-lengths.json"), "lengths")).not.toThrow();
     expect(() => requireLengthsFit(p.lengths, p.shared.sections.length, "lengths")).not.toThrow();
     expect(() => requireOutTables(cols("atlas-v2-out-tables-2.safetensors"), "out")).not.toThrow();
     expect(() => requireInTables(cols("atlas-v2-in-tables-2.safetensors"), "in")).not.toThrow();
@@ -93,11 +93,17 @@ describe("pack guards", () => {
     expect(() => requireInMap({ fmt: 6, origins: [{ srcs: [], in_flows: [], in_crow_km: [] }] }, "x")).not.toThrow();
   });
 
-  test("lengths: reject a missing list, a throat without a length, or a section count that does not match", () => {
+  test("lengths: reject a missing list, the older km lists, a throat without a length, or a section count that does not match", () => {
+    const f = loadJson<LengthsFile>("atlas-v2-lengths.json");
+    fmtError(
+      () => requireLengths({ fmt: 6, sec_step_m: [], thr_step_m: [] }, "x"),
+      /needs throats, sec_step_m and thr_step_m/,
+    );
+    // A file from before the 1 m rounding (full-precision km) asks for a rebuild.
+    fmtError(() => requireLengths({ fmt: 6, throats: [], sec_cum: [], thr_cum: [] }, "x"), /sec_step_m/);
+    fmtError(() => requireLengths({ ...f, fmt: 5 }, "x"), /unsupported data format 5/);
+    fmtError(() => requireLengths({ ...f, thr_step_m: f.thr_step_m.slice(1) }, "x"), /one thr_step_m per throat/);
     const l = pack().lengths;
-    fmtError(() => requireLengths({ fmt: 6, sec_cum: [], thr_cum: [] }, "x"), /needs throats, sec_cum and thr_cum/);
-    fmtError(() => requireLengths({ ...l, fmt: 5 }, "x"), /unsupported data format 5/);
-    fmtError(() => requireLengths({ ...l, thr_cum: l.thr_cum.slice(1) }, "x"), /one thr_cum per throat/);
     fmtError(() => requireLengthsFit(l, l.sec_cum.length + 1, "x"), /do not match/);
   });
 

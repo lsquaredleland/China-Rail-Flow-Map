@@ -8,7 +8,7 @@
 |---|---|---|
 | T0 Bench in repo | ✅ | `web/tools/bench/`, `bun run bench` (PR #45) |
 | T1 Manifest + pack id | ❌ | |
-| T2 Facts out of the client (ferry flag, class table, romanised names, section lengths, `pStart`, `boardAbs`, `firstVisit`) | ◐ | done: the national trains file (#16, PR #43); the class bucket per train (`train_table[].ci`, #158); the ferry corridor and its water legs (shared `ferry`), the track lengths per point (shared `sec_cum` / `thr_cum`, national trains `extra_cum`, the octi asset's own), a distance for every table row (map `crow_km` / `in_crow_km`) (2026-12-13, `docs/PACK_FORMAT.md`). Open: romanised names, `pStart`, `boardAbs`, `firstVisit` |
+| T2 Facts out of the client (ferry flag, class table, romanised names, section lengths, `pStart`, `boardAbs`, `firstVisit`) | ◐ | done: the national trains file (#16, PR #43); the class bucket per train (`train_table[].ci`, #158); the ferry corridor and its water legs (shared `ferry`), the track lengths per point (`sec_cum` / `thr_cum`, since 2026-12-15 in the lengths file and since 2026-12-16 rounded to the metre, 263,139 bytes; national trains `extra_cum`, the octi asset's own), a distance for every table row (map `crow_km` / `in_crow_km`) (2026-12-13, `docs/PACK_FORMAT.md`). Open: romanised names, `pStart`, `boardAbs`, `firstVisit` |
 | T3 Client consumes T2 | ❌ | waits on T2 |
 | T4 Binary columnar container | ◐ | the tables as safetensors columns (PR #140), coded smaller with the timetable (`crfm-tables-2`, `crfm-timetable-1`, 2026-12-16, `docs/PACK_FORMAT.md`, "Phase 2 order" below); the flow maps as `crfm-flows-1` streams and the shared geometry as `crfm-geom-1` (2026-12-16) |
 | T5 New timetable ingest | ✅ | the 11k train export, on fmt 6 (2026-10-25) |
@@ -17,7 +17,8 @@
 Of the 16 inventory rows marked **move** or **shape** (§3), 5 are done (#3 tables, #16 national
 trains; on 2026-12-13 #5 the `distKm` fallback, #10 the section lengths and #27 the ferry). #10
 ships lengths measured on the 1e4 geometry the client draws, not on OSM node geometry as the row
-proposed, so the dot's distance space and every pixel stay as they were. The text below is the original audit. It reviews the
+proposed, so the dot's distance space and every pixel stay as they were (until the 1 m rounding of
+2026-12-16, which moves a dot by 0.28 m typically and 4.5 m at most). The text below is the original audit. It reviews the
 owner's "make the client as dumb as possible" premise (2026-10-25), sets out the target data
 contract between the Rust pipeline and the web client, audits every client-side derivation on
 `deckgl` @ `58426d1` against it, and sequences the moves against the deck.gl plan

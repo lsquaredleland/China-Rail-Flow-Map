@@ -89,6 +89,29 @@ pub fn cum_km(g: &str) -> Vec<f64> {
     cum
 }
 
+/// The lengths file's form of a cumulative km list (docs/PACK_FORMAT.md,
+/// 2026-12-16): each cumulative value rounded to whole metres, then stored as
+/// the step from the value before (the first 0). The client sums the steps
+/// and divides by 1000. Rounding the cumulative values, never the steps,
+/// keeps every decoded value within half a metre of its exact one however
+/// long the polyline.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "metres along one polyline, far below 2^53; the rounding is the format"
+)]
+pub fn steps_m(cum_km: &[f64]) -> Vec<i64> {
+    let mut prev = 0;
+    cum_km
+        .iter()
+        .map(|&km| {
+            let m = (km * 1000.0).round() as i64;
+            let step = m - prev;
+            prev = m;
+            step
+        })
+        .collect()
+}
+
 impl Crossing {
     /// True when a polyline's box spans the crossing.
     fn spans(&self, bb: [f64; 4]) -> bool {
@@ -167,6 +190,14 @@ mod tests {
         assert!((c[1] - 111.194_926_644_558_74).abs() < 1e-9, "{}", c[1]);
         assert!(c[2] > c[1]);
         assert_eq!(cum_km(&enc4(&[[110.0, 20.0]])), vec![0.0]);
+    }
+
+    #[test]
+    fn steps_round_the_cumulative_values_not_the_steps() {
+        // Three steps of 0.4 m: rounding each step would give 0 m everywhere.
+        let cum = [0.0, 0.0004, 0.0008, 0.0012, 2.5];
+        assert_eq!(steps_m(&cum), vec![0, 0, 1, 0, 2499]);
+        assert_eq!(steps_m(&[0.0]), vec![0]);
     }
 
     #[test]

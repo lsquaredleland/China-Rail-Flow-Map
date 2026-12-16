@@ -239,7 +239,8 @@ export interface NationalTrainsPack {
   chords: [number, ChordLeg[]][];
   extra: string[];
   on_sec: [number, number][];
-  /** Cumulative track km at each point of each extra piece (as `sec_cum`). */
+  /** Cumulative track km at each point of each extra piece (as the decoded
+      lengths file's `sec_cum`, but full precision). */
   extra_cum: number[][];
 }
 
@@ -278,15 +279,26 @@ export interface InMapData {
   origins: InMapOrigin[];
 }
 
-/** atlas-v2-lengths.json: what only the animation reads, loaded behind
-    first paint with the out tables (and the national trains). */
-export interface LengthsData {
+/** atlas-v2-lengths.json as shipped: what only the animation reads, loaded
+    behind first paint with the out tables (and the national trains).
+    `decodeLengths` turns it into `LengthsData`. */
+export interface LengthsFile {
   fmt: number;
   /** fmt 6 (O1): station-throat pieces, geometry only. Path entry `n + j`
       (n = that direction's section count) is throat j; never a flow. */
   throats: string[];
-  /** Per section / throat: cumulative track km at each point (first 0), the
-      animation's distance space. */
+  /** Per section / throat, one whole-metre step per point (the first 0): the
+      running sum is the cumulative track length rounded to the metre. */
+  sec_step_m: number[][];
+  thr_step_m: number[][];
+}
+
+/** The lengths file decoded: the throats and, per section / throat, the
+    cumulative track km at each point (first 0), the animation's distance
+    space. */
+export interface LengthsData {
+  fmt: number;
+  throats: string[];
   sec_cum: number[][];
   thr_cum: number[][];
 }

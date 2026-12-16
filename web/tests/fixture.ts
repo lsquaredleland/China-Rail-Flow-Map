@@ -6,8 +6,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { dirname, join } from "node:path";
-import { applyLengths, buildOrigin, decodeFlows, expandOutTables, prepAtlas, requireFmt } from "../src/lib";
-import type { LengthsData, OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
+import {
+  applyLengths,
+  buildOrigin,
+  decodeFlows,
+  decodeLengths,
+  expandOutTables,
+  prepAtlas,
+  requireFmt,
+  requireLengths,
+} from "../src/lib";
+import type { OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
 
 export const ASSETS = join(import.meta.dir, "../public/assets");
 
@@ -20,9 +29,10 @@ function build() {
   const map = loadJson<OutMapData>("atlas-v2-out-map.json");
   const tablesRaw = loadJson<OutTablesPack>("atlas-v2-out-tables.json");
   const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
-  const lengths = loadJson<LengthsData>("atlas-v2-lengths.json");
+  const lengthsFile: unknown = loadJson("atlas-v2-lengths.json");
+  requireLengths(lengthsFile, "lengths");
+  const lengths = decodeLengths(lengthsFile);
   requireFmt(shared.fmt, "shared");
-  requireFmt(lengths.fmt, "lengths");
   requireFmt(map.fmt, "map");
   requireFmt(tablesRaw.fmt, "tables");
   for (const o of map.origins) decodeFlows(o.flows);

@@ -3,7 +3,7 @@
    have the lengths the format ties together, and `fmt` matches. No row is
    validated (the files are tens of MB). A failure throws a FmtError, the
    error the load path already reports as "rebuild the data pack". */
-import type { InMapData, LengthsData, OutMapData, SharedData } from "../../types";
+import type { InMapData, LengthsData, LengthsFile, OutMapData, SharedData } from "../../types";
 import { requireFmt } from "../decode";
 import type { Columns } from "../decode";
 import { FLOW_CLASSES } from "../origin";
@@ -43,7 +43,7 @@ export function requirePackHeader<T>(d: unknown, url: string): asserts d is T {
 const SHARED_TABLES = ["city_table", "station_table", "train_table", "sections", "in_sections", "network"] as const;
 // Fields that moved out of shared into the lengths file (docs/PACK_FORMAT.md,
 // first-paint split): a shared file that still carries them is from an older pack.
-const MOVED_OUT = ["throats", "sec_cum", "thr_cum"] as const;
+const MOVED_OUT = ["throats", "sec_cum", "thr_cum", "sec_step_m", "thr_step_m"] as const;
 
 /** Throw a FmtError unless `d` is an atlas-v2-shared.json: every table
     present, none of the fields that moved to the lengths file,
@@ -93,16 +93,19 @@ export function requireInMap(d: unknown, url: string): asserts d is InMapData {
 }
 
 /** Throw a FmtError unless `d` is an atlas-v2-lengths.json: the throats and
-    one length list per throat. The sections' lengths are checked against
-    the atlas once both are in (requireLengthsFit). */
-export function requireLengths(d: unknown, url: string): asserts d is LengthsData {
+    one whole-metre step list per throat. The sections' lists are checked
+    against the atlas once both are in (requireLengthsFit). A file with the
+    older full-precision `sec_cum` / `thr_cum` fails here. */
+export function requireLengths(d: unknown, url: string): asserts d is LengthsFile {
   const o = header(d, url);
-  if (!arrays(o, ["throats", "sec_cum", "thr_cum"])) fail(url, "lengths pack needs throats, sec_cum and thr_cum");
+  if (!arrays(o, ["throats", "sec_step_m", "thr_step_m"])) {
+    fail(url, "lengths pack needs throats, sec_step_m and thr_step_m");
+  }
   const n = (k: string) => {
     const v = o[k];
     return Array.isArray(v) ? v.length : -1;
   };
-  if (n("thr_cum") !== n("throats")) fail(url, "lengths pack needs one thr_cum per throat");
+  if (n("thr_step_m") !== n("throats")) fail(url, "lengths pack needs one thr_step_m per throat");
 }
 
 /** Throw a FmtError unless `l` has one length list per section. */

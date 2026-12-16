@@ -125,7 +125,7 @@
 //!   (shared is shared). The four origin files partition the combined
 //!   origins exactly; the packer asserts the partition before writing.
 //! - atlas-v2-lengths.json: the station throats `throats` and the track
-//!   lengths `sec_cum` / `thr_cum` (see the geometry facts below), which only
+//!   lengths `sec_step_m` / `thr_step_m` (see the geometry facts below), which only
 //!   the animation reads, so they load behind first paint with the tables.
 //! - atlas-v2-out-map.bin / atlas-v2-in-map.bin: the two map files as
 //!   compact integer streams (`crfm_pack::flows`, docs/PACK_FORMAT.md "Flow
@@ -227,10 +227,12 @@
 //!
 //! Geometry facts (T2, `crfm_pack::facts`; the client reads them instead of
 //! deriving them, docs/PACK_FORMAT.md):
-//! - lengths `sec_cum[s]` / `thr_cum[t]` (`atlas-v2-lengths.json`, `{fmt,
-//!   throats, sec_cum, thr_cum}`): per section / throat, the
-//!   cumulative track km at each of its points (one per point, the first 0),
-//!   on the points as the client decodes them; the animation's distance space.
+//! - lengths `sec_step_m[s]` / `thr_step_m[t]` (`atlas-v2-lengths.json`,
+//!   `{fmt, throats, sec_step_m, thr_step_m}`): per section / throat, the
+//!   cumulative track length at each of its points (one per point, the first
+//!   0), on the points as the client decodes them, rounded to whole metres
+//!   and stored as the step from the point before (`facts::steps_m`); the
+//!   client's running sum / 1000 is the animation's distance space in km.
 //! - shared `class_buckets`: the 8 class bucket names in index order
 //!   (`Country::class_buckets`), the order of `ci` and of the flow rows'
 //!   class columns.
@@ -238,7 +240,8 @@
 //!   `[index, k...]` for the polylines that are the Qiongzhou Strait ferry
 //!   corridor (`Country::ferry`), where step `k` (point `k - 1` to `k`) is the
 //!   water leg.
-//! - national trains `extra_cum[e]`: the same lengths for the extra pieces.
+//! - national trains `extra_cum[e]`: the same lengths for the extra pieces,
+//!   as full-precision cumulative km (not rounded).
 //! - out-map origin `crow_km` / in-map origin `in_crow_km`: `[[city, km]]`,
 //!   ascending by city, the crow-flies km between the origin and each city
 //!   that has a train row without a known km (`km <= 0`); the row's distance
@@ -1019,9 +1022,18 @@ fn cum_lists(v: &Value) -> Value {
     json!(polys(v).into_iter().map(facts::cum_km).collect::<Vec<_>>())
 }
 
+/// The same lengths as whole-metre steps per polyline (`facts::steps_m`),
+/// the lengths file's form.
+fn step_lists(v: &Value) -> Value {
+    json!(polys(v)
+        .into_iter()
+        .map(|g| facts::steps_m(&facts::cum_km(g)))
+        .collect::<Vec<_>>())
+}
+
 /// The geometry facts of the packed shared file (see the header). Moves the
-/// throats out of shared and returns the lengths file (`throats`, `sec_cum`,
-/// `thr_cum`), which ships on its own.
+/// throats out of shared and returns the lengths file (`throats`,
+/// `sec_step_m`, `thr_step_m`), which ships on its own.
 fn add_geometry_facts(shared: &mut Value) -> Value {
     let strait = China.ferry();
     let ferry = json!({
@@ -1029,13 +1041,13 @@ fn add_geometry_facts(shared: &mut Value) -> Value {
         "in_sections": strait.split(&polys(get(shared, "in_sections"))),
         "network": strait.split(&polys(get(shared, "network"))),
     });
-    let sec_cum = cum_lists(get(shared, "sections"));
-    let thr_cum = cum_lists(get(shared, "throats"));
+    let sec_step_m = step_lists(get(shared, "sections"));
+    let thr_step_m = step_lists(get(shared, "throats"));
     let m = shared.as_object_mut().unwrap();
     m.insert("class_buckets".into(), json!(China.class_buckets()));
     m.insert("ferry".into(), ferry);
     let throats = m.shift_remove("throats").unwrap();
-    json!({ "fmt": DATA_FMT, "throats": throats, "sec_cum": sec_cum, "thr_cum": thr_cum })
+    json!({ "fmt": DATA_FMT, "throats": throats, "sec_step_m": sec_step_m, "thr_step_m": thr_step_m })
 }
 
 /// `[[city, km]]` (ascending city) for the cities of `rows` (positional

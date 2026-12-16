@@ -39,7 +39,10 @@ const extraBase = nSecAll + atlas.thr.len.length;
 
 /** Spike oracle over an out-tables path: expanded to vertices with cumulative
     distance (chord gaps added at the widest join of each leg), then the
-    position at each distance by binary search over those vertices. */
+    position at each distance by binary search over those vertices. A step
+    along a section or throat is the pack's own length for it (the lengths
+    file, rounded to the metre; packFacts.test.ts checks those against the
+    geometry), so this checks the expansion, not the lengths. */
 function oracleXY(t: number, dists: number[]) {
   const path = tablesRaw.paths[t];
   const chordLegs = new Map(tablesRaw.chords).get(t) || [];
@@ -76,18 +79,13 @@ function oracleXY(t: number, dists: number[]) {
     const { set, g, rev } = loc(path[i]);
     const cnt = set.len[g],
       off = set.off[g];
-    let px = 0,
-      py = 0;
+    const c = set.cum![g];
     for (let k = 0; k < cnt; k++) {
       const kk = rev ? cnt - 1 - k : k;
-      const x = set.pts[off + kk * 2],
-        y = set.pts[off + kk * 2 + 1];
-      if (k > 0) cum += haversineKm([px, py], [x, y]);
-      vx.push(x);
-      vy.push(y);
+      if (k > 0) cum += Math.abs(c[kk] - c[rev ? kk + 1 : kk - 1]);
+      vx.push(set.pts[off + kk * 2]);
+      vy.push(set.pts[off + kk * 2 + 1]);
       vd.push(cum);
-      px = x;
-      py = y;
     }
   }
   const res = dists.map((d) => {

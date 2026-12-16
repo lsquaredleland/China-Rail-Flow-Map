@@ -12,6 +12,7 @@ use std::path::Path;
 use super::json::*;
 use super::pack_pass::PackFiles;
 use crate::country::Country;
+use crfm_pack::facts;
 use crfm_pack::flows;
 use crfm_pack::geomcodec;
 use crfm_pack::pack::{self, DATA_FMT};
@@ -176,23 +177,68 @@ pub fn check_formats(
 
 /// The first-paint split (docs/PACK_FORMAT.md): shared carries no throats
 /// and no track lengths; the lengths file (`fmt: DATA_FMT`) carries the
-/// `throats`, one `sec_cum` per section and one `thr_cum` per throat.
+/// `throats`, one `sec_step_m` per section and one `thr_step_m` per throat.
 pub fn check_split(shared: &Value, lengths: &Value) -> bool {
-    let moved_out = ["throats", "sec_cum", "thr_cum"]
+    let moved_out = ["throats", "sec_cum", "thr_cum", "sec_step_m", "thr_step_m"]
         .iter()
         .all(|k| shared.get(*k).is_none());
     let n = |v: &Value| v.as_array().map(Vec::len);
     let ok = moved_out
         && lengths.get("fmt").and_then(Value::as_i64) == Some(DATA_FMT)
         && n(&lengths["throats"]).is_some()
-        && n(&lengths["sec_cum"]).is_some()
-        && n(&lengths["sec_cum"]) == n(&shared["sections"])
-        && n(&lengths["thr_cum"]) == n(&lengths["throats"]);
+        && n(&lengths["sec_step_m"]).is_some()
+        && n(&lengths["sec_step_m"]) == n(&shared["sections"])
+        && n(&lengths["thr_step_m"]) == n(&lengths["throats"]);
     println!(
         "AUDIT pack split (lengths file with the throats): {}",
         pass_fail(ok)
     );
     ok
+}
+
+/// The lengths file's values (docs/PACK_FORMAT.md, 2026-12-16): per section
+/// and throat, one whole-metre step per point, the first 0, none negative
+/// (the running sum never falls), and every running sum within half a metre
+/// of the length recomputed from the geometry (`facts::cum_km`). Run after
+/// `check_split` passed (the lists line up with the polylines).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "metres along one polyline, far below 2^52"
+)]
+pub fn check_lengths(shared: &Value, lengths: &Value) -> bool {
+    let mut bad = 0usize;
+    let mut n = 0usize;
+    let mut worst = 0f64;
+    let sets = [
+        (&shared["sections"], &lengths["sec_step_m"]),
+        (&lengths["throats"], &lengths["thr_step_m"]),
+    ];
+    for (polys, steps) in sets {
+        for (p, st) in arr(polys).iter().zip(arr(steps)) {
+            let g = p.get("g").unwrap_or(p).as_str().unwrap_or("");
+            let exact = facts::cum_km(g);
+            let st: Option<Vec<i64>> = arr(&st).iter().map(Value::as_i64).collect();
+            let Some(st) = st.filter(|v| v.len() == exact.len() && v.first() == Some(&0)) else {
+                bad += 1;
+                continue;
+            };
+            let mut sum = 0i64;
+            let mut ok = true;
+            for (step, km) in st.iter().zip(&exact) {
+                sum += step;
+                n += 1;
+                let off = (sum as f64 - km * 1000.0).abs();
+                worst = worst.max(off);
+                ok &= *step >= 0 && off <= 0.5 + 1e-6;
+            }
+            bad += usize::from(!ok);
+        }
+    }
+    println!(
+        "AUDIT pack lengths (whole-metre steps within 0.5 m of the geometry): {n} values, worst {worst:.4} m, {bad} bad polylines: {}",
+        pass_fail(bad == 0)
+    );
+    bad == 0
 }
 
 /// Every city point is a real place in China's box (a [0,0] point once
