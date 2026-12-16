@@ -24,8 +24,9 @@ interface SecGeometryCache {
 const secGeometryCache = new WeakMap<DecodedSet, SecGeometryCache>();
 
 /** The set's section lengths and cumulative km per point, from the pack's
-    `sec_cum` / `thr_cum` / `extra_cum` (the pipeline measures them on the
-    points as decoded here). A set without them is a stale pack. */
+    `sec_cum` / `thr_cum` (the lengths file, decoded; rounded to the metre)
+    and `extra_cum` (the pipeline measures them on the points as decoded
+    here). A set without them is a stale pack. */
 export function getSecGeometry(secSet: DecodedSet): SecGeometryCache {
   const cached = secGeometryCache.get(secSet);
   if (cached) return cached;

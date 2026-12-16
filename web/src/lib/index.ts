@@ -69,6 +69,7 @@ export type {
 export {
   DATA_FMT,
   applyLengths,
+  decodeLengths,
   decodeFlat,
   decodeFlows,
   decodeSecs,

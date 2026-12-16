@@ -35,8 +35,9 @@ export interface OctiPack {
   throats: string[];
   extra: string[];
   /** Cumulative track km at each point of each schematic section, throat and
-      extra piece (as the lengths pack's `sec_cum`), measured on the schematic
-      points: the animation's distance space on this geometry. */
+      extra piece (as the decoded lengths file's `sec_cum`, but full
+      precision), measured on the schematic points: the animation's distance
+      space on this geometry. */
   sec_cum: number[][];
   thr_cum: number[][];
   extra_cum: number[][];

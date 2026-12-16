@@ -9,6 +9,7 @@ import type {
   InTablesData,
   InTablesPack,
   LengthsData,
+  LengthsFile,
   OutTablesData,
   OutTablesPack,
   OutlineData,
@@ -163,6 +164,17 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
   e.lat0 -= 1.0;
   e.lat1 += 1.0;
   return { data, sec, inSec, net, thr, extent: e };
+}
+
+/** The lengths file's whole-metre steps as cumulative km (docs/PACK_FORMAT.md,
+    "Geometry facts"): the running sum of each list, divided by 1000. */
+export function decodeLengths(f: LengthsFile): LengthsData {
+  const cum = (lists: number[][]) =>
+    lists.map((steps) => {
+      let m = 0;
+      return steps.map((d) => (m += d) / 1000);
+    });
+  return { fmt: f.fmt, throats: f.throats, sec_cum: cum(f.sec_step_m), thr_cum: cum(f.thr_step_m) };
 }
 
 /** Merge the lengths file into the atlas, in place (idempotent): the

@@ -1,15 +1,17 @@
-// The pack's geometry facts (T2: shared `sec_cum` / `thr_cum` / `ferry`,
-// national trains `extra_cum`, map `crow_km` / `in_crow_km`, octi's own
-// lengths) against the derivations the client ran before they were shipped,
-// over the whole committed pack. The oracles below are those derivations,
-// verbatim.
+// The pack's geometry facts (T2: the lengths file's track lengths, shared
+// `ferry`, national trains `extra_cum`, map `crow_km` / `in_crow_km`, octi's
+// own lengths) against the derivations the client ran before they were
+// shipped, over the whole committed pack. The oracles below are those
+// derivations, verbatim.
 //
 // Ferry flags and water steps must select exactly the same polylines and
 // split points. Lengths: browsers' own Math.sin / cos / asin differ by one
 // ulp between engines (V8 against JavaScriptCore) on about 1.5 % of these
 // values, so bit equality with "the client" is not defined; the pipeline
-// uses one platform-independent libm and every value must sit within
-// MAX_REL of this engine's (docs/DECISIONS.md, 2026-12-13).
+// uses one platform-independent libm and every full-precision value must sit
+// within MAX_REL of this engine's (docs/DECISIONS.md, 2026-12-13). The
+// lengths file's values are rounded to the metre (2026-12-16): each must sit
+// within MAX_ROUND_KM of this engine's.
 import { describe, expect, test } from "bun:test";
 import { decodeSet, expandInTables, haversineKm, isFerrySection, splitFerry } from "../src/lib";
 import { ARR, DEP } from "../src/lib/pack/columns";
@@ -21,6 +23,10 @@ import { loadJson, nationalTrains, origin, pack } from "./fixture";
 
 /** Largest relative difference allowed between a shipped and a derived length. */
 const MAX_REL = 1e-15;
+/** Largest difference allowed between a length from the lengths file (rounded
+    to the metre) and a derived one: half a metre, plus 1 micrometre for the
+    engines' one-ulp spread on a value that sits exactly half-way. */
+const MAX_ROUND_KM = 0.0005 + 1e-9;
 
 /* ---------- the client's derivations before T2 (oracles) ---------- */
 
@@ -87,12 +93,14 @@ function oldSplitFerry(set: DecodedSet) {
 /* ---------- comparisons ---------- */
 
 /** Every shipped cumulative length of `set` against the oracle; returns the
-    value count, how many are bit-identical and the largest relative gap. */
+    value count, how many are bit-identical and the largest relative and
+    absolute (km) gaps. */
 function compareLengths(set: DecodedSet) {
   const { secCumLens, secLengths } = getSecGeometry(set);
   let n = 0;
   let same = 0;
   let maxRel = 0;
+  let maxAbs = 0;
   for (let s = 0; s < set.len.length; s++) {
     const want = oldCum(set, s);
     const got = secCumLens[s];
@@ -101,16 +109,27 @@ function compareLengths(set: DecodedSet) {
     for (let k = 0; k < want.length; k++) {
       n++;
       if (got[k] === want[k]) same++;
-      else maxRel = Math.max(maxRel, Math.abs(got[k] - want[k]) / Math.abs(want[k]));
+      else {
+        maxRel = Math.max(maxRel, Math.abs(got[k] - want[k]) / Math.abs(want[k]));
+        maxAbs = Math.max(maxAbs, Math.abs(got[k] - want[k]));
+      }
     }
   }
-  return { n, same, maxRel };
+  return { n, same, maxRel, maxAbs };
 }
 
+/** Full-precision lengths (national trains, octi): within MAX_REL. */
 function expectLengths(label: string, set: DecodedSet): void {
   const r = compareLengths(set);
   console.log(`${label}: ${r.n} lengths, ${r.same} bit-identical, ${r.n - r.same} within ${r.maxRel.toExponential(2)}`);
   expect(r.maxRel).toBeLessThanOrEqual(MAX_REL);
+}
+
+/** The lengths file's lengths (rounded to the metre): within MAX_ROUND_KM. */
+function expectRounded(label: string, set: DecodedSet): void {
+  const r = compareLengths(set);
+  console.log(`${label}: ${r.n} lengths, worst ${(r.maxAbs * 1000).toFixed(4)} m from the derived value`);
+  expect(r.maxAbs).toBeLessThanOrEqual(MAX_ROUND_KM);
 }
 
 const polys = (secs: { g: string }[]) => secs.map((s) => s.g);
@@ -118,18 +137,24 @@ const polys = (secs: { g: string }[]) => secs.map((s) => s.g);
 describe("track lengths", () => {
   test("sections and throats", () => {
     const { atlas } = pack();
-    expectLengths("sections", atlas.sec);
-    expectLengths("throats", atlas.thr);
+    expectRounded("sections", atlas.sec);
+    expectRounded("throats", atlas.thr);
   });
 
   test("throats plus the national trains' extra pieces", () => {
     const { atlas, lengths } = pack();
     const nt = nationalTrains().data as NationalTrainsPack;
     expect(nt.extra_cum.length).toBe(nt.extra.length);
+    // Joined as buildNational joins them; the throats' part is rounded, the
+    // extra pieces' part full precision.
     const thr = decodeSet([...lengths.throats, ...nt.extra], undefined, undefined, {
       cum: [...lengths.thr_cum, ...nt.extra_cum],
     });
-    expectLengths(`throats + extra (${nationalTrains().source})`, thr);
+    expectRounded(`throats + extra (${nationalTrains().source})`, thr);
+    expectLengths(
+      `extra (${nationalTrains().source})`,
+      decodeSet(nt.extra, undefined, undefined, { cum: nt.extra_cum }),
+    );
     expect(atlas.thr.len.length).toBe(lengths.throats.length);
   });
 
