@@ -13,6 +13,7 @@
 //       after the scenario.
 //   env SHOTS_FONT_CACHE where the pinned Google Fonts responses live (default
 //       ~/.cache/crfm-shots-fonts); delete it to take the fonts Google serves today.
+//       Only builds from before the self-hosted fonts (2026-12-16) ask Google.
 //
 // Determinism: every scenario runs in a fresh browser context (empty
 // storage), fixed 1280x800 viewport, light colour scheme, ?theme=light,
@@ -21,11 +22,15 @@
 // only: SwiftShader anti-aliasing differs, so do not compare across machines.
 //
 // Two things the page does not control are pinned here, not in the app:
-//  - Web fonts. fonts.googleapis.com answers the same stylesheet URL with one of
-//    two builds (sliced Noto Sans SC and Inter files, or per-weight files), and
-//    the two draw every glyph with slightly different weight, so a whole page
-//    of text could change between two shots of one build. The first run stores
-//    each Google Fonts response; every later run is served from that store.
+//  - Web fonts, for older builds. The site now serves its own fonts
+//    (public/fonts, scripts/fonts/build_fonts.py), which need no pinning. Builds
+//    from before 2026-12-16 load Google Fonts, and fonts.googleapis.com answers
+//    the same stylesheet URL with one of two builds (sliced Noto Sans SC and
+//    Inter files, or per-weight files) that draw every glyph with slightly
+//    different weight, so a whole page of text could change between two shots
+//    of one build. The first run stores each Google Fonts response; every later
+//    run is served from that store. Kept so an older build can still be shot for
+//    comparison with a new one.
 //  - CSS transitions are switched off (a stylesheet added here, not an app mode):
 //    an element that moved under one (the timeline needle, the legend growing its
 //    train rows) kept anti-aliasing that varied run to run. A finished transition
@@ -77,7 +82,7 @@ const setMinute = async (pg, m) => {
   await sleep(500);
 };
 
-/* Serve Google Fonts requests from FONT_CACHE, storing each response on first use. */
+/* Serve Google Fonts requests (older builds only) from FONT_CACHE, storing each response on first use. */
 const FONT_CACHE = process.env.SHOTS_FONT_CACHE || path.join(os.homedir(), ".cache", "crfm-shots-fonts");
 const pinFonts = async (pg) => {
   await pg.setRequestInterception(true);

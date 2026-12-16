@@ -180,6 +180,13 @@ the result byte for byte, ignoring the `build` provenance block. A refactor must
 print `PASS: pack identical`. Local paths in scripts stay repo-relative, so a
 moved checkout keeps working.
 
+**Fonts follow the pack.** The site's web fonts are subsets of the characters
+the pack and the UI can show (`scripts/fonts/build_fonts.py`,
+`web/public/fonts/README.md`). A pack that gains a station name can gain a
+character: when `web/tests/fonts.test.ts` fails after copying a new pack in,
+run `just fonts` and commit the regenerated `web/public/fonts/*.woff2` and
+`web/src/styles/fonts.css` with the pack.
+
 Rebuild staged:
 ```bash
 # From pipeline/. Every input is committed (data/) except the OSM extract
