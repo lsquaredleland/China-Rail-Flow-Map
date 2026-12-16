@@ -35,20 +35,28 @@ for (const f of readdirSync("public/assets")) {
   hashedAssets.push([f, hashed, bytes]);
 }
 // The starter files (src/starter.ts, docs/PACK_FORMAT.md "Starter files"):
-// each names its origin in its own header. Their list is baked into the
-// bundle (the loader picks one) and into the pre-paint script (which
-// preloads it), so adding a city needs no client change.
+// each names its origin in its own safetensors header (`__metadata__`).
+// Their list is baked into the bundle (the loader picks one) and into the
+// pre-paint script (which preloads it), so adding a city needs no client
+// change.
 const { brotliDecompressSync } = await import("node:zlib");
 const starters = readdirSync("public/assets")
-  .filter((f) => /^atlas-v2-starter-.*\.json\.br$/.test(f))
+  .filter((f) => /^atlas-v2-starter-.*\.safetensors\.br$/.test(f))
   .sort()
   .map((f) => {
-    const { starter } = JSON.parse(brotliDecompressSync(readFileSync(`public/assets/${f}`)).toString("utf8"));
-    if (!starter || typeof starter.zh !== "string" || typeof starter.en !== "string") {
+    const u8 = brotliDecompressSync(readFileSync(`public/assets/${f}`));
+    let md = null;
+    try {
+      const hl = Number(u8.readBigUInt64LE(0));
+      md = JSON.parse(u8.subarray(8, 8 + hl).toString("utf8")).__metadata__;
+    } catch {
+      /* reported below */
+    }
+    if (md?.format !== "crfm-starter-1" || typeof md.zh !== "string" || typeof md.en !== "string") {
       console.error(`${f}: no starter header; rerun \`just starters\``);
       process.exit(1);
     }
-    return { zh: starter.zh, en: starter.en, url: `assets/${f.slice(0, -3)}` };
+    return { zh: md.zh, en: md.en, url: `assets/${f.slice(0, -3)}` };
   });
 const manifestDefine = {
   __ASSET_MANIFEST__: JSON.stringify(JSON.stringify(assetManifest)),

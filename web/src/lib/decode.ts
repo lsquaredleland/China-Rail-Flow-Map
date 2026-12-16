@@ -13,6 +13,7 @@ import type {
   OutTablesData,
   OutTablesPack,
   OutlineData,
+  Polyline,
   RawArr,
   RawCall,
   RawDep,
@@ -24,8 +25,10 @@ import { ARR, DEP, FLOW } from "./pack/columns";
 /* ---------- polyline decoding ---------- */
 
 // Google polyline encoding, precision 1e4, [lat, lon] order on the wire.
-// Returns a flat array [lon0, lat0, lon1, lat1, ...].
-export function decodeFlat(str: string): number[] {
+// Returns a flat array [lon0, lat0, lon1, lat1, ...]. Points already decoded
+// (an Int32Array of 1e4 units, lib/pack/geomCodec) give the same numbers.
+export function decodeFlat(str: Polyline): number[] {
+  if (typeof str !== "string") return degrees(str);
   const pts: number[] = [];
   let lat = 0,
     lon = 0,
@@ -56,13 +59,20 @@ export function decodeFlat(str: string): number[] {
   return pts;
 }
 
+/** 1e4 integers as degrees, as decodeFlat computes them. */
+function degrees(p: Int32Array): number[] {
+  const out = new Array<number>(p.length);
+  for (let j = 0; j < p.length; j++) out[j] = p[j] / 1e4;
+  return out;
+}
+
 /** Decode a list of encoded strings once into one typed array + offsets +
     bboxes, with the per-polyline HSR flag and posted speed limit (km/h, 0 =
     untagged) when given, and the pack's facts about the polylines: their
     cumulative track km per point (`cum`) and ferry water legs (`ferry`,
     `[index, k...]` rows). */
 export function decodeSet(
-  strings: string[],
+  strings: readonly Polyline[],
   hsrFlags?: ArrayLike<number>,
   speeds?: ArrayLike<number | undefined>,
   facts?: { cum?: readonly ArrayLike<number>[]; ferry?: number[][] },

@@ -4,7 +4,8 @@
 //! phase-1 files (shared + out-map) have arrived, then swap the full atlas in
 //! whole.
 //!
-//! A starter is derived from the pack files alone (no router, no OSM):
+//! A starter is derived from the pack files alone (no router, no OSM). Its
+//! content is this JSON value ([`build`]):
 //!
 //! ```text
 //! {"fmt": 6,
@@ -12,6 +13,14 @@
 //!  "shared":  <atlas-v2-shared.json, rows it does not need replaced by placeholders>,
 //!  "out_map": <atlas-v2-out-map.json, other origins without their map lists>}
 //! ```
+//!
+//! and the file ([`encode`], [`decode`]) stores it in the pack's compact
+//! formats, nothing new: a safetensors container ([`FORMAT`]) whose metadata
+//! is the `starter` header and `fmt`, with two `U8` tensors, `shared` (the
+//! shared part as a `crfm-geom-1` shared file, [`geomcodec::encode_shared`])
+//! and `out_map` (the out-map part as a `crfm-flows-1` file,
+//! [`flows::encode_map`]). Every value decodes back exactly: [`encode`]
+//! refuses a file that does not decode to the same JSON text.
 //!
 //! Every table keeps the full file's length and order, so every id (origin,
 //! city, station, section, train, line) means the same in the starter and in
@@ -35,6 +44,8 @@
 //! - Every other field of shared (`fmt`, `build`, `calendar`, `about`,
 //!   `class_buckets`, ...) verbatim.
 
+use crate::flows;
+use crate::geomcodec::{self, read_container, write_container};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
@@ -53,8 +64,11 @@ pub const PLACEHOLDER: [(&str, &str); 6] = [
 /// The per-origin out-map lists that only the starter origin keeps.
 pub const MAP_LISTS: [&str; 4] = ["dests", "flows", "chords", "crow_km"];
 
+/// `__metadata__.format` of a starter file: this container.
+pub const FORMAT: &str = "crfm-starter-1";
+
 /// The file a starter for the origin named `en` ships as (before `.br`):
-/// `atlas-v2-starter-<slug>.json`, the slug being `en` in lower case with
+/// `atlas-v2-starter-<slug>.safetensors`, the slug being `en` in lower case with
 /// every run of other characters turned into one `-`.
 pub fn file_name(en: &str) -> String {
     let mut slug = String::new();
@@ -68,13 +82,13 @@ pub fn file_name(en: &str) -> String {
     while slug.ends_with('-') {
         slug.pop();
     }
-    format!("atlas-v2-starter-{slug}.json")
+    format!("atlas-v2-starter-{slug}.safetensors")
 }
 
-/// Is `name` (a file in the assets dir, with or without `.br`) a starter file?
+/// Is `name` (a file in the assets dir) a starter file, of this layout or an
+/// older one (so `starters` removes, and the audit flags, a leftover)?
 pub fn is_starter_file(name: &str) -> bool {
-    let base = name.strip_suffix(".br").unwrap_or(name);
-    base.starts_with("atlas-v2-starter-") && base.ends_with(".json")
+    name.starts_with("atlas-v2-starter-")
 }
 
 fn placeholder(table: &str) -> Value {
@@ -332,14 +346,63 @@ pub fn check(starter: &Value, shared: &Value, out_map: &Value) -> Result<(), Str
     Ok(())
 }
 
-/// The starter file's bytes (JSON; the one writer, so the format can change in one place).
-pub fn encode(starter: &Value) -> Vec<u8> {
-    serde_json::to_vec(starter).expect("serialise starter")
+/// The starter file's bytes (the one writer, so the format can change in one
+/// place): the [`FORMAT`] container of the `shared` and `out_map` parts in
+/// their compact formats. Fails on a value those formats cannot hold, and
+/// unless the file decodes back to the same JSON text.
+pub fn encode(starter: &Value) -> Result<Vec<u8>, String> {
+    let st = &starter["starter"];
+    let (Some(origin), Some(zh), Some(en)) =
+        (st["origin"].as_u64(), st["zh"].as_str(), st["en"].as_str())
+    else {
+        return Err("starter header needs origin, zh and en".into());
+    };
+    let shared = geomcodec::encode_shared(&starter["shared"])?;
+    let out_map = flows::encode_map(&starter["out_map"], "out-map")?;
+    let meta = json!({
+        "format": FORMAT,
+        "fmt": starter["fmt"].to_string(),
+        "origin": origin.to_string(),
+        "zh": zh,
+        "en": en,
+        "doc": "docs/PACK_FORMAT.md",
+    });
+    let out = write_container(meta, &[("shared", &shared), ("out_map", &out_map)])?;
+    let text = |v: &Value| serde_json::to_string(v).map_err(|e| e.to_string());
+    if text(&decode(&out)?)? != text(starter)? {
+        return Err("the starter file does not decode back to its JSON".into());
+    }
+    Ok(out)
 }
 
-/// A starter file's JSON from its bytes (the one reader).
+/// A starter's JSON value ([`build`]'s shape) from its file's bytes (the one reader).
 pub fn decode(bytes: &[u8]) -> Result<Value, String> {
-    serde_json::from_slice(bytes).map_err(|e| format!("starter is not JSON: {e}"))
+    let (md, t) = read_container(bytes, FORMAT)?;
+    let get = |k: &str| {
+        t.get(k)
+            .copied()
+            .ok_or_else(|| format!("{FORMAT}: no {k} tensor"))
+    };
+    let shared = geomcodec::decode_shared(get("shared")?)?;
+    let out_map = flows::decode_map(get("out_map")?)?;
+    let origin: u64 = md["origin"]
+        .as_str()
+        .and_then(|o| o.parse().ok())
+        .ok_or_else(|| format!("{FORMAT}: no origin"))?;
+    let (Some(zh), Some(en)) = (md["zh"].as_str(), md["en"].as_str()) else {
+        return Err(format!("{FORMAT}: no zh or en"));
+    };
+    if md["fmt"].as_str() != Some(shared["fmt"].to_string().as_str())
+        || out_map["fmt"] != shared["fmt"]
+    {
+        return Err(format!("{FORMAT}: fmt differs between the parts"));
+    }
+    Ok(json!({
+        "fmt": shared["fmt"].clone(),
+        "starter": {"origin": origin, "zh": zh, "en": en},
+        "shared": shared,
+        "out_map": out_map,
+    }))
 }
 
 /// Brotli-compress `bytes` as the pack's `.br` files are (quality 11, window 22).
@@ -365,23 +428,28 @@ pub fn unbrotli(bytes: &[u8]) -> Result<Vec<u8>, String> {
 mod tests {
     use super::*;
 
+    /// A polyline string through `n` points from (`x`, `y`) (1e4 units).
+    fn pl(x: i32, y: i32, n: i32) -> String {
+        geomcodec::to_polyline(&(0..n).map(|i| [x + 10 * i, y + 7 * i]).collect::<Vec<_>>())
+    }
+
     fn pack() -> (Value, Value) {
         let shared = json!({
             "fmt": 6,
             "city_table": [{"zh": "甲", "en": "A", "pt": [100.0, 30.0]}, {"zh": "乙", "en": "B", "pt": [110.0, 35.0]}, {"zh": "丙", "en": "C", "pt": [120.0, 40.0]}],
             "station_table": [{"zh": "甲站", "en": "A", "city": 0, "closeup": true}, {"zh": "甲东", "en": "A East", "city": 0, "closeup": true}, {"zh": "丙站", "en": "C", "city": 2, "closeup": true}],
             "train_table": [{"code": "G1", "class": "G", "ci": 0}],
-            "sections": [{"g": "aa", "l": [1]}, {"g": "bb"}, {"g": "cc"}],
-            "in_sections": [{"g": "dd"}],
+            "sections": [{"g": pl(1_000_000, 300_000, 3), "l": [1]}, {"g": pl(1_100_000, 350_000, 2)}, {"g": pl(1_000_020, 300_014, 4)}],
+            "in_sections": [{"g": pl(1_100_000, 350_000, 2)}],
             "lines": [["x", "X"], ["y", "Y"]],
-            "network": ["nn"],
+            "network": [pl(1_000_000, 300_000, 5)],
             "ferry": {"sections": [[0, 2], [1, 1]], "in_sections": [[0, 1]], "network": [[0, 1]]},
             "class_buckets": ["G"],
             "about": {"source": "s", "from": "a", "to": "b"}
         });
         let out_map = json!({"fmt": 6, "origins": [
-            {"zh": "丙", "en": "C", "pt": [120.0, 40.0], "outbound": 1, "dests": [[0, 1]], "flows": [[2, 1]], "chords": [], "crow_km": []},
-            {"zh": "甲", "en": "A", "pt": [100.0, 30.0], "outbound": 2, "dests": [[1, 2]], "flows": [[0, 2], [2, 1]], "chords": [{"a": 2, "b": 0, "n": 1, "g": "zz"}], "crow_km": [[1, 5.0]]}
+            {"zh": "丙", "en": "C", "pt": [120.0, 40.0], "outbound": 1, "inbound": 0, "fully_tracked": 1, "dests": [[0, 1, 1, 0, 30, 31, 60, 60]], "flows": [[2, 1, 1]], "chords": [], "crow_km": []},
+            {"zh": "甲", "en": "A", "pt": [100.0, 30.0], "outbound": 2, "inbound": 1, "fully_tracked": 2, "dests": [[1, 2, 2, 1, 40, 41, 80, 90]], "flows": [[0, 2, 2], [2, 1, 1]], "chords": [{"a": 2, "b": 0, "n": 1, "g": "zz"}], "crow_km": [[1, 5.0]]}
         ]});
         (shared, out_map)
     }
@@ -395,7 +463,7 @@ mod tests {
         // Flow rows are delta-coded: sections 0 and 2.
         assert_eq!(
             sh["sections"],
-            json!([{"g": "aa", "l": [1]}, {"g": ""}, {"g": "cc"}])
+            json!([shared["sections"][0], {"g": ""}, shared["sections"][2]])
         );
         assert_eq!(sh["lines"], json!([["", ""], ["y", "Y"]]));
         assert_eq!(sh["in_sections"], json!([{"g": ""}]));
@@ -420,10 +488,13 @@ mod tests {
         assert_eq!(s["out_map"]["origins"][1], out_map["origins"][1]);
         assert_eq!(
             s["out_map"]["origins"][0],
-            json!({"zh": "丙", "en": "C", "pt": [120.0, 40.0], "outbound": 1, "dests": [], "flows": [], "chords": [], "crow_km": []})
+            json!({"zh": "丙", "en": "C", "pt": [120.0, 40.0], "outbound": 1, "inbound": 0, "fully_tracked": 1, "dests": [], "flows": [], "chords": [], "crow_km": []})
         );
         check(&s, &shared, &out_map).unwrap();
-        assert_eq!(decode(&unbrotli(&brotli(&encode(&s))).unwrap()).unwrap(), s);
+        assert_eq!(
+            decode(&unbrotli(&brotli(&encode(&s).unwrap())).unwrap()).unwrap(),
+            s
+        );
     }
 
     #[test]
@@ -448,11 +519,15 @@ mod tests {
 
     #[test]
     fn names_and_unknown_cities() {
-        assert_eq!(file_name("Guangzhou"), "atlas-v2-starter-guangzhou.json");
+        assert_eq!(
+            file_name("Guangzhou"),
+            "atlas-v2-starter-guangzhou.safetensors"
+        );
         assert_eq!(
             file_name("Hong Kong (West Kowloon)"),
-            "atlas-v2-starter-hong-kong-west-kowloon.json"
+            "atlas-v2-starter-hong-kong-west-kowloon.safetensors"
         );
+        assert!(is_starter_file("atlas-v2-starter-guangzhou.safetensors.br"));
         assert!(is_starter_file("atlas-v2-starter-guangzhou.json.br"));
         assert!(!is_starter_file("atlas-v2-shared.json.br"));
         let (shared, out_map) = pack();
@@ -473,7 +548,7 @@ mod tests {
         for zh in ["广州", "北京", "拉萨"] {
             let s = build(&shared, &out_map, zh).unwrap();
             check(&s, &shared, &out_map).unwrap();
-            assert_eq!(decode(&encode(&s)).unwrap(), s);
+            assert_eq!(decode(&encode(&s).unwrap()).unwrap(), s);
             let n = |k: &str| s["shared"][k].as_array().map(Vec::len);
             assert_eq!(n("sections"), shared["sections"].as_array().map(Vec::len));
         }

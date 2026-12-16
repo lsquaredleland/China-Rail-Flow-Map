@@ -339,22 +339,38 @@ describe("atlas loader: retry and failures", () => {
 
 /* ---------- starter files (src/starter.ts) ---------- */
 
-const GZ_STARTER = { zh: "广州", en: "Guangzhou", url: "assets/atlas-v2-starter-guangzhou.json" };
-const STARTER_FILE = "atlas-v2-starter-guangzhou.json";
+const GZ_STARTER = { zh: "广州", en: "Guangzhou", url: "assets/atlas-v2-starter-guangzhou.safetensors" };
+const STARTER_FILE = "atlas-v2-starter-guangzhou.safetensors";
 const FULL = ["atlas-v2-out-map.bin", "atlas-v2-shared.safetensors"];
 
-/** A second city's starter, as a fixture (no second city ships): the full
-    files in the starter's shape, every other origin without its map lists. */
+/** A second city's starter, as a fixture (no second city ships): a starter
+    container (docs/PACK_FORMAT.md "Starter files") around the full compact
+    shared and out-map files, with 北京 as its origin. */
 function beijingStarter(): Uint8Array {
-  const dec = (n: string) => JSON.parse(new TextDecoder().decode(asset(n)!));
-  const shared = dec("atlas-v2-shared.json");
-  const outMap = dec("atlas-v2-out-map.json");
+  const outMap = JSON.parse(new TextDecoder().decode(asset("atlas-v2-out-map.json")!));
   const i = outMap.origins.findIndex((o: { zh: string }) => o.zh === "北京");
-  outMap.origins = outMap.origins.map((o: Record<string, unknown>, j: number) =>
-    j === i ? o : { ...o, dests: [], flows: [], chords: [], crow_km: [] },
-  );
-  const s = { fmt: shared.fmt, starter: { origin: i, zh: "北京", en: "Beijing" }, shared, out_map: outMap };
-  return new TextEncoder().encode(JSON.stringify(s));
+  const parts: [string, Uint8Array][] = [
+    ["shared", asset("atlas-v2-shared.safetensors")!],
+    ["out_map", asset("atlas-v2-out-map.bin")!],
+  ];
+  const header: Record<string, unknown> = {
+    __metadata__: { format: "crfm-starter-1", fmt: String(outMap.fmt), origin: String(i), zh: "北京", en: "Beijing" },
+  };
+  let at = 0;
+  for (const [name, b] of parts) {
+    header[name] = { dtype: "U8", shape: [b.length], data_offsets: [at, at + b.length] };
+    at += b.length;
+  }
+  const h = new TextEncoder().encode(JSON.stringify(header));
+  const out = new Uint8Array(8 + h.length + at);
+  new DataView(out.buffer).setUint32(0, h.length, true);
+  out.set(h, 8);
+  let p = 8 + h.length;
+  for (const [, b] of parts) {
+    out.set(b, p);
+    p += b.length;
+  }
+  return out;
 }
 
 describe("atlas loader: starter first, then the full files swapped in whole", () => {
@@ -449,14 +465,14 @@ describe("atlas loader: starter first, then the full files swapped in whole", ()
 
   test("a second city: ?city= picks its starter, which draws that city first", async () => {
     const { loader } = newLoader();
-    net.override.set("atlas-v2-starter-beijing.json", beijingStarter());
+    net.override.set("atlas-v2-starter-beijing.safetensors", beijingStarter());
     const release = net.hold("atlas-v2-shared.safetensors");
     const ready: number[] = [];
-    const starter = { zh: "北京", en: "Beijing", url: "assets/atlas-v2-starter-beijing.json" };
+    const starter = { zh: "北京", en: "Beijing", url: "assets/atlas-v2-starter-beijing.safetensors" };
     loader.start({ persistedIn: false, cityParam: () => "Beijing", onReady: (i) => ready.push(i), starter });
     await until(() => loader.get().fullPending, "starter atlas");
     expect(loader.get().atlas!.data.origins[ready[0]].zh).toBe("北京");
-    expect(net.log.slice(0, 2)).toContain("atlas-v2-starter-beijing.json");
+    expect(net.log.slice(0, 2)).toContain("atlas-v2-starter-beijing.safetensors");
     release();
     await until(() => !loader.get().fullPending, "full atlas");
     expect(ready.length).toBe(1);

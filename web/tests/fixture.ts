@@ -17,11 +17,18 @@ import {
   requireLengths,
 } from "../src/lib";
 import type { OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
+import { toPolyline } from "../src/lib/pack/geomCodec";
 
 export const ASSETS = join(import.meta.dir, "../public/assets");
 
 export function loadJson<T>(name: string): T {
   return JSON.parse(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br"))).toString("utf8"));
+}
+
+/** `v` as the JSON file's text: decoded polylines (Int32Array, what the
+    compact shared file's decoder hands over) back as their polyline strings. */
+export function jsonText(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) => (x instanceof Int32Array ? toPolyline(x) : x));
 }
 
 function build() {

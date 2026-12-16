@@ -37,7 +37,7 @@ fn main() -> Result<()> {
         let s = starter::build(&shared, &out_map, zh).map_err(|e| anyhow!("starter {zh}: {e}"))?;
         let en = s["starter"]["en"].as_str().unwrap_or_default();
         let name = format!("{}.br", starter::file_name(en));
-        let raw = starter::encode(&s);
+        let raw = starter::encode(&s).map_err(|e| anyhow!("starter {zh}: {e}"))?;
         let br = starter::brotli(&raw);
         let path = out.join(&name);
         std::fs::write(&path, &br).with_context(|| format!("writing {}", path.display()))?;

@@ -37,9 +37,10 @@ KB are thousands of bytes, after Brotli. "One visit" is all the data an outbound
 | 13 Dec | Step 3: lengths computed in the pipeline | 2,004 | 4,302 |
 | 15 Dec | Step 4: first map split from the animation | 1,166 | 4,309 |
 | 16 Dec | Step 5: smaller flow maps and track shapes | 810 | 3,953 |
-| 16 Dec | Step 5: plus the starter file for 广州 | **385** | 4,306 |
-| 16 Dec | Step 6: smaller timetable and tables | **385** | 2,973 |
-| 16 Dec | Step 7: track lengths rounded to 1 m | **385** | **2,390** |
+| 16 Dec | Step 5: plus the starter file for 广州 | 385 | 4,306 |
+| 16 Dec | Step 6: smaller timetable and tables | 385 | 2,973 |
+| 16 Dec | Step 7: track lengths rounded to 1 m | 385 | 2,390 |
+| 16 Dec | Step 8: the starter file in the step 5 formats | **264** | **2,268** |
 
 The pack did not only shrink. It grew when we added trains, and again when we moved calculations out of the browser. Those were choices about correctness, and each was followed by work to win the space back.
 
@@ -100,6 +101,10 @@ The price is an order: the tables cannot be read until the timetable is in.
 
 **846 to 263 KB.** The lengths were stored to far more digits than anyone can see. Now each distance along a track is rounded to the metre and stored as the step from the point before, a small whole number. This is the only step that gives up any precision. A train moves by 0.28 m typically and 4.5 m at most, about a tenth of a pixel at the closest zoom.
 
+## Step 8: the starter file in the step 5 formats (16 December)
+
+**353 to 232 KB.** The starter first shipped as JSON. It now holds its two parts in the formats above (track shapes for its geometry, the flow map format for its cities) inside a small container, with no new coder. Unpacking the track shapes costs about 0.19 s on a slowed processor where the JSON took 0.02 s, but the smaller download more than pays for it on slow 4G. The browser also stopped turning unpacked points back into text only to read the text again. The live map moves from 5.3 s to 4.8 s.
+
 ## What we tried and left out
 
 | Idea | Result | Why not |
@@ -124,5 +129,5 @@ No, but it is close to where the effort stops paying for itself. We have not mea
 
 1. **Track lengths: is 1 m the right rounding?** The other options were tighter storage with nothing lost (about 653 KB), 1 cm (353 KB, trains move by 4.6 cm at most) and computing the lengths in the browser (about 41 KB, but it undoes step 3).
 2. **Is the track shape format worth its complexity?** It is the hardest one to maintain, and it takes about 0.3 s to unpack on a slow phone. It saves 155 KB.
-3. **The starter file is still JSON.** Moving it to the step 5 formats should make the first map faster again.
+3. **The starter file's unpacking is now the longest task before the map** (about 0.12 s on a slowed processor, the grey network's track shapes in one piece). Splitting that stream would shorten it, at the price of a format change.
 4. **Which cities deserve a starter file?** Each adds a file to the pack but costs other visitors nothing.

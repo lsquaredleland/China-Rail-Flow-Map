@@ -9,17 +9,17 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { decodeFlat } from "../src/lib";
+import { decodeFlat, prepAtlas } from "../src/lib";
 import { decodeSharedFile, toPolyline } from "../src/lib/pack/geomCodec";
-import type { SharedData } from "../src/types";
-import { ASSETS, loadJson } from "./fixture";
+import type { Polyline, SharedData } from "../src/types";
+import { ASSETS, jsonText, loadJson } from "./fixture";
 
 const FILE = join(ASSETS, "atlas-v2-shared.safetensors.br");
 const have = existsSync(FILE);
 const bytes = (): Uint8Array => new Uint8Array(brotliDecompressSync(readFileSync(FILE)));
 
 /** decodeFlat's [lon, lat] degrees back to the pack's 1e4 integers. */
-const ints = (g: string): number[] => decodeFlat(g).map((v) => Math.round(v * 1e4));
+const ints = (g: Polyline): number[] => decodeFlat(g).map((v) => Math.round(v * 1e4));
 
 describe.if(have)("shared file: compact geometry", () => {
   test("decodes to exactly the JSON shared file, point for point", async () => {
@@ -27,7 +27,8 @@ describe.if(have)("shared file: compact geometry", () => {
     const t0 = performance.now();
     const got = (await decodeSharedFile(bytes())) as SharedData;
     console.log(`decode ${Math.round(performance.now() - t0)} ms`);
-    // every point, compared as integers (not only through the strings)
+    // every point, compared as integers: the decoder hands over points
+    // (Int32Array), the JSON file strings
     for (const [k, a, b] of [
       ["sections", got.sections.map((s) => s.g), json.sections.map((s) => s.g)],
       ["in_sections", got.in_sections.map((s) => s.g), json.in_sections.map((s) => s.g)],
@@ -36,6 +37,7 @@ describe.if(have)("shared file: compact geometry", () => {
       expect(a.length, k).toBe(b.length);
       let points = 0;
       for (let i = 0; i < a.length; i++) {
+        expect(a[i]).toBeInstanceOf(Int32Array);
         const p = ints(a[i]);
         const q = ints(b[i]);
         if (p.length !== q.length || p.some((v, j) => v !== q[j])) throw new Error(`${k} ${i} differs`);
@@ -43,12 +45,25 @@ describe.if(have)("shared file: compact geometry", () => {
       }
       console.log(`${k}: ${a.length} lines, ${points} points equal`);
     }
-    // and the whole file, down to the JSON text
-    expect(JSON.stringify(got)).toBe(JSON.stringify(json));
+    // and the whole file, down to the JSON text (points as their strings)
+    expect(jsonText(got)).toBe(JSON.stringify(json));
+  });
+
+  test("prepAtlas decodes the points to the same numbers as the strings", async () => {
+    const json = loadJson<SharedData>("atlas-v2-shared.json");
+    const got = (await decodeSharedFile(bytes())) as SharedData;
+    const at = (s: SharedData) => prepAtlas({ ...s, throats: [], about: "", origins: [] });
+    const [x, y] = [at(got), at(json)];
+    for (const k of ["sec", "inSec", "net"] as const) {
+      expect(x[k].pts).toEqual(y[k].pts);
+      expect(x[k].off).toEqual(y[k].off);
+      expect(x[k].bb).toEqual(y[k].bb);
+    }
+    expect(x.extent).toEqual(y.extent);
   });
 
   test("toPolyline is the pack's polyline encoding", () => {
-    const json = loadJson<SharedData>("atlas-v2-shared.json");
+    const json = loadJson<{ network: string[] }>("atlas-v2-shared.json");
     for (const g of [...json.network.slice(0, 500), "", "_p~iF~ps|U_ulLnnqC_mqNvxq`@"]) {
       expect(toPolyline(Int32Array.from(ints(g)))).toBe(g);
     }

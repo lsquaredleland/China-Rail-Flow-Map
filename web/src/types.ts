@@ -3,10 +3,15 @@
    exactly: shared geometry/tables plus four staged per-origin files
    (outbound map + tables, inbound map + tables) merged by index. */
 
-/** One shared track section: encoded geometry plus optional HSR flag
+/** A track polyline: the pack's Google-polyline string (precision 1e4), or
+    the same points already decoded, flat [lon0, lat0, lon1, ...] in 1e4
+    units (the compact shared file's decoder hands them over as such). */
+export type Polyline = string | Int32Array;
+
+/** One shared track section: geometry plus optional HSR flag
     (v2 dropped the endpoint station indices). */
 interface RawSection {
-  g: string; // Google-polyline-encoded track geometry, precision 1e4
+  g: Polyline; // track geometry
   h?: number; // 1 for high-speed rail (HSR), omitted/0 for conventional rail
   l?: number[]; // OSM line names it runs on: indices into `lines`, largest share first
   v?: number; // posted ("signed") speed limit (OSM maxspeed, km/h, > 0) over most of it; absent when untagged
@@ -181,7 +186,7 @@ export interface SharedData {
   /** OSM line names `[name, name:en]` (en "" when OSM has none) that a
       section's `l` indexes. Absent in packs from before it existed. */
   lines?: [string, string][];
-  network: string[]; // encoded backdrop polylines
+  network: Polyline[]; // backdrop polylines
   /** The ferry corridor polylines and their water legs. */
   ferry: FerryFacts;
   /** The class bucket names in index order (`ci`, the flow rows' class

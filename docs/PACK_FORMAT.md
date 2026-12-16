@@ -434,9 +434,15 @@ asset's sha pin, but is not deployed (`TOOLS_ONLY` in `web/bundle.mjs`).
   `geompack <pack_dir> --out-dir <dir>` writes it from a pack's JSON alone
   (the encoding is a pure function of it).
 - Reader: `web/src/lib/pack/geomCodec.ts` (`decodeSharedFile`), called by
-  `fetchShared` in `web/src/data.ts`; it rebuilds the JSON the loader got
-  before (the `g` strings and `network` included), so nothing after the fetch
-  changed. `web/tests/geomCodec.test.ts` compares every point with the JSON.
+  `fetchShared` in `web/src/data.ts` (and by the starter reader). It rebuilds
+  the JSON the loader got before, except that each section's `g` and each
+  `network` line is handed over as its decoded points (an `Int32Array`
+  `[lon0, lat0, lon1, ...]` of the 1e4 integers) instead of a polyline
+  string: `decodeFlat` turns either into the same numbers, so the points are
+  not written as strings and parsed again (2026-12-16; `toPolyline` gives the
+  string back). `web/tests/geomCodec.test.ts` compares every point with the
+  JSON, the whole file with the JSON text, and `prepAtlas`'s decoded sets
+  with those of the JSON file.
 
 Sizes (brotli, the 2026-12-16 pack): the shared file 571,315 to 416,002
 bytes; sections 224 to 167 KB, network 195 to 107 KB, in_sections 28 to
@@ -580,11 +586,13 @@ merged into a starter atlas (owner decision, `docs/DECISIONS.md` 2026-12-16).
 
 | | |
 |---|---|
-| File | `atlas-v2-starter-<city>.json.br`, `<city>` = the origin's `en` in lower case, other characters as `-` (`atlas-v2-starter-guangzhou.json.br`) |
+| File | `atlas-v2-starter-<city>.safetensors.br`, `<city>` = the origin's `en` in lower case, other characters as `-` (`atlas-v2-starter-guangzhou.safetensors.br`) |
 | Cities | `crfm_cn::STARTER_CITIES` (`pipeline/cn/src/lib.rs`), reached through `Country::starter_cities`: the one list |
-| Writer | `pipeline/pack/src/starter.rs` (`build`, `encode`), run by the `starters` program (`just starters`, and `scripts/rebuild_pack.sh` after `atlaspack`) |
-| Reader | `web/src/data.ts` `fetchStarter` (guard `requireStarter`); which visit uses which: `web/src/starter.ts` |
-| Check | `audit` (pack pass, so CI `pack-audit`): each listed city's file equals what `starters` derives from the pack, passes `starter::check`, and no unlisted starter file exists. `web/tests/starter.test.ts`: each file draws what the full files draw for its city |
+| Writer | `pipeline/pack/src/starter.rs` (`build` the value, `encode` the file; `decode` reads it back), run by the `starters` program (`just starters`, and `scripts/rebuild_pack.sh` after `atlaspack`) |
+| Reader | `web/src/data.ts` `fetchStarter` (`decodeStarterFile` in `web/src/lib/pack/starterFile.ts`, guard `requireStarter`); which visit uses which: `web/src/starter.ts` |
+| Check | `encode` refuses a file that does not decode back to the value's JSON text. `audit` (pack pass, so CI `pack-audit`): each listed city's file is byte-equal to what `starters` derives from the pack, passes `starter::check`, and no unlisted starter file exists. `web/tests/starter.test.ts`: the browser decoder gives every value of the full files or the placeholder, and each file draws what the full files draw for its city |
+
+The starter's content is this value:
 
 ```text
 {"fmt": 6,
@@ -592,6 +600,28 @@ merged into a starter atlas (owner decision, `docs/DECISIONS.md` 2026-12-16).
  "shared":  <atlas-v2-shared.json with the rows it does not need as placeholders>,
  "out_map": <atlas-v2-out-map.json, other origins without their map lists>}
 ```
+
+### Container (`crfm-starter-1`, 2026-12-16)
+
+The file stores that value in the pack's own compact formats; there is no
+starter-specific codec. It is a safetensors file (the container of the
+shared file, `geomcodec::write_container`) with:
+
+| Part | Content |
+|---|---|
+| `__metadata__` | `{"format": "crfm-starter-1", "fmt": "6", "origin": "0", "zh": "广州", "en": "Guangzhou", "doc": ...}` (safetensors metadata values are strings). The build reads the header from here (`web/bundle.mjs`), without decoding the parts. |
+| `shared` (`U8`) | The `shared` part as a shared file ("Compact geometry", `crfm-geom-1`): its polylines as range-coded streams, the rest as JSON. A placeholder section is an empty line. |
+| `out_map` (`U8`) | The `out_map` part as an out-map flow file ("Flow maps", `crfm-flows-1`). An origin without its map lists codes as zero rows and zero runs. |
+
+A reader decodes `shared` with the shared file's decoder and `out_map` with
+the flow-map decoder (whose flow section ids come back absolute), then
+checks the parts with `requireShared` and `requireOutMap` as for the full
+files. The fmt of the metadata and of both parts must agree.
+
+Placeholders stay stored: in this form they cost about 2.3 KB of the file
+(sections, lines and stations as empty rows about 1.8 KB, the cities' empty
+names 0.5 KB; a city placeholder's point has to stay), under 1%, so there is
+no separate sparse form.
 
 - **Same ids.** Every table keeps the full file's length and order, so an
   origin, city, station, section, train or line index means the same in both
@@ -616,14 +646,27 @@ merged into a starter atlas (owner decision, `docs/DECISIONS.md` 2026-12-16).
   busiest flow) come out equal: `train_table` keeps its length, the origin's
   entry is verbatim.
 
-Sizes (brotli, the 2026-12-16 pack), 广州: 353,017 bytes with the network,
-158,200 without it (decided by measurement: `docs/DECISIONS.md`). A visit on
-a starter city downloads 广州's map data twice (the starter, then the full
-files), so its total grows by the starter's size.
+Sizes (brotli, the 2026-12-16 pack), 广州: 231,580 bytes (872,971
+decoded). By part, each compressed on its own: the network stream 107,267,
+the sections stream 79,240, the shared JSON without geometry 35,143
+(`city_table` 21.8 KB, `station_table` 5.0 KB, the sections' other fields
+5.1 KB, `lines` 3.6 KB), the out-map 10,699. As JSON the file was 353,017
+bytes (network 195 KB, sections 115 KB, `city_table` 22 KB, out-map 13 KB);
+158,200 without the network (kept, decided by measurement:
+`docs/DECISIONS.md`). A visit on a starter city downloads 广州's map data
+twice (the starter, then the full files), so its total grows by the
+starter's size.
+
+Decode (Chrome, 4x CPU throttling, 广州, median of 7): about 190 ms in two
+tasks (the sections stream, 58 ms; the network stream, 117 ms, the longest),
+then `prepAtlas` 18 ms; the JSON file took 15 ms to parse and 26 ms for
+`prepAtlas`, with no task over 50 ms. Measured on a page that runs
+`decodeStarterFile` (or `JSON.parse`) and `prepAtlas` on the file's bytes,
+already fetched.
 
 **Adding a city.** Add its origin name to `STARTER_CITIES` in
 `pipeline/cn/src/lib.rs`, run `just starters`, and commit the new
-`web/public/assets/atlas-v2-starter-<city>.json.br`. The build finds the file
+`web/public/assets/atlas-v2-starter-<city>.safetensors.br`. The build finds the file
 and bakes it into the bundle and the page's pre-paint preload, so `?city=` for
 that city starts from it; no client change. Removing a city: drop it from the
 list and rerun `just starters` (it deletes the file). The audit fails on a
@@ -633,9 +676,10 @@ missing, stale or unlisted file.
 
 1. Change the writer and reader in `pipeline/pack/src/` (`timetable.rs`,
    `tables.rs`, `flows.rs` for the flow maps, `geomcodec.rs` for the shared
-   file), and the client's in `web/src/lib/pack/`; bump the format
+   file, `starter.rs` for the starter container), and the client's in `web/src/lib/pack/`; bump the format
    name (`FORMAT`) in both, and the file name if the old file stays
-   served anywhere.
+   served anywhere. A starter follows the shared file and flow-map
+   formats: rerun `just starters` after changing either.
 2. Update this page.
 3. Rebuild the pack (`docs/PIPELINE.md`); `atlaspack` refuses to write a
    file that does not decode back to its JSON, and `audit` re-checks the

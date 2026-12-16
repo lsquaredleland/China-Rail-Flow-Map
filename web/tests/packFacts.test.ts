@@ -18,7 +18,7 @@ import { ARR, DEP } from "../src/lib/pack/columns";
 import { getSecGeometry } from "../src/lib/timeline";
 import { applyOcti, applyOctiLengths, applyOctiTrains } from "../src/lib/geom/octi";
 import type { OctiPack } from "../src/lib/geom/octi";
-import type { DecodedSet, InMapData, InTablesPack, NationalTrainsPack, SharedData } from "../src/types";
+import type { DecodedSet, InMapData, InTablesPack, NationalTrainsPack, Polyline, SharedData } from "../src/types";
 import { loadJson, nationalTrains, origin, pack } from "./fixture";
 
 /** Largest relative difference allowed between a shipped and a derived length. */
@@ -132,7 +132,7 @@ function expectRounded(label: string, set: DecodedSet): void {
   expect(r.maxAbs).toBeLessThanOrEqual(MAX_ROUND_KM);
 }
 
-const polys = (secs: { g: string }[]) => secs.map((s) => s.g);
+const polys = (secs: { g: Polyline }[]) => secs.map((s) => s.g);
 
 describe("track lengths", () => {
   test("sections and throats", () => {

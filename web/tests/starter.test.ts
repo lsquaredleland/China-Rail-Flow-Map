@@ -9,16 +9,17 @@ import { join } from "node:path";
 import { DEFAULT_CITY, fillStarterTables, matchesCity, pickStarter } from "../src/starter";
 import type { StarterEntry, StarterSession } from "../src/starter";
 import { buildOrigin, decodeFlows, enName, prepAtlas, requireOutMap, requireShared, requireStarter } from "../src/lib";
+import { decodeStarterFile } from "../src/lib/pack/starterFile";
 import { cityStations } from "../src/lib/closeups";
 import { aboutText } from "../src/data";
 import { FULL_PHASE1_URLS } from "../src/phase1";
 import type { DecodedAtlas, OutMapData, SharedData } from "../src/types";
 import { fillSkinTables } from "../src/lib/skin/prepaint";
-import { ASSETS, loadJson } from "./fixture";
+import { ASSETS, jsonText, loadJson } from "./fixture";
 
-const GZ: StarterEntry = { zh: "广州", en: "Guangzhou", url: "assets/atlas-v2-starter-guangzhou.json" };
+const GZ: StarterEntry = { zh: "广州", en: "Guangzhou", url: "assets/atlas-v2-starter-guangzhou.safetensors" };
 // A second city, as a fixture: modularity without shipping another starter.
-const BJ: StarterEntry = { zh: "北京", en: "Beijing", url: "assets/atlas-v2-starter-beijing.json" };
+const BJ: StarterEntry = { zh: "北京", en: "Beijing", url: "assets/atlas-v2-starter-beijing.safetensors" };
 const LIST = [GZ, BJ];
 const visit = (p: Partial<StarterSession>): StarterSession => ({
   city: null,
@@ -141,11 +142,17 @@ describe("the pre-paint script preloads what the loader will fetch", () => {
 
 /* ---------- each committed starter against the full files ---------- */
 
-const starterFiles = readdirSync(ASSETS).filter((f) => /^atlas-v2-starter-.*\.json\.br$/.test(f));
+const starterFiles = readdirSync(ASSETS).filter((f) => /^atlas-v2-starter-.*\.br$/.test(f));
+const readStarter = (f: string) =>
+  decodeStarterFile(new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, f)))), f);
 
 function atlasOf(shared: SharedData, outMap: OutMapData): DecodedAtlas {
   return prepAtlas({ ...shared, throats: [], about: aboutText(shared), origins: outMap.origins });
 }
+
+/** Section `s`'s decoded points (prepAtlas's Float32Array). */
+const sectionPts = (at: DecodedAtlas, s: number) =>
+  at.sec.pts.subarray(at.sec.off[s], at.sec.off[s] + at.sec.len[s] * 2);
 
 function fullAtlas(): DecodedAtlas {
   const shared = loadJson<unknown>("atlas-v2-shared.json");
@@ -158,17 +165,16 @@ function fullAtlas(): DecodedAtlas {
 
 describe("committed starter files", () => {
   test("the default city has one", () => {
-    expect(starterFiles).toContain("atlas-v2-starter-guangzhou.json.br");
+    expect(starterFiles).toContain("atlas-v2-starter-guangzhou.safetensors.br");
   });
 
   const full = fullAtlas();
   for (const f of starterFiles) {
-    test(`${f} draws what the full files draw for its city`, () => {
-      const raw: unknown = JSON.parse(brotliDecompressSync(readFileSync(join(ASSETS, f))).toString("utf8"));
+    test(`${f} draws what the full files draw for its city`, async () => {
+      const raw = await readStarter(f);
       const { shared, outMap } = requireStarter(raw, f);
-      for (const o of outMap.origins) decodeFlows(o.flows);
       const st = atlasOf(shared, outMap);
-      // Raw JSON: the header the bundle reads.
+      // The header the bundle reads.
       const zh = (raw as { starter: { zh: string } }).starter.zh;
       const i = st.data.origins.findIndex((o) => o.zh === zh);
       expect(i).toBe(full.data.origins.findIndex((o) => o.zh === zh));
@@ -192,15 +198,71 @@ describe("committed starter files", () => {
       expect(a.chords).toEqual(b.chords);
       // Their geometry, the backdrop network and the line names they show.
       for (const fl of a.flows) {
-        expect(st.data.sections[fl.s]).toEqual(full.data.sections[fl.s]);
+        expect(jsonText(st.data.sections[fl.s])).toBe(jsonText(full.data.sections[fl.s]));
         for (const l of st.data.sections[fl.s].l ?? []) expect(st.data.lines![l]).toEqual(full.data.lines![l]);
       }
-      expect(st.data.network).toEqual(full.data.network);
+      expect(jsonText(st.data.network)).toBe(jsonText(full.data.network));
+      expect(st.net).toEqual(full.net);
+      for (const fl of a.flows) expect(Array.from(sectionPts(st, fl.s))).toEqual(Array.from(sectionPts(full, fl.s)));
       expect(st.data.ferry.network).toEqual(full.data.ferry.network);
       // The close-ups of the origin and of every destination it can select.
       const cs = cityStations(st.data.station_table, st.data.city_table);
       const cf = cityStations(full.data.station_table, full.data.city_table);
       for (const z of [zh, ...a.dests.map((d) => d.zh)]) expect([z, cs.get(z)]).toEqual([z, cf.get(z)]);
+    });
+
+    // The browser decoder against the JSON files: every value is the full
+    // file's, or the table's placeholder (starter.rs `check`, client side).
+    test(`${f} decodes to the full files' values or placeholders`, async () => {
+      const raw = (await readStarter(f)) as {
+        fmt: number;
+        starter: { origin: number; zh: string; en: string };
+        shared: Record<string, unknown>;
+        out_map: OutMapData;
+      };
+      const shared = loadJson<Record<string, unknown>>("atlas-v2-shared.json");
+      const outMap = loadJson<OutMapData>("atlas-v2-out-map.json");
+      for (const o of outMap.origins) decodeFlows(o.flows);
+      const oi = raw.starter.origin;
+      expect(raw.fmt).toBe(shared["fmt"] as number);
+      expect(outMap.origins[oi].zh).toBe(raw.starter.zh);
+      expect(outMap.origins[oi].en).toBe(raw.starter.en);
+      expect(Object.keys(raw.shared)).toEqual(Object.keys(shared));
+      const ph: Record<string, (full: { pt?: unknown }) => unknown> = {
+        sections: () => ({ g: "" }),
+        in_sections: () => ({ g: "" }),
+        lines: () => ["", ""],
+        station_table: () => ({ zh: "", en: "" }),
+        train_table: () => ({ code: "", class: "", ci: 0 }),
+        city_table: (full) => ({ zh: "", en: "", pt: full.pt }),
+      };
+      let kept = 0;
+      for (const [k, v] of Object.entries(shared)) {
+        const got = raw.shared[k];
+        if (k === "ferry") {
+          for (const [list, rows] of Object.entries(got as Record<string, unknown[]>)) {
+            const all = (v as Record<string, unknown[]>)[list].map((r) => JSON.stringify(r));
+            for (const r of rows) expect(all).toContain(JSON.stringify(r));
+          }
+        } else if (ph[k]) {
+          const a = got as { pt?: unknown }[];
+          const b = v as { pt?: unknown }[];
+          expect([k, a.length]).toEqual([k, b.length]);
+          for (let i = 0; i < b.length; i++) {
+            const x = jsonText(a[i]);
+            if (x === JSON.stringify(b[i])) kept++;
+            else expect([k, i, x]).toEqual([k, i, JSON.stringify(ph[k](b[i]))]);
+          }
+        } else expect([k, jsonText(got)]).toEqual([k, JSON.stringify(v)]);
+      }
+      expect(kept).toBeGreaterThan(1000);
+      expect(raw.out_map.fmt).toBe(outMap.fmt);
+      expect(raw.out_map.origins.length).toBe(outMap.origins.length);
+      raw.out_map.origins.forEach((o, i) => {
+        const want =
+          i === oi ? outMap.origins[i] : { ...outMap.origins[i], dests: [], flows: [], chords: [], crow_km: [] };
+        expect([i, o]).toEqual([i, want]);
+      });
     });
   }
 });
@@ -211,4 +273,12 @@ test("a starter file passes requireStarter only with both parts", () => {
   expect(() => requireStarter({ fmt: 6, starter: { zh: "广州" }, shared, out_map: { fmt: 6 } }, "x")).toThrow(
     "every origin needs",
   );
+});
+
+test("the starter reader refuses another file, naming it", async () => {
+  const sharedFile = new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, "atlas-v2-shared.safetensors.br"))));
+  const err = await decodeStarterFile(sharedFile, "x.safetensors").catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(Error);
+  expect((err as Error).name).toBe("FmtError");
+  expect((err as Error).message).toMatch(/^x\.safetensors: .*not a crfm-starter-1 file/);
 });

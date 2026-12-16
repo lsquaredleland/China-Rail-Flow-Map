@@ -460,25 +460,31 @@ export function toPolyline(p: Int32Array): string {
   return s;
 }
 
-/** The U8 tensors of a safetensors file whose `__metadata__.format` is `format`. */
-function tensors(u8: Uint8Array, format: string): Map<string, Uint8Array> {
+/** The `__metadata__` (string values) and the U8 tensors of a safetensors
+    file whose `__metadata__.format` is `format` (geomcodec.rs
+    `read_container`: the shared file, and the starter files around it). */
+export function readContainer(
+  u8: Uint8Array,
+  format: string,
+): { meta: Record<string, unknown>; tensors: Map<string, Uint8Array> } {
   if (u8.length < 8) fail("not a safetensors file");
   const dv = new DataView(u8.buffer, u8.byteOffset, 8);
   const hl = dv.getUint32(0, true);
   if (dv.getUint32(4, true) !== 0 || 8 + hl > u8.length || u8[8] !== 0x7b) fail("not a safetensors file");
-  let h: Record<string, { dtype?: string; data_offsets?: number[]; format?: string }>;
+  let h: Record<string, { dtype?: string; data_offsets?: number[]; format?: string } | undefined>;
   try {
     h = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl)));
   } catch {
     fail("unreadable safetensors header");
   }
-  if (h["__metadata__"]?.format !== format) fail(`not a ${format} file`);
+  const meta = h["__metadata__"];
+  if (meta?.format !== format) fail(`not a ${format} file`);
   const out = new Map<string, Uint8Array>();
   for (const [name, t] of Object.entries(h)) {
     if (name === "__metadata__") continue;
-    const [b0, b1] = t.data_offsets ?? [];
+    const [b0, b1] = t?.data_offsets ?? [];
     if (
-      t.dtype !== "U8" ||
+      t?.dtype !== "U8" ||
       !Number.isInteger(b0) ||
       !Number.isInteger(b1) ||
       b0 < 0 ||
@@ -489,14 +495,16 @@ function tensors(u8: Uint8Array, format: string): Map<string, Uint8Array> {
     }
     out.set(name, u8.subarray(8 + hl + b0, 8 + hl + b1));
   }
-  return out;
+  return { meta, tensors: out };
 }
 
 /** The shared JSON (atlas-v2-shared.json, unchecked) from the shared file's
-    bytes: the JSON tensor with every section's `g` and the `network` strings
-    put back, exactly as the JSON file has them. */
+    bytes: the JSON tensor with every section's `g` and the `network` lines
+    put back as decoded points (Int32Array, 1e4 units: the polyline strings'
+    exact integers, so decodeFlat gives the same numbers without a string
+    round trip; toPolyline turns one back into the JSON file's string). */
 export async function decodeSharedFile(u8: Uint8Array): Promise<unknown> {
-  const t = tensors(u8, GEOM_FORMAT);
+  const t = readContainer(u8, GEOM_FORMAT).tensors;
   const get = (k: string): Uint8Array => t.get(k) ?? fail(`no ${k} tensor`);
   // The shared JSON without its geometry: sections without `g`, `network`
   // as its line count. Checked here as far as the geometry goes, then by
@@ -523,10 +531,10 @@ export async function decodeSharedFile(u8: Uint8Array): Promise<unknown> {
   // `g` first, as in the JSON file
   const put = (rows: unknown[], lines: Int32Array[]): object[] =>
     rows.map((s, i) =>
-      typeof s === "object" && s !== null ? { g: toPolyline(lines[i]), ...s } : fail("a section is not an object"),
+      typeof s === "object" && s !== null ? { g: lines[i], ...s } : fail("a section is not an object"),
     );
   o.sections = put(o.sections, g.sections);
   o.in_sections = put(o.in_sections, g.in_sections);
-  o.network = g.network.map(toPolyline);
+  o.network = g.network;
   return o;
 }

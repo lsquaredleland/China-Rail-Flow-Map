@@ -20,7 +20,7 @@ const PROV_FILES = new Set([
   "atlas-v2-shared.safetensors.br",
   "china-flow-atlas-data-v2.json.br",
 ]);
-const PROV = { has: (f) => PROV_FILES.has(f) || /^atlas-v2-starter-.*\.json\.br$/.test(f) };
+const PROV = { has: (f) => PROV_FILES.has(f) || /^atlas-v2-starter-.*\.br$/.test(f) };
 // Not in both by design: the combined v2 file is never shipped; the outline comes from
 // pipeline/outline and the octi schematic from scripts/octi/build.sh (web/tests/geom.test.ts
 // checks it matches), neither from rebuild_pack.sh.
@@ -32,7 +32,8 @@ const stripJson = (text) => {
   return JSON.stringify(j);
 };
 // A safetensors file (the shared file, docs/PACK_FORMAT.md): its header, its
-// `json` tensor without the build block, and every other tensor's bytes.
+// `json` tensor without the build block, and every other tensor's bytes. A
+// starter file's `shared` tensor is a shared file itself, compared the same way.
 const stripSafetensors = (u8) => {
   const hl = Number(u8.readBigUInt64LE(0));
   const h = JSON.parse(u8.subarray(8, 8 + hl).toString("utf8"));
@@ -42,7 +43,8 @@ const stripSafetensors = (u8) => {
     .sort()
     .map((k) => {
       const t = body.subarray(...h[k].data_offsets);
-      return k + ":" + (k === "json" ? stripJson(t.toString("utf8")) : t.toString("base64"));
+      const v = k === "json" ? stripJson(t.toString("utf8")) : k === "shared" ? stripSafetensors(t) : t.toString("base64");
+      return k + ":" + v;
     });
   return JSON.stringify(h.__metadata__) + "\n" + parts.join("\n");
 };
