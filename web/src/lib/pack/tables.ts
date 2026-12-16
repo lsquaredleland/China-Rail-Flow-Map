@@ -10,6 +10,7 @@
 import type { SchedulesData } from "../../types";
 import { readSafetensors, requireFmt } from "../decode";
 import type { Columns, Tensors } from "../decode";
+import { LegStore } from "./legs";
 import { fail } from "./guards";
 
 const FORMAT = "crfm-tables-2";
@@ -220,31 +221,22 @@ export function decodeTables(u8: Uint8Array, pack: "out-tables" | "in-tables", s
     else for (let j = a; j < b; j++) canon[j] = secs[j];
   }
   // Each leg: the station pair's list of stored legs, by its reference.
-  const byPair = new Map<number, number[]>();
-  const NS = 65536;
+  const legs = new LegStore(url, { ids: canon, off: legOff });
   const legOf = new Int32Array(nMarks); // stored leg, ~leg when walked reversed
   const pathOff = new Uint32Array(T + 1);
   let next = 0;
+  const nextLeg = () => {
+    if (next >= nLeg) fail(url, "more legs than stored");
+    return next++;
+  };
   for (let tr = 0; tr < T; tr++) {
     const s = schedules[tr];
     let prev = kOf ? s.length - 1 - kOf[tr] : 0;
     let len = 0;
     for (let q = cnt[tr]; q < cnt[tr + 1]; q++) {
-      const a = stopOf(s, prev)[0];
-      const b = stopOf(s, mark[q])[0];
-      if (a >= NS || b >= NS) fail(url, "a station id is out of range");
-      const fw = a <= b;
-      const key = fw ? a * NS + b : b * NS + a;
-      let list = byPair.get(key);
-      if (!list) byPair.set(key, (list = []));
-      const i = ref[q];
-      let leg: number;
-      if (i === list.length) list.push((leg = next++));
-      else if (i < list.length) leg = list[i];
-      else fail(url, "a leg reference is out of range");
-      if (leg >= nLeg) fail(url, "more legs than stored");
-      legOf[q] = fw ? leg : ~leg;
-      len += legLen[leg];
+      const lg = legs.ref(stopOf(s, prev)[0], stopOf(s, mark[q])[0], ref[q], nextLeg);
+      legOf[q] = lg;
+      len += legs.len(lg);
       prev = mark[q];
     }
     pathOff[tr + 1] = pathOff[tr] + len;
@@ -256,14 +248,7 @@ export function decodeTables(u8: Uint8Array, pack: "out-tables" | "in-tables", s
   for (let tr = 0; tr < T; tr++) {
     const p0 = p;
     for (let q = cnt[tr]; q < cnt[tr + 1]; q++) {
-      const lg = legOf[q];
-      if (lg >= 0) {
-        paths.set(canon.subarray(legOff[lg], legOff[lg + 1]), p);
-        p += legOff[lg + 1] - legOff[lg];
-      } else {
-        const a = legOff[~lg];
-        for (let j = legOff[~lg + 1] - 1; j >= a; j--) paths[p++] = ~canon[j];
-      }
+      p = legs.copy(legOf[q], paths, p);
       endPos[q] = p - p0;
     }
   }

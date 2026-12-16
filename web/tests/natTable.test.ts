@@ -1,5 +1,6 @@
 // National trains table: rows come from the schedules, the same selection that
 // filters the map picks them, and the windowing keeps a bounded slice in the DOM.
+import { nationalIndexFromPack } from "../src/lib/nationalIndex";
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ describe("national table", () => {
   test.skipIf(!have)("real pack: rows == filtered train count", () => {
     const shared = rd("atlas-v2-shared.json");
     const sched = rd("atlas-v2-schedules.json");
-    const ix = rd("atlas-v2-national-index.json");
+    const ix = nationalIndexFromPack(rd("atlas-v2-national-index.json"));
     const tt = shared.train_table;
     const rows = buildNatRows(tt, shared.station_table, sched);
     expect(rows.length).toBe(tt.length);
@@ -86,7 +87,7 @@ describe("national table", () => {
   test.skipIf(!have)("real pack: histogram rows fall in the index's bins, so a bar counts what a click selects", () => {
     const shared = rd("atlas-v2-shared.json");
     const sched = rd("atlas-v2-schedules.json");
-    const ix = rd("atlas-v2-national-index.json");
+    const ix = nationalIndexFromPack(rd("atlas-v2-national-index.json"));
     const rows = buildNatRows(shared.train_table, shared.station_table, sched);
     for (const unit of ["km", "mi"] as const) {
       const hr = natHistRows(rows, ix, unit);

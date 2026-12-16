@@ -110,6 +110,7 @@ export default function App() {
   } = useAtlasData({
     atlasRef,
     selectedTrainCode,
+    national,
     onReady: (def) => {
       setOriginIdx(def);
       syncUrl(def, initialCamera);

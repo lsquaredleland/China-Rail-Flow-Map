@@ -239,8 +239,9 @@ export interface NationalTrainsPack {
   fmt: number;
   n_sec: number;
   n_thr: number;
-  paths: number[][];
-  stop_pos: number[][];
+  /** Arrays in the JSON; typed views from the compact file (lib/pack/national.ts). */
+  paths: ArrayLike<number>[];
+  stop_pos: ArrayLike<number>[];
   chords: [number, ChordLeg[]][];
   extra: string[];
   on_sec: [number, number][];
@@ -807,6 +808,46 @@ export interface NationalIndexPack {
       at that city. */
   dep_min?: number[][] | undefined;
   arr_min?: number[][] | undefined;
+}
+
+/** The national index as the client holds it (decoded from
+    atlas-v2-national-index.bin, lib/pack/national.ts; or from the JSON by
+    nationalIndexFromPack): the bins as in NationalIndexPack, and per train
+    `t` its sections `secs[secOff[t] .. secOff[t + 1]]` (distinct, in the
+    order the train first reaches them), its departure cities
+    `dep[depOff[t] .. depOff[t + 1]]` (ascending) with their minutes of day
+    in `depMin` at the same places, and its arrivals likewise. */
+export interface NationalIndex {
+  fmt: number;
+  n_sec: number;
+  n_train: number;
+  hour: ArrayLike<number>;
+  dist_km: ArrayLike<number>;
+  dist_mi: ArrayLike<number>;
+  dur: ArrayLike<number>;
+  secOff: Uint32Array;
+  secs: Uint32Array;
+  depOff: Uint32Array;
+  dep: Uint32Array;
+  arrOff: Uint32Array;
+  arr: Uint32Array;
+  /** Absent for an older pack without event minutes. */
+  depMin?: Uint16Array | undefined;
+  arrMin?: Uint16Array | undefined;
+}
+
+/** The national entries as the client holds them (decoded from
+    atlas-v2-national-entries.bin, or from the JSON by
+    nationalEntriesFromPack): class c's ticks on section s are
+    `ticks[c][off[c][s] .. off[c][s + 1]]`, ascending (the JSON's
+    `by_class[c][s]`). */
+export interface NationalEntries {
+  fmt: number;
+  n_sec: number;
+  trains: number;
+  ticks_per_min: number;
+  off: Uint32Array[];
+  ticks: Uint16Array[];
 }
 
 /** atlas-v2-national-entries.json (P3.3), as shipped: when each national

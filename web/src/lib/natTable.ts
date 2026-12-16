@@ -2,7 +2,7 @@
    schedules (first and last stop, times, rail km) and picked by the same
    per-train selection that drives the map (`natSelect`). Lookups, sums and
    sorting only; the pack decided every fact. */
-import type { DistUnit, NationalIndexPack, RawStation, RawTrain, SchedulesData } from "../types";
+import type { DistUnit, NationalIndex, RawStation, RawTrain, SchedulesData } from "../types";
 import { fmtClock } from "./format";
 import { NAT_DIST_SIZE } from "./nationalIndex";
 import { runRank } from "./runDays";
@@ -97,7 +97,7 @@ export interface HistRow {
     schedules (they agree with the index's bins); the distance is the centre of
     the index's distance bin of the unit, so a bar always counts the trains the
     map and table select when it is clicked. Empty until the index has loaded. */
-export function natHistRows(rows: readonly NatRow[], ix: NationalIndexPack | null, unit: DistUnit): HistRow[] {
+export function natHistRows(rows: readonly NatRow[], ix: NationalIndex | null, unit: DistUnit): HistRow[] {
   if (!ix) return [];
   const bins = unit === "mi" ? ix.dist_mi : ix.dist_km;
   const size = NAT_DIST_SIZE[unit];

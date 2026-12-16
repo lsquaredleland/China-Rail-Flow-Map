@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { DecodedAtlas, NationalFlowsPack, NationalIndexPack, NatLayers } from "../types";
+import type { DecodedAtlas, NationalFlowsPack, NationalIndex, NatLayers } from "../types";
 import { natCityCounts, natFlowCounts } from "../lib";
 import type { NatFilter } from "../lib";
 import { initialNatFlows, writeNatFlowsParam } from "./useUrlState";
@@ -93,8 +93,11 @@ export function useNationalMode(i: NationalModeInput) {
 
   const retryNatLoad = () => {
     if (i.nationalIndexFailed) i.ensureNationalIndex();
-    else if (i.nationalFlowsFailed && natFlowsOn) i.ensureNationalFlows();
-    else if (i.nationalTrainsFailed && natTrainsOn) i.ensureNationalTrains();
+    else if (i.nationalFlowsFailed && natFlowsOn) {
+      // Either flows file may be the one that failed.
+      i.ensureNationalFlows();
+      if (natTrainsOn) i.ensureNationalEntries();
+    } else if (i.nationalTrainsFailed && natTrainsOn) i.ensureNationalTrains();
   };
 
   return {
@@ -114,7 +117,7 @@ export interface NationalViewInput {
   national: boolean;
   atlas: DecodedAtlas | null;
   nationalFlows: NationalFlowsPack | null;
-  nationalIndex: NationalIndexPack | null;
+  nationalIndex: NationalIndex | null;
   natFilter: NatFilter;
   /** The trains the filters select (useNationalTable), null for all. */
   natSel: Uint8Array | null;

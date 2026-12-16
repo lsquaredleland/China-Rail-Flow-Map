@@ -5,7 +5,7 @@
 import type {
   DecodedAtlas,
   NationalFlowsPack,
-  NationalIndexPack,
+  NationalIndex,
   NationalTimeline,
   NationalTrainsData,
 } from "../../../../../types";
@@ -80,7 +80,7 @@ export interface NatTimelineCache {
   view: {
     atlas: DecodedAtlas;
     nf: NationalFlowsPack | null;
-    ix: NationalIndexPack | null;
+    ix: NationalIndex | null;
     key: string;
     v: NatView;
   } | null;
@@ -127,7 +127,7 @@ export function natView(
   c: NatTimelineCache,
   atlas: DecodedAtlas,
   nf: NationalFlowsPack | null,
-  ix: NationalIndexPack | null,
+  ix: NationalIndex | null,
   f: NatFilter,
 ): NatView {
   const key = natFilterKey(f) + (ix ? "|i" : "");

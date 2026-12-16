@@ -13,6 +13,7 @@ import {
 import { maybeReloadForStale } from "./staleReload";
 import { decodeSharedFile } from "./lib/pack/geomCodec";
 import { decodeStarterFile } from "./lib/pack/starterFile";
+import { isNationalEntries, isNationalIndex, isNationalTrains } from "./lib/pack/national";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
 import type { GeomAdapter, OctiPack } from "./lib/geom";
 import { pageSession } from "./session";
@@ -38,6 +39,10 @@ import { OUT_MAP_URL, SHARED_URL } from "./phase1";
 //     the lengths are too;
 //   phase 3: the other direction loads the same way on the first
 //     flip: its map file (paint), then its tables behind it.
+//   A visit that opens in national mode holds phase 2's tables back until
+//   the national index (with the timetable it refers to) has landed or
+//   failed, so the national map and its filters do not share the link
+//   with them.
 // Every file is fetched at most once and cached for the session; each
 // merge goes into the origins in place, by index.
 export { SHARED_URL, OUT_MAP_URL, OUTLINE_URL } from "./phase1";
@@ -94,14 +99,21 @@ export async function fetchLengths(): Promise<LengthsData> {
 // National per-section flows (P3.1/P3.2): fetched only when national flows
 // are requested, never for the origin view.
 export const NATIONAL_FLOWS_URL = "assets/atlas-v2-national.json";
+// The three files below ship as compact streams (docs/PACK_FORMAT.md
+// "National files", lib/pack/national.ts); each refers to the timetable,
+// which national mode loads anyway, and is decoded once it and what it
+// refers to are in.
 // National flow entry ticks (P3.3): fetched only for national Trains + flows.
-export const NATIONAL_ENTRIES_URL = "assets/atlas-v2-national-entries.json";
-// National per-train index (optional): the hour / distance / duration / code
+export const NATIONAL_ENTRIES_URL = "assets/atlas-v2-national-entries.bin";
+// National per-train index: the hour / distance / duration / code
 // filters and their histograms; fetched only when national mode asks for it.
-export const NATIONAL_INDEX_URL = "assets/atlas-v2-national-index.json";
-// National trains (P2.2): every national train's whole run, fetched only on
-// entering national mode, never for the origin view.
-export const NATIONAL_TRAINS_URL = "assets/atlas-v2-national-trains.json";
+export const NATIONAL_INDEX_URL = "assets/atlas-v2-national-index.bin";
+// National trains (P2.2): every national train's whole run, fetched only
+// when national mode turns the animation on, never for the origin view.
+export const NATIONAL_TRAINS_URL = "assets/atlas-v2-national-trains.bin";
+export const fetchNationalIndex = () => fetchBytes(NATIONAL_INDEX_URL, isNationalIndex);
+export const fetchNationalEntries = () => fetchBytes(NATIONAL_ENTRIES_URL, isNationalEntries);
+export const fetchNationalTrains = () => fetchBytes(NATIONAL_TRAINS_URL, isNationalTrains);
 
 // The session's geometry adapter (lib/geom). Real geometry needs nothing;
 // the schematic (?geom=octi) fetches its pack once (a failed fetch retries).

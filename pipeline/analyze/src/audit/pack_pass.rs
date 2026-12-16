@@ -67,6 +67,7 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
     shared["throats"] = lengths["throats"].clone();
     ok &= check_wire_files(dir, &shared, &sch, &out_t, &in_t);
     ok &= check_flow_maps(dir);
+    ok &= check_national_compact(dir, &shared, &sch);
     ok &= check_city_points(&shared);
     ok &= check_train_classes(&shared, country);
     if ok {

@@ -7,6 +7,7 @@
    same predictions. decodeTimetable returns exactly what the JSON held. */
 import type { RawTrain, SchedulesData } from "../../types";
 import { fail } from "./guards";
+import { Streams, unzigzag } from "./varint";
 
 const FORMAT = "crfm-timetable-1";
 const MAGIC = new TextEncoder().encode(FORMAT);
@@ -40,7 +41,6 @@ export function isTimetable(u8: Uint8Array): boolean {
 /** floor((2n + d) / 2d), d > 0: exact in doubles, as |2n + d| < 2^53. */
 const rhu = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
 const mod = (x: number) => ((x % DAY) + DAY) % DAY;
-const unzigzag = (u: number) => (u % 2 === 1 ? -(u + 1) / 2 : u / 2);
 
 type Row = SchedulesData["schedules"][number][number];
 
@@ -79,46 +79,27 @@ export function decodeTimetable(
   url: string,
 ): SchedulesData {
   if (!isTimetable(u8)) fail(url, `not a ${FORMAT} file`);
-  const pos = new Array<number>(N_STREAMS + 1).fill(0);
-  const end = new Array<number>(N_STREAMS + 1).fill(0);
+  // The varint streams (lib/pack/varint.ts); this file's header gives each
+  // stream its value count and byte length.
+  const st = new Streams(u8, FORMAT, N_STREAMS, url);
+  const HEAD = st.head;
   const left = new Array<number>(N_STREAMS + 1).fill(0);
-  const HEAD = N_STREAMS;
-  pos[HEAD] = MAGIC.length;
-  end[HEAD] = u8.length;
   left[HEAD] = Infinity;
-  const ranOut = () => fail(url, `${FORMAT}: a stream ran out`);
-  // One unsigned LEB128 varint of stream s (below 2^53, at most 9 bytes).
+  // One unsigned varint of stream s (below 2^53), at most its count.
   const rd = (s: number): number => {
-    if (left[s] <= 0) ranOut();
+    if (left[s] <= 0) fail(url, `${FORMAT}: a stream ran out`);
     left[s]--;
-    let p = pos[s];
-    let v = 0;
-    let m = 1;
-    let b: number;
-    let shift = 0;
-    do {
-      if (p >= end[s]) ranOut();
-      if (shift > 56) fail(url, `${FORMAT}: a varint is too long`);
-      b = u8[p++];
-      v += (b & 127) * m;
-      m *= 128;
-      shift += 7;
-    } while (b & 128);
+    const v = st.u(s);
     if (v >= 2 ** 53) fail(url, `${FORMAT}: a value is out of range`);
-    pos[s] = p;
     return v;
   };
   const rz = (s: number) => unzigzag(rd(s));
   if (rd(HEAD) !== trains.length) fail(url, `${FORMAT}: the file is for another train table`);
   for (let s = 0; s < N_STREAMS; s++) {
     left[s] = rd(HEAD);
-    const len = rd(HEAD);
-    pos[s] = pos[HEAD];
-    end[s] = pos[HEAD] + len;
-    if (end[s] > u8.length) fail(url, `${FORMAT}: truncated`);
-    pos[HEAD] = end[s];
+    st.place(s, rd(HEAD));
   }
-  if (pos[HEAD] !== u8.length) fail(url, `${FORMAT}: bytes after the last stream`);
+  if (!st.atEnd()) fail(url, `${FORMAT}: bytes after the last stream`);
 
   // The memories (timetable.rs `Legs`, `Dwells`), in typed arrays so the
   // decode allocates little: each directed station pair gets an edge index
@@ -224,7 +205,7 @@ export function decodeTimetable(
     out[t] = rows;
   }
   for (let s = 0; s < N_STREAMS; s++) {
-    if (left[s] !== 0 || pos[s] !== end[s]) fail(url, `${FORMAT}: a stream has values left over`);
+    if (left[s] !== 0 || st.left(s) !== 0) fail(url, `${FORMAT}: a stream has values left over`);
   }
   return { extra_stations: [], schedules: out };
 }

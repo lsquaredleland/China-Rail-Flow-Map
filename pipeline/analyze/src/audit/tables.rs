@@ -1,6 +1,6 @@
 //! File-level checks on the pack: every file carries the data format, the
-//! files the client loads (the timetable, the tables, the shared file and the
-//! flow maps) decode to
+//! files the client loads (the timetable, the tables, the shared file, the
+//! flow maps and the national files) decode to
 //! their JSON, city points sit inside China,
 //! train rows carry the class bucket the client reads, flow rows' class
 //! columns add up to their total, and `shared.about` is what the calendar
@@ -15,6 +15,7 @@ use crate::country::Country;
 use crfm_pack::facts;
 use crfm_pack::flows;
 use crfm_pack::geomcodec;
+use crfm_pack::national;
 use crfm_pack::pack::{self, DATA_FMT};
 use crfm_pack::provenance;
 use crfm_pack::{tables, timetable};
@@ -144,6 +145,63 @@ pub fn check_shared_geometry(dir: &Path, shared: &Value) -> bool {
     match &result {
         Ok(()) => println!("AUDIT pack {name}: PASS (equals its JSON)"),
         Err(e) => println!("AUDIT pack {name}: FAIL ({e})"),
+    }
+    result.is_ok()
+}
+
+/// The compact national files (what the client loads, `national.rs`)
+/// decode to exactly the text of their JSON files, the trains' `extra_cum`
+/// in whole metres. Skipped while the pack has no national trains file.
+pub fn check_national_compact(dir: &Path, shared: &Value, sch: &Value) -> bool {
+    if !pack::exists(dir, "atlas-v2-national-trains.json") {
+        println!("AUDIT pack national compact files: no national trains, skipped");
+        return true;
+    }
+    let read = |bin: &str| -> Result<Vec<u8>, String> {
+        if pack::exists(dir, bin) {
+            Ok(pack::read_bytes(dir, bin))
+        } else {
+            Err(format!("{bin} missing"))
+        }
+    };
+    let same = |v: &Value, json: &str| -> Result<(), String> {
+        if serde_json::to_string(v).ok() == Some(pack::read_text(dir, json)) {
+            Ok(())
+        } else {
+            Err(format!("differs from {json}"))
+        }
+    };
+    let result = (|| -> Result<(), String> {
+        let tt = national::Timetable::from_json(&sch["schedules"])?;
+        let cities = national::station_cities(shared)?;
+        let ci: Vec<usize> = arr(&shared["train_table"])
+            .iter()
+            .map(|r| {
+                r["ci"]
+                    .as_u64()
+                    .and_then(|c| usize::try_from(c).ok())
+                    .ok_or("a train without ci")
+            })
+            .collect::<Result<_, _>>()?;
+        let ix = national::decode_index(&read("atlas-v2-national-index.bin")?, &tt, &cities)?;
+        same(&ix.json, "atlas-v2-national-index.json")?;
+        let en =
+            national::decode_entries(&read("atlas-v2-national-entries.bin")?, &ix.order, &tt, &ci)?;
+        same(&en, "atlas-v2-national-entries.json")?;
+        let nt = national::decode_trains(&read("atlas-v2-national-trains.bin")?, &tt)?;
+        let want =
+            national::round_extra_cum(&pack::read_json(dir, "atlas-v2-national-trains.json"))?;
+        if nt == want {
+            Ok(())
+        } else {
+            Err("atlas-v2-national-trains.bin differs from its JSON".into())
+        }
+    })();
+    match &result {
+        Ok(()) => println!(
+            "AUDIT pack national compact files: PASS (index, entries and trains equal their JSON)"
+        ),
+        Err(e) => println!("AUDIT pack national compact files: FAIL ({e})"),
     }
     result.is_ok()
 }

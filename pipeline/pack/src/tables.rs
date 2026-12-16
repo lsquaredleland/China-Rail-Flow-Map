@@ -27,6 +27,7 @@
 //! `docs/PACK_FORMAT.md` ("Tables"). The client's reader:
 //! `web/src/lib/pack/tables.ts`.
 
+use crate::legs::{choose_flips, pair, reversed};
 use std::collections::HashMap;
 
 use serde_json::{json, Map, Value};
@@ -328,21 +329,6 @@ fn offsets(lens: &[i64]) -> R<Vec<usize>> {
 
 /* ---------- route legs ---------- */
 
-/// A leg walked the other way: reversed, each id flipped (`!id`).
-fn reversed(g: &[i64]) -> Vec<i64> {
-    g.iter().rev().map(|&x| !x).collect()
-}
-
-/// The pair key of a leg from station `a` to station `b`, and whether the
-/// leg is stored the way it is walked (`a <= b`) or reversed.
-fn pair(a: i64, b: i64) -> ((i64, i64), bool) {
-    if a <= b {
-        ((a, b), true)
-    } else {
-        ((b, a), false)
-    }
-}
-
 /// Where each leg of every train ends: per train, a list of
 /// `(from stop, to stop)` schedule indices, in path order.
 /// Out: one leg per stop after the boarding stop of the train's longest
@@ -381,63 +367,6 @@ fn leg_stops(d: &Dir, s: &Sched, rows: &[(i64, i64)]) -> R<Vec<Vec<(i64, i64)>>>
         out.push(legs);
     }
     Ok(out)
-}
-
-/// How well `r` is covered by long matches in `stored` (an estimate of
-/// what brotli makes of it): the entries in runs of 4 or more that match
-/// one of the last 32 places its first 3 entries occur, minus 3 per run.
-fn cover(r: &[i64], stored: &[i64], grams: &HashMap<[i64; 3], Vec<usize>>) -> i64 {
-    let (mut i, mut covered, mut runs) = (0, 0, 0);
-    while i < r.len() {
-        let mut best = 0;
-        if i + 3 <= r.len() {
-            if let Some(at) = grams.get(&[r[i], r[i + 1], r[i + 2]]) {
-                for &s in &at[at.len().saturating_sub(32)..] {
-                    let mut l = 0;
-                    while i + l < r.len() && s + l < stored.len() && stored[s + l] == r[i + l] {
-                        l += 1;
-                    }
-                    best = best.max(l);
-                }
-            }
-        }
-        if best >= 4 {
-            covered += best;
-            runs += 1;
-            i += best;
-        } else {
-            i += 1;
-        }
-    }
-    len_i(covered) - 3 * runs
-}
-
-/// The order each new leg is stored in: as is, or reversed when that
-/// repeats more of what is already stored (ties: reversed when most of its
-/// ids are reversed). Only the writer decides; the reader reads the bits.
-fn choose_flips(legs: &[Vec<i64>]) -> (Vec<i64>, Vec<bool>) {
-    let mut stored = Vec::new();
-    let mut grams: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
-    let mut flips = Vec::with_capacity(legs.len());
-    for g in legs {
-        let rg = reversed(g);
-        let (a, b) = (cover(g, &stored, &grams), cover(&rg, &stored, &grams));
-        let flip = if a == b {
-            g.iter().filter(|&&x| x < 0).count() * 2 > g.len()
-        } else {
-            b > a
-        };
-        let start = stored.len();
-        stored.extend(if flip { &rg } else { g });
-        for p in start..(stored.len().saturating_sub(2)) {
-            grams
-                .entry([stored[p], stored[p + 1], stored[p + 2]])
-                .or_default()
-                .push(p);
-        }
-        flips.push(flip);
-    }
-    (stored, flips)
 }
 
 fn pack_bits(bits: &[bool]) -> Vec<i64> {

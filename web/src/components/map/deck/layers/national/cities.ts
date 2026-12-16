@@ -2,7 +2,7 @@
    totals (or growing with the clock), the label candidates and the circle
    layers. Memo keys: see ./index.ts. */
 import type { Layer } from "@deck.gl/core";
-import type { DecodedAtlas, NationalFlowsPack, NationalIndexPack } from "../../../../../types";
+import type { DecodedAtlas, NationalFlowsPack, NationalIndex } from "../../../../../types";
 import { natCityTier } from "../../../../../lib/nationalFlows";
 import { natCityEvents, natCityEventsAt } from "../../../../../lib/nationalIndex";
 import { natCityR, rgba, stationZoomK } from "../../../../../lib/palette";
@@ -44,7 +44,7 @@ const eventsMemo = new WeakMap<NatView, NatCityEvents | null>();
 export function natViewEvents(
   view: NatView,
   nf: NationalFlowsPack | null,
-  ix: NationalIndexPack | null,
+  ix: NationalIndex | null,
 ): NatCityEvents | null {
   if (!nf) return null;
   let ev = eventsMemo.get(view);

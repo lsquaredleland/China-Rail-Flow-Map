@@ -2,7 +2,7 @@
    highlight and the infrastructure overlay. Memo keys: see ./index.ts. */
 import type { Layer } from "@deck.gl/core";
 import { PathLayer } from "@deck.gl/layers";
-import type { DecodedAtlas, NationalEntriesPack, NationalFlowsPack } from "../../../../../types";
+import type { DecodedAtlas, NationalEntries, NationalFlowsPack } from "../../../../../types";
 import { NAT_WIDTH_FACTOR, nationalCountsAt, nationalFlowPasses } from "../../../../../lib/nationalFlows";
 import { flowWidth } from "../../../../../lib/palette";
 import type { InfraPass } from "../../../../../lib/mapModel";
@@ -17,7 +17,7 @@ interface NationalFlowsInput {
   atlas: DecodedAtlas;
   nf: NationalFlowsPack;
   /** The entry ticks; with `minute` the flows are the trains entered by then (A+B). */
-  ne: NationalEntriesPack | null;
+  ne: NationalEntries | null;
   /** Minute of the day on the entry-tick grid, 0..1440 (A+B), or null for the day's totals (B). */
   minute: number | null;
   /** The class filter (the entry ticks are per class) and the resolved filter view. */
@@ -55,7 +55,7 @@ export interface NatFlowCache {
   } | null;
   at: {
     day: PassData;
-    ne: NationalEntriesPack;
+    ne: NationalEntries;
     minute: number;
     pd: PassData;
     sections: number;

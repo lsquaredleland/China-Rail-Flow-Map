@@ -147,6 +147,10 @@
 //! - atlas-v2-national-trains.json (P2.2 data source; only when the v1 input
 //!   has `national_trains`)
 //! - atlas-v2-national-entries.json (P3.3; with the national trains file)
+//! - atlas-v2-national-{index,entries,trains}.bin: the three national files
+//!   as compact streams (`crfm_pack::national`, docs/PACK_FORMAT.md
+//!   "National files"), refused unless they decode back to the JSON (the
+//!   trains' `extra_cum` in whole metres). The client loads these.
 //!
 //! National table (`atlas-v2-national.json`, P3.1): `{fmt, trains, total,
 //! by_class}` over the shared file's `sections`, in its (renumbered) order:
@@ -260,6 +264,7 @@ use clap::Parser;
 use crfm_pack::facts;
 use crfm_pack::flows;
 use crfm_pack::geomcodec;
+use crfm_pack::national;
 use crfm_pack::pack::{write_with_br, DATA_FMT};
 use crfm_pack::provenance;
 use crfm_pack::{tables, timetable};
@@ -996,17 +1001,100 @@ const ENTRY_TICKS_PER_MIN: u32 = 10;
 
 /// The national entries file (see the header) from the packed shared file
 /// and national trains.
-fn pack_national_entries(shared: &Value, nt: &Value, schedules: &Value) -> Value {
+/// Also returns each train's `(section, tick)` in first-reach order (the
+/// compact entries file stores those).
+fn pack_national_entries(
+    shared: &Value,
+    nt: &Value,
+    schedules: &Value,
+) -> (Value, Vec<Vec<(usize, i64)>>) {
     let trains = entries::from_pack(shared, nt, schedules, &China);
     let n_sec = arr(get(shared, "sections")).len();
     let by_class = entries::by_class(&trains, n_sec, ENTRY_TICKS_PER_MIN);
-    json!({
+    let mut ticks = vec![Vec::new(); arr(get(nt, "paths")).len()];
+    for tr in &trains {
+        ticks[tr.t] = tr
+            .entries
+            .iter()
+            .map(|&(s, _, a)| (s, i64::from(entries::day_tick(a, ENTRY_TICKS_PER_MIN))))
+            .collect();
+    }
+    let v = json!({
         "fmt": DATA_FMT,
         "n_sec": n_sec,
         "trains": trains.iter().filter(|t| !t.entries.is_empty()).count(),
         "ticks_per_min": ENTRY_TICKS_PER_MIN,
         "by_class": by_class,
-    })
+    });
+    (v, ticks)
+}
+
+/// The compact national files (`crfm_pack::national`): index, entries and
+/// trains, each refused unless it decodes back to its JSON (the trains'
+/// `extra_cum` rounded to whole metres, the approved exception).
+fn national_twins(
+    by_name: &[(&str, Value)],
+    ticks: &[Vec<(usize, i64)>],
+) -> Result<Vec<(&'static str, Vec<u8>)>> {
+    let file = |n: &str| {
+        by_name
+            .iter()
+            .find(|(name, _)| *name == n)
+            .map(|(_, v)| v)
+            .with_context(|| format!("{n} was not built"))
+    };
+    let (shared, sch) = (
+        file("atlas-v2-shared.json")?,
+        file("atlas-v2-schedules.json")?,
+    );
+    let (ix, nt) = (
+        file("atlas-v2-national-index.json")?,
+        file("atlas-v2-national-trains.json")?,
+    );
+    let en = file("atlas-v2-national-entries.json")?;
+    let e = anyhow::Error::msg;
+    let tt = national::Timetable::from_json(&sch["schedules"]).map_err(e)?;
+    let cities = national::station_cities(shared).map_err(e)?;
+    let ci: Vec<usize> = arr(get(shared, "train_table"))
+        .iter()
+        .map(|r| {
+            r["ci"]
+                .as_u64()
+                .and_then(|c| usize::try_from(c).ok())
+                .context("a train without ci")
+        })
+        .collect::<Result<_>>()?;
+    let text = |v: &Value| serde_json::to_string(v).map_err(anyhow::Error::from);
+    let ib = national::encode_index(ix, nt, &tt, &cities)
+        .map_err(e)
+        .context("atlas-v2-national-index.bin")?;
+    let back = national::decode_index(&ib, &tt, &cities).map_err(e)?;
+    anyhow::ensure!(
+        text(&back.json)? == text(ix)?,
+        "atlas-v2-national-index.bin: does not decode back to its JSON"
+    );
+    let eb = national::encode_entries(en, ticks, &back.order, &tt, &ci)
+        .map_err(e)
+        .context("atlas-v2-national-entries.bin")?;
+    let ent = national::decode_entries(&eb, &back.order, &tt, &ci).map_err(e)?;
+    anyhow::ensure!(
+        text(&ent)? == text(en)?,
+        "atlas-v2-national-entries.bin: does not decode back to its JSON"
+    );
+    let tb = national::encode_trains(nt, &tt)
+        .map_err(e)
+        .context("atlas-v2-national-trains.bin")?;
+    let trn = national::decode_trains(&tb, &tt).map_err(e)?;
+    anyhow::ensure!(
+        text(&trn)? == text(&national::round_extra_cum(nt).map_err(e)?)?,
+        "atlas-v2-national-trains.bin: does not decode back to its JSON"
+    );
+    println!("national files: PASS (index, entries and trains decode back to their JSON; extra_cum in whole metres)");
+    Ok(vec![
+        ("atlas-v2-national-index.bin", ib),
+        ("atlas-v2-national-entries.bin", eb),
+        ("atlas-v2-national-trains.bin", tb),
+    ])
 }
 
 /// The polyline strings of a list of `g` objects (`sections`) or plain strings.
@@ -1274,9 +1362,10 @@ fn main() -> Result<()> {
         let n_thr = arr(get(&v1, "throats")).len();
         pack_national_trains(nt, &perm_out, n_thr, &op, &osp, &och)
     });
-    let national_entries = national_trains
+    let (national_entries, entry_ticks) = national_trains
         .as_ref()
-        .map(|nt| pack_national_entries(&shared5, nt, get(&v1, "schedules")));
+        .map(|nt| pack_national_entries(&shared5, nt, get(&v1, "schedules")))
+        .unzip();
     let lengths = add_geometry_facts(&mut shared5);
     let (ip, _, ich, ilen) = pack_paths(&origins, &IN, n_trains, &perm_in);
     let map5 = |maps: &[Value], key: &str, perm: &[usize]| -> Vec<Value> {
@@ -1467,6 +1556,11 @@ fn main() -> Result<()> {
             "shared geometry ({}): PASS (decodes back to its JSON exactly)",
             geomcodec::FORMAT
         );
+    }
+    // Compact twins of the national files: what the client loads
+    // (crfm_pack::national), refused unless they decode back to the JSON.
+    if let Some(ticks) = &entry_ticks {
+        items.extend(national_twins(&by_name, ticks)?);
     }
     items.extend(
         by_name
