@@ -58,6 +58,7 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
         None => println!("AUDIT pack build: none (pack predates the provenance block)"),
     }
     let mut ok = check_formats(&shared, &out_map, &in_map, &out_t, &in_t);
+    ok &= check_shared_geometry(dir, &shared);
     ok &= check_split(&shared, &lengths);
     // The throats ship in the lengths file (first-paint split); the checks
     // below read them with the rest of the shared geometry.

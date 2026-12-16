@@ -10,10 +10,11 @@ import {
 } from "./lib";
 import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
+import { decodeSharedFile } from "./lib/pack/geomCodec";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
 import type { GeomAdapter, OctiPack } from "./lib/geom";
 import { pageSession } from "./session";
-import { OUT_MAP_URL } from "./phase1";
+import { OUT_MAP_URL, SHARED_URL } from "./phase1";
 
 // The v2 atlas dataset ships in split files (same origin order
 // throughout): the shared tables and geometry, the animation's geometry
@@ -171,6 +172,20 @@ async function fetchBytes(url: string, isFile: (u8: Uint8Array) => boolean): Pro
   const r = await fetch(url);
   if (!r.ok) throw new Error("HTTP " + r.status);
   return new Uint8Array(await r.arrayBuffer());
+}
+
+/* Fetch the shared file (atlas-v2-shared.safetensors: the shared JSON with
+   its geometry as compact streams, docs/PACK_FORMAT.md) and decode it to the
+   shared JSON, unchecked (requireShared narrows it). A file that does not
+   decode throws a FmtError naming it ("rebuild the data pack"). */
+export async function fetchShared(): Promise<unknown> {
+  const u8 = await fetchBytes(SHARED_URL, isSafetensors);
+  try {
+    return await decodeSharedFile(u8);
+  } catch (e) {
+    if (e instanceof Error) e.message = `${SHARED_URL}: ${e.message}`;
+    throw e;
+  }
 }
 
 /* Fetch one dataset file, preferring its Brotli twin (the .br asset).

@@ -134,6 +134,9 @@
 //!   compact integer streams (`crfm_pack::flows`, docs/PACK_FORMAT.md "Flow
 //!   maps"), asserted to decode back to the JSON text exactly. The client
 //!   loads these; the JSON stays for the tools.
+//! - atlas-v2-shared.safetensors: the shared file with its polylines as
+//!   compact streams (`crfm_pack::geomcodec`, `crfm-geom-1`), refused unless
+//!   it decodes back to the JSON text. The client loads it; the JSON stays.
 //! - atlas-v2-schedules.json
 //! - atlas-v2-national.json (P3.1; only when the v1 input has `national`)
 //! - atlas-v2-national-trains.json (P2.2 data source; only when the v1 input
@@ -249,11 +252,11 @@ use clap::Parser;
 use crfm_pack::columns;
 use crfm_pack::facts;
 use crfm_pack::flows;
-use crfm_pack::pack::DATA_FMT;
+use crfm_pack::geomcodec;
+use crfm_pack::pack::{write_with_br, DATA_FMT};
 use crfm_pack::provenance;
 use serde_json::{json, Map, Value};
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn mins(s: &str) -> i64 {
     let (h, m) = s.split_once(':').expect("HH:MM time");
@@ -391,25 +394,6 @@ fn pack_sections(secs: &Value) -> Value {
             })
             .collect(),
     )
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a pack file's size fits in usize on the 64-bit hosts the pipeline runs on"
-)]
-fn write_with_br(path: &Path, bytes: &[u8], quality: u32) -> Result<(usize, usize)> {
-    std::fs::write(path, bytes).with_context(|| format!("writing {}", path.display()))?;
-    let mut br_path = path.as_os_str().to_owned();
-    br_path.push(".br");
-    let br_path = PathBuf::from(br_path);
-    let writing = || format!("writing {}", br_path.display());
-    let f = std::fs::File::create(&br_path).with_context(writing)?;
-    let mut w = brotli::CompressorWriter::new(std::io::BufWriter::new(f), 8192, quality, 22);
-    w.write_all(bytes).with_context(writing)?;
-    w.flush().with_context(writing)?;
-    drop(w);
-    let br_len = std::fs::metadata(&br_path).with_context(writing)?.len() as usize;
-    Ok((bytes.len(), br_len))
 }
 
 // ---------------- verification: reconstruct v1 rows from v2 ----------------
@@ -1429,6 +1413,19 @@ fn main() -> Result<()> {
         }
     }
     println!("flow maps: PASS (both decode back to their JSON exactly)");
+    // The shared file as the client loads it: the geometry as compact streams
+    // (geomcodec.rs); encode_shared refuses a file that does not decode back
+    // to the JSON text.
+    if let Some((_, shared)) = by_name.iter().find(|(n, _)| *n == "atlas-v2-shared.json") {
+        let b = geomcodec::encode_shared(shared)
+            .map_err(anyhow::Error::msg)
+            .context("atlas-v2-shared.safetensors")?;
+        items.push(("atlas-v2-shared.safetensors", b));
+        println!(
+            "shared geometry ({}): PASS (decodes back to its JSON exactly)",
+            geomcodec::FORMAT
+        );
+    }
     items.extend(
         by_name
             .into_iter()

@@ -253,13 +253,163 @@ is the planned way to draw early, so the simpler layout won.
 Decode time, Chrome, 4x CPU throttle, median of 9 on a busy machine: out-map
 60 ms (JSON.parse plus `decodeFlows`: 65 ms), in-map 46 ms (58 ms).
 
-## Changing the layout
+## Compact geometry (`crfm-geom-1`, 2026-12-16)
+
+The client loads the shared file as `atlas-v2-shared.safetensors`: the same
+content as `atlas-v2-shared.json`, with the polylines of `sections`,
+`in_sections` and `network` stored as three range-coded streams instead of
+polyline strings. Every point is exact (the pack's 1e4 integers). The JSON
+file stays in `web/public/assets` for the tests, the tools and the octi
+asset's sha pin, but is not deployed (`TOOLS_ONLY` in `web/bundle.mjs`).
+
+- Writer and reference decoder: `pipeline/pack/src/geomcodec.rs`
+  (`encode_shared`, `decode_shared`; `encode` / `decode` work on any subset
+  of lines). `atlaspack` writes the file and refuses one that does not decode
+  back to the JSON text; `audit` checks the committed file the same way;
+  `geompack <pack_dir> --out-dir <dir>` writes it from a pack's JSON alone
+  (the encoding is a pure function of it).
+- Reader: `web/src/lib/pack/geomCodec.ts` (`decodeSharedFile`), called by
+  `fetchShared` in `web/src/data.ts`; it rebuilds the JSON the loader got
+  before (the `g` strings and `network` included), so nothing after the fetch
+  changed. `web/tests/geomCodec.test.ts` compares every point with the JSON.
+
+Sizes (brotli, the 2026-12-16 pack): the shared file 571,315 to 416,002
+bytes; sections 224 to 167 KB, network 195 to 107 KB, in_sections 28 to
+17 KB, the rest of the JSON 125 KB. Decode: about 0.1 s on a desktop, in
+three tasks (one per stream).
+
+### Container
+
+safetensors (as the tables files): a `u64` header length, the JSON header,
+the tensors. `__metadata__` is `{"format": "crfm-geom-1", "pack": "shared",
+"fmt": "6", "doc": ...}`; readers refuse another `format`. Four `U8` tensors:
+
+| Tensor | Content |
+|---|---|
+| `json` | The shared JSON (UTF-8) without the geometry strings: every `sections[i]` and `in_sections[i]` object lacks `g`, and `network` holds the number of network lines. To rebuild the JSON file, put `g` back as each object's first key and the network strings in place of the count. |
+| `sec` | The sections' polylines, in order. |
+| `in` | The inbound sections' polylines. Decoded after `sec`, on the same line state. |
+| `net` | The network's polylines. |
+
+A polyline is a list of points `(x, y)` = (longitude, latitude) times 1e4,
+the integers of the pack's polyline strings (whose wire order is latitude
+first). Every coordinate is below 2^23 in magnitude; a decoder fails on any
+other. All arithmetic is on integers below 2^53, so doubles decode exactly.
+
+### Range decoder
+
+Each stream is one binary range coder (LZMA's). Probabilities are 11-bit
+(`p` in 1..2047, the chance of a 0 bit), all starting at 1024.
+
+- Start: the first byte must be 0; `code` = bytes 1 to 4 (big-endian),
+  `range` = 0xFFFFFFFF, position 5.
+- Normalise: while `range` < 2^24: `range` <<= 8, `code` = (`code` << 8) |
+  next byte (an error past the end).
+- `bit(p)`: `bound` = (`range` >> 11) * `p`. If `code` < `bound`: `range` =
+  `bound`, `p` += (2048 - `p`) >> 4, the bit is 0. Else `code` -= `bound`,
+  `range` -= `bound`, `p` -= `p` >> 4, the bit is 1. Normalise.
+- `raw(n)`: in chunks of `c` = min(n, 8) bits, high chunk first: `range` >>=
+  `c`; `part` = `code` / `range` (integer; an error if it is 2^c or more);
+  `code` -= `part` * `range`; `v` = (`v` << `c`) | `part`; normalise.
+- End: the stream's last byte has been read, and no more.
+
+### Integers
+
+A model `Ints(nctx, nsign)` has `nctx` bit trees of 32 probabilities, one
+mantissa table of 128 and `nsign` sign probabilities (at least one).
+
+- `u(ctx)`: `m` = 1; five times `m` = 2`m` + `bit(tree[ctx * 32 + m])`; the
+  length `b` = `m` - 32 (an error above 25). `b` = 0 gives 0. Else `a` = 1; if
+  `b` >= 2, with `nb` = `b` - 1 and `na` = min(2, `nb`): `na` times `x` =
+  `bit(man[b * 4 + mi])` (`mi` from 1, `mi` = 2`mi` + `x`), `a` = 2`a` + `x`;
+  then if `nb` > `na`, `a` = (`a` << (`nb` - `na`)) | `raw(nb - na)`.
+- `i(ctx, sctx)`: `a` = `u(ctx)`; if `a` != 0 and `bit(sign[sctx])` is 1, -`a`.
+
+`C(v)` is min(bit length of |`v`|, 15); `S(v)` is 0, 1 or 2 for zero,
+positive, negative.
+
+### Steps
+
+A step (dx, dy) after the previous step (pdx, pdy) of the same line or arc
+((0, 0) before the first) uses two models, `A` = `Ints(256, 9)` and `B` =
+`Ints(256, 27)`. The main axis is y when |pdy| > |pdx|, else x: (`pa`, `pb`)
+is the previous step on (main, other).
+
+```
+a    = A.i(C(pa) * 16 + C(pb), S(pa) * 3 + S(pb))
+pred = 0 if pa == 0, else round(a * pb / pa) clamped to [-2^24, 2^24]
+b    = B.i(C(a) * 16 + C(pb), S(pb) * 9 + S(a) * 3 + S(pa)) + pred
+```
+
+`round` is JavaScript's `Math.round` (halves up): with `pa` > 0 (else negate
+both), floor((2 * `a` * `pb` + `pa`) / (2 * `pa`)). The step is (`a`, `b`)
+on (main, other).
+
+### Nodes and references
+
+The ends of lines (and of network arcs) are nodes, numbered in the order
+they are first decoded. A reference to a node is coded from a point `f` (the
+point decoded before it) with `R` = `Ints(4)` and `E` = `Ints(1)`:
+`r` = `R.u(ctx)`; 0 is a new node (coded as a step or offset, then added);
+1 is the node numbered `count - 1 - E.u(0)`; `r` >= 2 is entry `r - 2` of
+the disk of `f`: the known nodes whose squared distance from `f` is at most
+(4 * 2^s)^2, sorted by squared distance, then number. `s` is 9 for lines and
+7 for the network; with cells of 2^s units (floor), the disk lies within 4
+cells of `f`'s cell, so a decoder can search those 81 cells.
+
+### Streams
+
+**`sec`**: `n` = `u(0)` of a fresh `Ints(1)`, then `n` lines on the line
+state: nodes (`s` = 9), `M` = `Ints(16)`, the reference models, `T` =
+`Ints(2, 2)`, the step models, `last` = (0, 0), `pm` = 0. A line:
+
+1. `m` = `M.u(C(pm))`; `pm` = `m`. `m` = 0 is an empty line.
+2. First point: a reference (ctx 0, from `last`); a new node is `last` +
+   (`T.i(0, 0)`, `T.i(1, 1)`).
+3. `m` - 2 interior points, each the previous point plus a step.
+4. If `m` > 1, the last point: a reference (ctx 1 when `m` = 2, else 2, from
+   the point before it); a new node is that point plus one more step.
+5. `last` = the last point.
+
+**`in`**: `n` = `u(0)` of a fresh `Ints(1)`; a kind probability `K` and `D`
+= `Ints(3, 3)`, `prev` = -1, `pd` = 0. Each inbound section: `bit(K)` = 1
+is a new line on the line state as `sec` left it; 0 repeats a section:
+`pd` = `D.i(S(pd), S(pd))`, `prev` += `pd`, the polyline is `sections[prev]`.
+
+**`net`**: `H` = `Ints(2)`: the grid divisor `div` = `H.u(0)`, `n` =
+`H.u(1)`. Its own state: nodes (`s` = 7), `K` = `Ints(1)`, 32 new-arc
+probabilities `NF`, `CH` = `Ints(16)`, the reference models, `T` =
+`Ints(2, 2)`, `MM` = `Ints(1)`, the step models, `last` = (0, 0), the arcs,
+and per node its incident arcs as (arc, reversed, other end), in the order
+they were added. A line is a walk over arcs:
+
+1. `k` = `K.u(0)`; 0 is an empty line, else it has `k` - 1 arcs.
+2. Start node: a reference (ctx 0, from `last`), or new as in `sec`.
+3. Each arc, with `nc` = min(arcs at the current node, 15): `bit(NF[nc * 2 +
+   (1 if not the line's first arc)])`. 1 is a new arc: `mi` = `MM.u(0)`
+   interior points by steps from the current node, then the end node (a
+   reference, ctx 1 when `mi` = 0 else 2, from the last point; a new node is
+   one more step); record (arc, forward, end) at the start node, then (arc,
+   reversed, start) at the end node. 0 is a known arc: entry `CH.u(nc)` of
+   the current node's list. Either way the line continues with the arc's
+   points (reversed when so recorded) after its first, and the walk moves to
+   its other end.
+4. `last` = the final node. Every coordinate is multiplied by `div`.
+
+Encoder choices (another encoder must make the same ones to write the same
+bytes, any choice decodes): a point equal to a known node is always coded
+as a reference, by disk rank when in the disk, else by recency; an inbound
+section equal to a section repeats the first such section; the network is
+split into arcs at every line end and at every point with other than two
+distinct neighbours over all lines, an arc known forwards or backwards is
+always reused, and `div` is the greatest common divisor of all network
+coordinates (10 today).
 
 ## Changing the layout
 
 1. Change `encode_tables` / `decode_tables` in `columns.rs` and the reader in
-   `decode.ts` (for the flow maps: `flows.rs` and `lib/pack/flows.ts`); bump
-   `FORMAT` in both.
+   `decode.ts` (for the flow maps: `flows.rs` and `lib/pack/flows.ts`; for the
+   shared file: `geomcodec.rs` and `geomCodec.ts`); bump `FORMAT` in both.
 2. Update this page.
 3. Rebuild the pack (`docs/PIPELINE.md`); `atlaspack` refuses to write a file
    that does not decode back to its JSON, and `audit` re-checks the committed

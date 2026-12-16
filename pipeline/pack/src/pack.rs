@@ -51,6 +51,30 @@ pub fn exists(dir: &Path, name: &str) -> bool {
     dir.join(format!("{name}.br")).exists() || dir.join(name).exists()
 }
 
+/// Write `bytes` to `path` and its Brotli twin `<path>.br` (window 22, the
+/// pack's settings); returns both sizes. Every pack file is written here, so
+/// a file written by another program has the same `.br` bytes as atlaspack's.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a pack file's size fits in usize on the 64-bit hosts the pipeline runs on"
+)]
+pub fn write_with_br(path: &Path, bytes: &[u8], quality: u32) -> anyhow::Result<(usize, usize)> {
+    use anyhow::Context;
+    use std::io::Write;
+    fs::write(path, bytes).with_context(|| format!("writing {}", path.display()))?;
+    let mut br_path = path.as_os_str().to_owned();
+    br_path.push(".br");
+    let br_path = std::path::PathBuf::from(br_path);
+    let writing = || format!("writing {}", br_path.display());
+    let f = fs::File::create(&br_path).with_context(writing)?;
+    let mut w = brotli::CompressorWriter::new(std::io::BufWriter::new(f), 8192, quality, 22);
+    w.write_all(bytes).with_context(writing)?;
+    w.flush().with_context(writing)?;
+    drop(w);
+    let br_len = fs::metadata(&br_path).with_context(writing)?.len() as usize;
+    Ok((bytes.len(), br_len))
+}
+
 /// [`read_text`] parsed as JSON.
 pub fn read_json(dir: &Path, name: &str) -> Value {
     serde_json::from_str(&read_text(dir, name))
