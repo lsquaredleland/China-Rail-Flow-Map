@@ -338,7 +338,8 @@ export function buildOrigin(atlas: DecodedAtlas, idx: number): OriginVM {
 
   Object.defineProperty(res, "timeline", {
     get() {
-      if (!timelineCache && deps.length > 0) {
+      // The track lengths load last (phase 2): no timeline until they are in.
+      if (!timelineCache && deps.length > 0 && atlas.sec.cum) {
         timelineCache = buildDayTimeline(res, atlas);
       }
       return timelineCache;

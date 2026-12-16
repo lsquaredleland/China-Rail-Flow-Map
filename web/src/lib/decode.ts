@@ -220,7 +220,7 @@ export function decodeFlows(rows: RawFlow[] | undefined): void {
 // Copy an expanded origin with copyFields, not Object.assign or spread
 // (those read every getter and so expand every origin).
 
-/** What the per-row expansion reads from a tables pack, JSON or safetensors. */
+/** What the per-row expansion reads from a tables pack, JSON or columns. */
 interface TableSource<Row, Call> {
   n: number;
   rows(o: number): Row[];
@@ -373,24 +373,41 @@ export function expandInTables(d: InTablesPack): InTablesData {
   };
 }
 
-/* ---------- the tables as safetensors integer columns ---------- */
-// Container: safetensors (u64 header length, JSON header, tensors back to
-// back); the tensors and what they mean: docs/PACK_FORMAT.md; the writer:
-// pipeline/pack/src/columns.rs. The columns are views into the fetched
-// buffer (no parse, no per-row objects); only an origin's rows that are
-// read get materialised, by the expansion above.
-
-/** `__metadata__.format` of the files this reader understands. */
-const COLUMNS_FORMAT = "crfm-tables-1";
+/* ---------- the tables as integer columns ---------- */
+// The client reads the tables as integer columns (layout crfm-tables-1's
+// tensors, docs/PACK_FORMAT.md): typed arrays, no per-row objects; only an
+// origin's rows that are read get materialised, by the expansion above.
+// They are rebuilt from the wire file (crfm-tables-2) by ./pack/tables.ts.
 
 type ColumnArray = Int16Array | Int32Array | Uint32Array;
 
-const DTYPES = { I16: Int16Array, I32: Int32Array, U32: Uint32Array } as const;
-
+/** The tables as layout 1 columns: `cols[name].v` holds the tensor, rows of `width`. */
 export interface Columns {
   fmt: number;
   pack: string;
   cols: Record<string, { width: number; v: ColumnArray }>;
+}
+
+/* ---------- safetensors files ---------- */
+// Container: a u64 little-endian header length, the JSON header, then the
+// tensors back to back (https://huggingface.co/docs/safetensors).
+
+type TensorArray = Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array;
+
+const DTYPES = {
+  U8: Uint8Array,
+  I8: Int8Array,
+  U16: Uint16Array,
+  I16: Int16Array,
+  U32: Uint32Array,
+  I32: Int32Array,
+} as const;
+
+/** A safetensors file's tensors (views into its buffer when aligned). */
+export interface Tensors {
+  fmt: number;
+  pack: string;
+  cols: Record<string, { width: number; v: TensorArray }>;
 }
 
 /** Does `u8` look like a safetensors file (and not, say, an HTML fallback)? */
@@ -400,15 +417,17 @@ export function isSafetensors(u8: Uint8Array): boolean {
   return dv.getUint32(4, true) === 0 && dv.getUint32(0, true) < u8.length;
 }
 
-/** Read a tables safetensors file into column views. Throws on anything else. */
-export function readSafetensors(u8: Uint8Array): Columns {
+/** Read a safetensors file whose `__metadata__.format` is `format`. Throws
+    on anything else (another format, a tensor outside the file). */
+export function readSafetensors(u8: Uint8Array, format: string): Tensors {
   if (!isSafetensors(u8)) throw new Error("not a safetensors file");
   const hl = new DataView(u8.buffer, u8.byteOffset, 8).getUint32(0, true);
   const h = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl)));
   const md = h.__metadata__ || {};
-  if (md.format !== COLUMNS_FORMAT) throw new Error(`not a ${COLUMNS_FORMAT} file`);
+  if (md.format !== format) throw new Error(`not a ${format} file`);
+  const bodyLen = u8.length - 8 - hl;
   const body = u8.byteOffset + 8 + hl;
-  const cols: Columns["cols"] = {};
+  const cols: Tensors["cols"] = {};
   for (const [name, t] of Object.entries<{
     dtype: keyof typeof DTYPES;
     shape: number[];
@@ -418,12 +437,14 @@ export function readSafetensors(u8: Uint8Array): Columns {
     const Arr = DTYPES[t.dtype];
     if (!Arr) throw new Error(`${name}: unsupported dtype ${t.dtype}`);
     const [b0, b1] = t.data_offsets;
-    const n = (b1 - b0) / Arr.BYTES_PER_ELEMENT;
+    const size = Arr.BYTES_PER_ELEMENT;
+    if (!(b0 >= 0 && b0 <= b1 && b1 <= bodyLen && (b1 - b0) % size === 0)) throw new Error(`${name}: out of the file`);
+    const n = (b1 - b0) / size;
     const at = body + b0;
     // Our writer keeps every tensor aligned; copy one that is not (another
     // writer, or a pooled Node buffer).
     const v =
-      at % Arr.BYTES_PER_ELEMENT === 0
+      at % size === 0
         ? // fetch / readFile bytes are an ArrayBuffer, never a SharedArrayBuffer.
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion
           new Arr(u8.buffer as ArrayBuffer, at, n)
@@ -483,13 +504,13 @@ function columnsSource<Row, Call>(
   };
 }
 
-/** The out tables from atlas-v2-out-tables.safetensors (lazy per origin). */
+/** The out tables from their columns (lazy per origin). */
 export function expandOutColumns(t: Columns): OutTablesData {
   if (t.pack !== "out-tables") throw new Error(`expected out-tables, got ${t.pack}`);
   return { origins: outOrigins(columnsSource<RawDep, RawCall>(t, "deps", "dep_off", "calls")) };
 }
 
-/** The in tables from atlas-v2-in-tables.safetensors (lazy per origin). */
+/** The in tables from their columns (lazy per origin). */
 export function expandInColumns(t: Columns): InTablesData {
   if (t.pack !== "in-tables") throw new Error(`expected in-tables, got ${t.pack}`);
   return { origins: inOrigins(columnsSource<RawArr, RawInCall>(t, "arrs", "arr_len", "in_calls")) };

@@ -1,28 +1,33 @@
-// The safetensors tables (what the client loads) against the JSON tables (what the
-// tools read), and the lazy per-origin expansion both go through.
+// The tables columns the client builds from its wire files (crfm-tables-2,
+// read against the timetable) against the JSON tables (what the tools
+// read), and the lazy per-origin expansion both go through.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { join } from "node:path";
 import {
   copyFields,
+  decodeTables,
   expandInColumns,
   expandInTables,
   expandOutColumns,
   expandOutTables,
   isSafetensors,
-  readSafetensors,
 } from "../src/lib";
-import type { InTablesPack, OutTablesPack } from "../src/types";
+import type { InTablesPack, OutTablesPack, SchedulesData } from "../src/types";
 import { ASSETS, loadJson } from "./fixture";
 import { staleDecision } from "../src/staleReload";
 
+const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
+const raw = (name: string) => new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br"))));
 const cols = (name: string) =>
-  readSafetensors(new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br")))));
+  decodeTables(raw(name), name.includes("-out-") ? "out-tables" : "in-tables", schedules, name);
+const OUT = "atlas-v2-out-tables-2.safetensors";
+const IN = "atlas-v2-in-tables-2.safetensors";
 
-describe("safetensors tables", () => {
+describe("tables columns", () => {
   test("out tables: every origin's fields equal the JSON tables'", () => {
-    const t = cols("atlas-v2-out-tables.safetensors");
+    const t = cols(OUT);
     expect(t.fmt).toBe(6);
     const a = expandOutColumns(t).origins;
     const b = expandOutTables(loadJson<OutTablesPack>("atlas-v2-out-tables.json")).origins;
@@ -34,7 +39,7 @@ describe("safetensors tables", () => {
   });
 
   test("in tables: every origin's fields equal the JSON tables'", () => {
-    const t = cols("atlas-v2-in-tables.safetensors");
+    const t = cols(IN);
     const a = expandInColumns(t).origins;
     const b = expandInTables(loadJson<InTablesPack>("atlas-v2-in-tables.json")).origins;
     expect(a.length).toBe(b.length);
@@ -43,37 +48,40 @@ describe("safetensors tables", () => {
     }
   });
 
-  test("columns are views into one buffer, not copies", () => {
-    const t = cols("atlas-v2-out-tables.safetensors");
-    const bufs = new Set(Object.values(t.cols).map((c) => c.v.buffer));
-    expect(bufs.size).toBe(1);
+  test("columns are typed arrays, none of them a view that keeps the fetched file alive", () => {
+    const file = raw(OUT);
+    const t = decodeTables(file, "out-tables", schedules, OUT);
+    for (const c of Object.values(t.cols)) expect(c.v.buffer).not.toBe(file.buffer);
     expect(t.cols["paths"].v).toBeInstanceOf(Int16Array);
+    expect(t.cols["deps"].v).toBeInstanceOf(Int16Array);
   });
 
   test("an unaligned buffer is read too", () => {
-    const raw = brotliDecompressSync(readFileSync(join(ASSETS, "atlas-v2-in-tables.safetensors.br")));
-    const odd = new Uint8Array(raw.length + 1).subarray(1);
-    odd.set(raw);
-    expect(expandInColumns(readSafetensors(odd)).origins[3].arrs).toEqual(
-      expandInColumns(cols("atlas-v2-in-tables.safetensors")).origins[3].arrs,
+    const r = raw(IN);
+    const odd = new Uint8Array(r.length + 1).subarray(1);
+    odd.set(r);
+    expect(expandInColumns(decodeTables(odd, "in-tables", schedules, IN)).origins[3].arrs).toEqual(
+      expandInColumns(cols(IN)).origins[3].arrs,
     );
   });
 
-  test("anything but safetensors is refused", () => {
+  test("anything but a crfm-tables-2 file is refused", () => {
     expect(isSafetensors(new TextEncoder().encode('{"fmt":6}'))).toBe(false);
-    expect(() => readSafetensors(new TextEncoder().encode("<!doctype html>"))).toThrow(/not a safetensors file/);
-    expect(() => expandInColumns(cols("atlas-v2-out-tables.safetensors"))).toThrow(/expected in-tables/);
+    expect(() => decodeTables(new TextEncoder().encode("<!doctype html>"), "out-tables", schedules, "x")).toThrow(
+      /not a safetensors file; rebuild the data pack/,
+    );
+    expect(() => decodeTables(raw(OUT), "in-tables", schedules, "x")).toThrow(/expected in-tables/);
   });
 
   test("hashed .safetensors.br packs count for the stale reload", () => {
-    expect(staleDecision(404, "assets/atlas-v2-out-tables.1a2b3c4d.safetensors.br", null, 0)).toBe("reload");
+    expect(staleDecision(404, "assets/atlas-v2-out-tables-2.1a2b3c4d.safetensors.br", null, 0)).toBe("reload");
   });
 });
 
 describe("lazy per-origin expansion", () => {
   test("copyFields merges without expanding; a read expands that origin only", () => {
     let reads = 0;
-    const t = cols("atlas-v2-out-tables.safetensors");
+    const t = cols(OUT);
     const d = expandOutColumns(t);
     const path = t.cols["paths"].v;
     // Count path reads through a proxy-free hook: wrap subarray.
@@ -100,7 +108,7 @@ describe("lazy per-origin expansion", () => {
 
 describe("review fixes", () => {
   test("re-merging an origin keeps its calls (no rebuild on a direction flip)", () => {
-    const d = expandOutColumns(cols("atlas-v2-out-tables.safetensors"));
+    const d = expandOutColumns(cols(OUT));
     const target: Record<string, unknown> = {};
     copyFields(target, d.origins[2]);
     const first = target["calls"];
@@ -112,20 +120,19 @@ describe("review fixes", () => {
 // Memory budgets (bun, forced GC; JS heap + ArrayBuffer stores). Measured
 // 2026-10-27: both directions' safetensors tables retain 23.8 MB at load (the eager
 // JSON expansion this replaced: 129.5 MB); one origin expanded adds ~4 MB.
+// 2026-12-16 (crfm-tables-2, decoded into the same columns): see the test.
 describe("memory budget", () => {
   const mem = () => {
     Bun.gc(true);
     const m = process.memoryUsage();
     return m.heapUsed + m.arrayBuffers;
   };
-  const raw = ["out", "in"].map((d) =>
-    brotliDecompressSync(readFileSync(join(ASSETS, `atlas-v2-${d}-tables.safetensors.br`))),
-  );
+  const files = [raw(OUT), raw(IN)];
 
   test("loading both directions' tables retains under 35 MB", () => {
     const base = mem();
-    const out = expandOutColumns(readSafetensors(new Uint8Array(raw[0])));
-    const inn = expandInColumns(readSafetensors(new Uint8Array(raw[1])));
+    const out = expandOutColumns(decodeTables(files[0], "out-tables", schedules, OUT));
+    const inn = expandInColumns(decodeTables(files[1], "in-tables", schedules, IN));
     const loaded = mem() - base;
     expect(loaded).toBeLessThan(35e6);
     // The busiest origin (both directions) stays a few MB.

@@ -34,6 +34,10 @@ interface Props {
       line instead of the histograms and table. */
   outTablesReady: boolean;
   inTablesReady: boolean;
+  /** The active direction's tables (or the timetable they are read
+      against) failed to load: an error with Retry replaces the loading line. */
+  tablesFailed?: boolean | undefined;
+  onRetryTables?: (() => void) | undefined;
   onClearFilter: () => void;
   /** Loaded atlas and the origin picker's callback; used only to point a
       train-code search at the origins that train actually serves. */
@@ -68,6 +72,8 @@ export default function DeparturesTable({
   dispatch,
   outTablesReady,
   inTablesReady,
+  tablesFailed = false,
+  onRetryTables,
   onClearFilter,
   atlas,
   onSelectOrigin,
@@ -297,7 +303,16 @@ export default function DeparturesTable({
 
   /* ---------------- tables still in flight ---------------- */
   if (cur && !tablesReady) {
-    return <LoadingSection cur={cur} direction={direction} destFilter={destFilter} srcFilter={srcFilter} />;
+    return (
+      <LoadingSection
+        cur={cur}
+        direction={direction}
+        destFilter={destFilter}
+        srcFilter={srcFilter}
+        failed={tablesFailed}
+        onRetry={onRetryTables}
+      />
+    );
   }
 
   const ctx: DepCtx = {

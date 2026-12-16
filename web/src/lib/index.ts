@@ -79,12 +79,13 @@ export {
   expandOutColumns,
   expandOutTables,
   isSafetensors,
-  readSafetensors,
   prepAtlas,
   prepOutline,
   requireFmt,
 } from "./decode";
-export type { Columns } from "./decode";
+export type { Columns, Tensors } from "./decode";
+export { decodeTables } from "./pack/tables";
+export { decodeTimetable, isTimetable } from "./pack/timetable";
 export {
   requireInMap,
   requireInTables,

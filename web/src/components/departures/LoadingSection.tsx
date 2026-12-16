@@ -4,17 +4,22 @@ import { LoadingIcon } from "../LoadingIcon";
 
 /* The section shell shown while the active direction's per-train tables
    are still in flight: heading and note from map-file aggregates over a
-   loading line. */
+   loading line, or, when the tables or the timetable failed to load, over
+   an error with Retry. */
 export default function LoadingSection({
   cur,
   direction,
   destFilter,
   srcFilter,
+  failed = false,
+  onRetry,
 }: {
   cur: OriginVM;
   direction: Direction;
   destFilter: DestVM | null;
   srcFilter: SrcVM | null;
+  failed?: boolean;
+  onRetry?: (() => void) | undefined;
 }) {
   let heading: ReactNode;
   let note: ReactNode;
@@ -94,10 +99,21 @@ export default function LoadingSection({
     <section id="departures">
       <h2>{heading}</h2>
       <p className="dep-note">{note}</p>
-      <p className="dep-empty" role="status">
-        <LoadingIcon />
-        Loading the train tables&hellip;
-      </p>
+      {failed ? (
+        <p className="dep-empty" role="alert">
+          The train tables could not be loaded.{" "}
+          {onRetry && (
+            <button type="button" className="mc-btn" onClick={onRetry}>
+              Retry
+            </button>
+          )}
+        </p>
+      ) : (
+        <p className="dep-empty" role="status">
+          <LoadingIcon />
+          Loading the train tables&hellip;
+        </p>
+      )}
     </section>
   );
 }

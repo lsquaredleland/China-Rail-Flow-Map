@@ -59,6 +59,7 @@ export function useAtlasData({
     ensureSchedules: loader.ensureSchedules,
     ensureNationalIndex: loader.ensureNationalIndex,
     ensureOutTables: loader.ensureOutTables,
+    retryTables: loader.retryTables,
     ensureInMap: loader.ensureInMap,
     ensureNationalFlows: loader.ensureNationalFlows,
     ensureNationalEntries: loader.ensureNationalEntries,

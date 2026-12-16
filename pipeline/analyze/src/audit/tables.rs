@@ -1,5 +1,6 @@
 //! File-level checks on the pack: every file carries the data format, the
-//! safetensors tables, the shared file and the compact flow maps decode to
+//! files the client loads (the timetable, the tables, the shared file and the
+//! flow maps) decode to
 //! their JSON, city points sit inside China,
 //! train rows carry the class bucket the client reads, flow rows' class
 //! columns add up to their total, and `shared.about` is what the calendar
@@ -11,11 +12,11 @@ use std::path::Path;
 use super::json::*;
 use super::pack_pass::PackFiles;
 use crate::country::Country;
-use crfm_pack::columns;
 use crfm_pack::flows;
 use crfm_pack::geomcodec;
 use crfm_pack::pack::{self, DATA_FMT};
 use crfm_pack::provenance;
+use crfm_pack::{tables, timetable};
 
 /// `shared.about` is optional; when present it must be what the calendar
 /// derives (`provenance::about_block`). Returns 1 on a mismatch, else 0.
@@ -39,16 +40,19 @@ pub fn check_about(shared: &Value, country: &dyn Country) -> i64 {
     i64::from(bad)
 }
 
-/// The safetensors tables (what the client loads) decode to exactly the JSON
-/// tables every other check reads (columns.rs).
-pub fn check_columns(dir: &Path, out_t: &Value, in_t: &Value) -> bool {
+/// The files the client loads instead of the JSON decode to exactly the
+/// JSON every other check reads: the timetable (`crfm_pack::timetable`,
+/// against shared's train table) and the tables (`crfm_pack::tables`,
+/// against the timetable). `old` names files a pack must no longer carry.
+pub fn check_wire_files(
+    dir: &Path,
+    shared: &Value,
+    sch: &Value,
+    out_t: &Value,
+    in_t: &Value,
+) -> bool {
     let mut ok = true;
-    for (name, t) in [
-        ("atlas-v2-out-tables.safetensors", out_t),
-        ("atlas-v2-in-tables.safetensors", in_t),
-    ] {
-        let same = pack::exists(dir, name)
-            && columns::decode_tables(&pack::read_bytes(dir, name)).as_ref() == Ok(t);
+    let mut report = |name: &str, same: bool| {
         println!(
             "AUDIT pack {name}: {}",
             if same {
@@ -58,6 +62,39 @@ pub fn check_columns(dir: &Path, out_t: &Value, in_t: &Value) -> bool {
             }
         );
         ok &= same;
+    };
+    let tt = "atlas-v2-timetable.bin";
+    report(
+        tt,
+        pack::exists(dir, tt)
+            && timetable::decode_timetable(&pack::read_bytes(dir, tt), shared).as_ref() == Ok(sch),
+    );
+    for (name, t) in [
+        ("atlas-v2-out-tables-2.safetensors", out_t),
+        ("atlas-v2-in-tables-2.safetensors", in_t),
+    ] {
+        report(
+            name,
+            pack::exists(dir, name)
+                && tables::decode_tables(&pack::read_bytes(dir, name), sch).as_ref() == Ok(t),
+        );
+    }
+    // Layout crfm-tables-1, replaced by the files above: a pack that still
+    // ships it is stale.
+    for old in [
+        "atlas-v2-out-tables.safetensors",
+        "atlas-v2-in-tables.safetensors",
+    ] {
+        let gone = !pack::exists(dir, old);
+        println!(
+            "AUDIT pack {old}: {}",
+            if gone {
+                "absent (replaced)"
+            } else {
+                "FAIL (still present; replaced by crfm-tables-2)"
+            }
+        );
+        ok &= gone;
     }
     ok
 }

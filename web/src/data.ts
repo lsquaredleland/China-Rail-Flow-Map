@@ -4,14 +4,12 @@ import {
   decodeFlows,
   isFlowMap,
   isSafetensors,
-  readSafetensors,
   requireInMap,
   requireLengths,
   requireOutMap,
   requireShared,
   requireStarter,
 } from "./lib";
-import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
 import { decodeSharedFile } from "./lib/pack/geomCodec";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
@@ -31,21 +29,24 @@ import { OUT_MAP_URL, SHARED_URL } from "./phase1";
 //   phase 1: shared + out-map + outline in parallel (plus in-map when the
 //     persisted direction is inbound): the map renders and is fully
 //     interactive on this data alone;
-//   phase 2: the active direction's tables file (out: with the schedules
-//     asset, O16, and the track lengths in parallel; the timeline and the
-//     animation need both), fetched immediately
-//     behind phase 1; the departures table and histograms fill in
-//     when it lands;
+//   phase 2: the active direction's tables, fetched immediately behind
+//     phase 1: the timetable first, then the tables file (read against the
+//     timetable), then the track lengths (owner, 2026-12-16; docs/
+//     DECISIONS.md). The departures table and histograms fill in once the
+//     timetable and the tables are in; the timeline and the animation once
+//     the lengths are too;
 //   phase 3: the other direction loads the same way on the first
 //     flip: its map file (paint), then its tables behind it.
 // Every file is fetched at most once and cached for the session; each
 // merge goes into the origins in place, by index.
 export { SHARED_URL, OUT_MAP_URL, OUTLINE_URL } from "./phase1";
-// The tables files ship as safetensors integer columns (docs/PACK_FORMAT.md):
-// the same content as the JSON tables, without the parse or the heap.
-export const OUT_TABLES_URL = "assets/atlas-v2-out-tables.safetensors";
+// The tables and the timetable ship coded for the wire (docs/PACK_FORMAT.md,
+// layouts crfm-tables-2 and crfm-timetable-1): the same content as the JSON
+// files, smaller. The tables are read against the timetable.
+export const OUT_TABLES_URL = "assets/atlas-v2-out-tables-2.safetensors";
 export const IN_MAP_URL = "assets/atlas-v2-in-map.bin";
-export const IN_TABLES_URL = "assets/atlas-v2-in-tables.safetensors";
+export const IN_TABLES_URL = "assets/atlas-v2-in-tables-2.safetensors";
+export const TIMETABLE_URL = "assets/atlas-v2-timetable.bin";
 // Every data file carries the pack format (fmt 6: renumbered sections,
 // delta-coded map flows, per-train paths with station throats); older packs would draw wrong,
 // so each file is checked on load and refused otherwise.
@@ -88,7 +89,6 @@ export async function fetchLengths(): Promise<LengthsData> {
   return geom.lengths(d);
 }
 
-export const SCHEDULES_URL = "assets/atlas-v2-schedules.json";
 // National per-section flows (P3.1/P3.2): fetched only when national flows
 // are requested, never for the origin view.
 export const NATIONAL_FLOWS_URL = "assets/atlas-v2-national.json";
@@ -170,16 +170,11 @@ export function aboutText(shared: Pick<SharedData, "about" | "calendar">): strin
   return ABOUT_PROSE + (shared.about?.source ?? sourceSentence(shared.calendar));
 }
 
-/* Fetch one safetensors tables file (fetchBytes). */
-export async function fetchColumns(url: string): Promise<Columns> {
-  return readSafetensors(await fetchBytes(url, isSafetensors));
-}
-
 /* Fetch one binary pack file, as fetchData: the Brotli twin (vercel.json
    sends it with Content-Encoding: br, so the bytes are the file itself) when
    `isFile` accepts it, else the plain file. The caller's reader throws on a
    plain file it cannot read (not a fallback). */
-async function fetchBytes(url: string, isFile: (u8: Uint8Array) => boolean): Promise<Uint8Array> {
+export async function fetchBytes(url: string, isFile: (u8: Uint8Array) => boolean): Promise<Uint8Array> {
   let u8: Uint8Array | null = null;
   try {
     const u = brUrl(url);
