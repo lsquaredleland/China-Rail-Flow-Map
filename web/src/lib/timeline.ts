@@ -174,8 +174,8 @@ function throatAt(spans: ThroatSpan[], d: number): ThroatSpan | undefined {
     it. `firstStopJ` is the schedule row of the first stop after boarding
     (-1: no stop distances). Shared by the origin and national timelines. */
 export function prepTrainPath(
-  path: number[],
-  stopPos: number[],
+  path: ArrayLike<number>,
+  stopPos: ArrayLike<number>,
   chordLegs: ChordLeg[],
   atlas: Pick<DecodedAtlas, "sec" | "thr">,
   firstStopJ: number,

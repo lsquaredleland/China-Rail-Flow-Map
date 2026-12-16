@@ -17,7 +17,8 @@ import {
   requireNationalIndex,
 } from "../src/lib";
 import type { NatFilter } from "../src/lib";
-import type { NationalFlowsPack, NationalIndexPack, RawTrain } from "../src/types";
+import type { NationalFlowsPack, NationalIndex, NationalIndexPack, RawTrain } from "../src/types";
+import { nationalIndexFromPack } from "../src/lib/nationalIndex";
 import { ASSETS } from "./fixture";
 
 const none: NatFilter = { classes: [], hours: [], distBins: [], durBins: [], trainCodes: [], unit: "km" };
@@ -40,7 +41,7 @@ const rows = {
   dep: [[7], [7], [9], [12]],
   arr: [[9], [12], [12], [9]],
 };
-const ix: NationalIndexPack = {
+const ixPack: NationalIndexPack = {
   fmt: DATA_FMT,
   n_sec: 5,
   n_train: 4,
@@ -52,6 +53,7 @@ const ix: NationalIndexPack = {
   dep: rows.dep.map(delta),
   arr: rows.arr.map(delta),
 };
+const ix = nationalIndexFromPack(ixPack);
 const classOf = (c: string) => ["G", "D", "C", "S", "Z", "T", "K", "plain"].indexOf(c);
 const total = [0, 0, 0, 0, 0];
 const bc = Array.from({ length: 8 }, () => [0, 0, 0, 0, 0]);
@@ -126,7 +128,7 @@ describe("national index filters (synthetic)", () => {
 });
 
 /* The real pair, when the pack has been swapped in or staged. */
-function findReal(): { nf: NationalFlowsPack; ix: NationalIndexPack; train_table: RawTrain[] } | null {
+function findReal(): { nf: NationalFlowsPack; ix: NationalIndex; train_table: RawTrain[] } | null {
   const dirs = [ASSETS];
   for (let d = join(import.meta.dir, ".."); ; d = dirname(d)) {
     dirs.push(join(d, "staging/national-cities/run1"));
@@ -138,7 +140,11 @@ function findReal(): { nf: NationalFlowsPack; ix: NationalIndexPack; train_table
     const rd = (n: string) => JSON.parse(brotliDecompressSync(readFileSync(p(n))).toString("utf8"));
     const nfr = rd("atlas-v2-national.json");
     if (!nfr.cities) continue;
-    return { nf: nfr, ix: rd("atlas-v2-national-index.json"), train_table: rd("atlas-v2-shared.json").train_table };
+    return {
+      nf: nfr,
+      ix: nationalIndexFromPack(rd("atlas-v2-national-index.json")),
+      train_table: rd("atlas-v2-shared.json").train_table,
+    };
   }
   return null;
 }

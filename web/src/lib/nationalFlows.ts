@@ -3,9 +3,9 @@
    origin flows' scale, and the flow pass the deck flows layer consumes
    (the same FlowPass shape as mapModel.flowPasses, so the binary PathLayer
    path is reused). A+B (P3.3): the same counts up to a minute of the day,
-   from atlas-v2-national-entries.json by binary search and sums only (R3).
+   from atlas-v2-national-entries.bin (lib/pack/national.ts) by binary search and sums only (R3).
    Pure; the layer is deck/layers/national.ts. */
-import type { NationalEntriesPack, NationalFlowsPack } from "../types";
+import type { NationalEntries, NationalEntriesPack, NationalFlowsPack } from "../types";
 import { requireFmt } from "./decode";
 import type { FlowItem, FlowPass } from "./mapModel";
 import { flowClassIndex } from "./origin";
@@ -29,16 +29,16 @@ export function requireNationalFlows(d: NationalFlowsPack, nSections: number, ur
 }
 
 /** Throw a FmtError unless `d` is a national entries file for a shared pack
-    with `nSections` sections: same `fmt`, `n_sec`, 8 class rows of
+    with `nSections` sections: same `fmt`, `n_sec`, 8 classes of
     `nSections` tick lists each, a positive tick rate. */
-export function requireNationalEntries(d: NationalEntriesPack, nSections: number, url: string): void {
+export function requireNationalEntries(d: NationalEntries, nSections: number, url: string): void {
   requireFmt(d.fmt, url);
   const ok =
     d.n_sec === nSections &&
     d.ticks_per_min > 0 &&
-    Array.isArray(d.by_class) &&
-    d.by_class.length === 8 &&
-    d.by_class.every((c) => Array.isArray(c) && c.length === nSections);
+    d.off.length === 8 &&
+    d.ticks.length === 8 &&
+    d.off.every((o, c) => o.length === nSections + 1 && o[nSections] === d.ticks[c].length);
   if (ok) return;
   const msg = `${url}: national entries do not match the shared sections (${nSections}); rebuild the data pack`;
   const err = new Error(msg);
@@ -46,16 +46,29 @@ export function requireNationalEntries(d: NationalEntriesPack, nSections: number
   throw err;
 }
 
-/** Number of values <= x in the ascending array `a`. */
-function upperBound(a: readonly number[], x: number): number {
-  let lo = 0,
-    hi = a.length;
+/** The entries as the client holds them, from the JSON file (the tools and
+    tests read the JSON; the client loads the compact file). */
+export function nationalEntriesFromPack(p: NationalEntriesPack): NationalEntries {
+  const off: Uint32Array[] = [];
+  const ticks: Uint16Array[] = [];
+  for (const row of p.by_class) {
+    const o = new Uint32Array(row.length + 1);
+    row.forEach((l, s) => (o[s + 1] = o[s] + l.length));
+    off.push(o);
+    ticks.push(Uint16Array.from(row.flat()));
+  }
+  return { fmt: p.fmt, n_sec: p.n_sec, trains: p.trains, ticks_per_min: p.ticks_per_min, off, ticks };
+}
+
+/** Number of values <= x in a[lo .. hi], ascending. */
+function upperBound(a: Uint16Array, lo: number, hi: number, x: number): number {
+  const start = lo;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (a[mid] <= x) lo = mid + 1;
     else hi = mid;
   }
-  return lo;
+  return lo - start;
 }
 
 /** Trains per section that have entered it by `minute` of the day (D7:
@@ -63,15 +76,17 @@ function upperBound(a: readonly number[], x: number): number {
     nationalCounts; empty = all). Σ over the selected classes of the entry
     ticks <= minute x ticks_per_min. Monotone in `minute`; at 1440 it equals
     nationalCounts on the matching flows file. */
-export function nationalCountsAt(ne: NationalEntriesPack, classes: readonly string[], minute: number): Uint32Array {
+export function nationalCountsAt(ne: NationalEntries, classes: readonly string[], minute: number): Uint32Array {
   const out = new Uint32Array(ne.n_sec);
   const x = minute * ne.ticks_per_min;
   const cis = classes.length ? new Set(classes.map(flowClassIndex)) : [0, 1, 2, 3, 4, 5, 6, 7];
   for (const ci of cis) {
-    const row = ne.by_class[ci];
+    const off = ne.off[ci],
+      ticks = ne.ticks[ci];
     for (let s = 0; s < out.length; s++) {
-      const a = row[s];
-      if (a.length) out[s] += upperBound(a, x);
+      const a = off[s],
+        b = off[s + 1];
+      if (b > a) out[s] += upperBound(ticks, a, b, x);
     }
   }
   return out;

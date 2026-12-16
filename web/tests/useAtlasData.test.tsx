@@ -215,16 +215,16 @@ describe("atlas loader: staged load order", () => {
 describe("atlas loader: retry and failures", () => {
   test("concurrent ensures share one fetch; a failed fetch is retried by the next ensure", async () => {
     const { loader } = newLoader();
-    net.fail.add("atlas-v2-national-index.json");
+    net.fail.add("atlas-v2-national-index.bin");
     loader.ensureNationalIndex();
     loader.ensureNationalIndex();
     await until(() => loader.get().nationalIndexFailed, "index failure");
-    expect(net.log.filter((f) => f === "atlas-v2-national-index.json").length).toBe(1);
+    expect(net.log.filter((f) => f === "atlas-v2-national-index.bin").length).toBe(1);
     // The retry clears the notice while it runs and, with no atlas yet, holds the file.
     loader.ensureNationalIndex();
     expect(loader.get().nationalIndexFailed).toBe(false);
     await settle();
-    expect(net.log.filter((f) => f === "atlas-v2-national-index.json").length).toBe(2);
+    expect(net.log.filter((f) => f === "atlas-v2-national-index.bin").length).toBe(2);
     expect(loader.get().nationalIndexFailed).toBe(false);
     expect(loader.get().nationalIndex).toBeNull();
   });
@@ -281,7 +281,7 @@ describe("atlas loader: retry and failures", () => {
   test("national flows and trains: a failed fetch sets their notice, not the map error", async () => {
     const { loader } = newLoader();
     net.fail.add("atlas-v2-national.json");
-    net.fail.add("atlas-v2-national-trains.json");
+    net.fail.add("atlas-v2-national-trains.bin");
     loader.ensureNationalFlows();
     loader.ensureNationalTrains();
     await until(() => loader.get().nationalFlowsFailed && loader.get().nationalTrainsFailed, "national failures");
@@ -334,6 +334,82 @@ describe("atlas loader: retry and failures", () => {
     loader.ensureNationalFlows();
     await until(() => loader.get().nationalFlows !== null, "flows");
     expect(loader.get().nationalFlowsFailed).toBe(false);
+  });
+});
+
+/* ---------- a national visit holds the out tables back ---------- */
+const NAT_IX = "atlas-v2-national-index.bin";
+
+describe("atlas loader: a national visit holds the out tables until the national index", () => {
+  test("the index lands first (decoded from its compact file), then the tables; entries follow the index", async () => {
+    const { loader } = newLoader();
+    const releaseIx = net.hold(NAT_IX);
+    loader.start({ persistedIn: false, national: true, cityParam: () => null, onReady: () => {} });
+    loader.ensureNationalIndex();
+    await until(() => loader.get().atlas !== null, "atlas");
+    await settle();
+    expect(net.log).not.toContain(OUT_T);
+    releaseIx();
+    await until(() => loader.get().nationalIndex !== null, "national index");
+    const ix = loader.get().nationalIndex!;
+    expect(ix.n_train).toBe(loader.get().atlas!.data.train_table.length);
+    expect(ix.secOff[ix.n_train]).toBe(ix.secs.length);
+    await until(() => loader.get().outTablesReady, "out tables after the index");
+    loader.ensureNationalEntries();
+    await until(() => loader.get().nationalEntries !== null, "national entries");
+    expect(loader.get().nationalEntries!.ticks.length).toBe(8);
+  });
+
+  test("the index fails to load: the held tables load", async () => {
+    const { loader } = newLoader();
+    net.fail.add(NAT_IX);
+    loader.start({ persistedIn: false, national: true, cityParam: () => null, onReady: () => {} });
+    loader.ensureNationalIndex();
+    await until(() => loader.get().nationalIndexFailed, "index failure");
+    await until(() => loader.get().outTablesReady, "out tables after the failure");
+    expect(loader.get().nationalIndex).toBeNull();
+  });
+
+  test("national mode left before the index lands: the held tables load", async () => {
+    const { loader } = newLoader();
+    const releaseIx = net.hold(NAT_IX);
+    loader.start({ persistedIn: false, national: true, cityParam: () => null, onReady: () => {} });
+    loader.ensureNationalIndex();
+    await until(() => loader.get().atlas !== null, "atlas");
+    await settle();
+    expect(net.log).not.toContain(OUT_T);
+    loader.releaseOutTables();
+    await until(() => loader.get().outTablesReady, "out tables");
+    releaseIx();
+  });
+
+  test("failed full files behind a starter, then Retry: the tables are held for the index, and load after it", async () => {
+    const { loader } = newLoader();
+    net.fail.add("atlas-v2-shared.safetensors");
+    const releaseIx = net.hold(NAT_IX);
+    loader.start({ persistedIn: false, national: true, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    loader.ensureNationalIndex();
+    await until(() => loader.get().fullFailed, "full failure");
+    loader.retryFull();
+    await until(() => !loader.get().fullPending, "full atlas after retry");
+    await settle();
+    expect(net.log).not.toContain(OUT_T);
+    releaseIx();
+    await until(() => loader.get().outTablesReady, "out tables after the index");
+  });
+
+  test("failed full files behind a starter, national mode left, then Retry: the tables load without waiting", async () => {
+    const { loader } = newLoader();
+    net.fail.add("atlas-v2-shared.safetensors");
+    const releaseIx = net.hold(NAT_IX);
+    loader.start({ persistedIn: false, national: true, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    loader.ensureNationalIndex();
+    await until(() => loader.get().fullFailed, "full failure");
+    loader.releaseOutTables();
+    loader.retryFull();
+    await until(() => loader.get().outTablesReady, "out tables after retry");
+    expect(loader.get().nationalIndex).toBeNull();
+    releaseIx();
   });
 });
 

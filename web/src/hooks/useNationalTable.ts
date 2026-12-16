@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { DecodedAtlas, NationalIndexPack, SchedulesData } from "../types";
+import type { DecodedAtlas, NationalIndex, SchedulesData } from "../types";
 import { FLOW_CLASSES, buildNatRows, natHistRows, natSelect } from "../lib";
 import type { NatFilter } from "../lib";
 import type { NatData } from "../components/departures/types";
@@ -11,7 +11,7 @@ export function useNationalTable(
   national: boolean,
   atlas: DecodedAtlas | null,
   schedules: SchedulesData | null,
-  index: NationalIndexPack | null,
+  index: NationalIndex | null,
   filter: NatFilter,
 ): NatData | undefined {
   const trainTable = atlas?.data.train_table;

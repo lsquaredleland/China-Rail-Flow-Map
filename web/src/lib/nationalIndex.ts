@@ -1,11 +1,19 @@
 /* National filters: the class filter plus the hour / distance / duration /
    train-code filters, applied to every national train by lookup in the
-   per-train index (atlas-v2-national-index.json), and the sums over the
+   per-train index (atlas-v2-national-index.bin, lib/pack/national.ts), and the sums over the
    selected trains (flows per section, departures / arrivals per city, the
    histograms' bins). No domain logic: the pipeline wrote the bins and the
    section / city rows; this selects trains and adds their rows up.
    With no index filter active the precomputed class totals are used. */
-import type { DistBinFilter, DistUnit, DurBinFilter, NationalFlowsPack, NationalIndexPack, RawTrain } from "../types";
+import type {
+  DistBinFilter,
+  DistUnit,
+  DurBinFilter,
+  NationalFlowsPack,
+  NationalIndex,
+  NationalIndexPack,
+  RawTrain,
+} from "../types";
 import { requireFmt } from "./decode";
 import { flowClassIndex } from "./origin";
 import { nationalCityCounts, nationalCounts } from "./nationalFlows";
@@ -27,17 +35,53 @@ const NAT_DUR_BINS = 25;
 
 /** Throw a FmtError unless `d` is a national index for a shared pack with
     `nSec` sections and `nTrain` train_table rows. */
-export function requireNationalIndex(d: NationalIndexPack, nSec: number, nTrain: number, url: string): void {
+export function requireNationalIndex(d: NationalIndex, nSec: number, nTrain: number, url: string): void {
   requireFmt(d.fmt, url);
   const ok =
     d.n_sec === nSec &&
     d.n_train === nTrain &&
-    [d.hour, d.dist_km, d.dist_mi, d.dur, d.secs, d.dep, d.arr].every((a) => Array.isArray(a) && a.length === nTrain);
+    [d.hour, d.dist_km, d.dist_mi, d.dur].every((a) => a.length === nTrain) &&
+    [d.secOff, d.depOff, d.arrOff].every((o) => o.length === nTrain + 1);
   if (ok) return;
   const msg = `${url}: national index does not match the shared pack (${nSec} sections, ${nTrain} trains); rebuild the data pack`;
   const err = new Error(msg);
   err.name = "FmtError";
   throw err;
+}
+
+/** The index as the client holds it, from the JSON file's delta-coded rows
+    (the tools and tests read the JSON; the client loads the compact file). */
+export function nationalIndexFromPack(p: NationalIndexPack): NationalIndex {
+  const csr = (rows: number[][]) => {
+    const off = new Uint32Array(rows.length + 1);
+    rows.forEach((r, t) => (off[t + 1] = off[t] + r.length));
+    const v = new Uint32Array(off[rows.length]);
+    rows.forEach((r, t) => {
+      let x = 0;
+      r.forEach((d, i) => (v[off[t] + i] = x += d));
+    });
+    return { off, v };
+  };
+  const secs = csr(p.secs),
+    dep = csr(p.dep),
+    arr = csr(p.arr);
+  return {
+    fmt: p.fmt,
+    n_sec: p.n_sec,
+    n_train: p.n_train,
+    hour: p.hour,
+    dist_km: p.dist_km,
+    dist_mi: p.dist_mi,
+    dur: p.dur,
+    secOff: secs.off,
+    secs: secs.v,
+    depOff: dep.off,
+    dep: dep.v,
+    arrOff: arr.off,
+    arr: arr.v,
+    depMin: p.dep_min ? Uint16Array.from(p.dep_min.flat()) : undefined,
+    arrMin: p.arr_min ? Uint16Array.from(p.arr_min.flat()) : undefined,
+  };
 }
 
 /** Any filter the index answers (everything but the class filter). */
@@ -62,31 +106,9 @@ export function natFilterKey(f: NatFilter): string {
   ].join("|");
 }
 
-/* Delta-coded rows decoded once per index. */
-interface Decoded {
-  secs: Int32Array[];
-  dep: Int32Array[];
-  arr: Int32Array[];
-}
-const decodedMemo = new WeakMap<NationalIndexPack, Decoded>();
-function undelta(rows: number[][]): Int32Array[] {
-  return rows.map((r) => {
-    const o = new Int32Array(r.length);
-    let v = 0;
-    for (let i = 0; i < r.length; i++) o[i] = v += r[i];
-    return o;
-  });
-}
-function decoded(ix: NationalIndexPack): Decoded {
-  let d = decodedMemo.get(ix);
-  if (!d) decodedMemo.set(ix, (d = { secs: undelta(ix.secs), dep: undelta(ix.dep), arr: undelta(ix.arr) }));
-  return d;
-}
-
 /** The departure and arrival city ids (`city_table`) of train row `t`. */
-export function natTrainEnds(ix: NationalIndexPack, t: number): number[] {
-  const d = decoded(ix);
-  return [...(d.dep[t] ?? []), ...(d.arr[t] ?? [])];
+export function natTrainEnds(ix: NationalIndex, t: number): number[] {
+  return [...ix.dep.subarray(ix.depOff[t], ix.depOff[t + 1]), ...ix.arr.subarray(ix.arrOff[t], ix.arrOff[t + 1])];
 }
 
 /** Which of the filters to skip when selecting (a histogram shows its own
@@ -98,7 +120,7 @@ type NatSkip = "hour" | "dist" | "dur" | null;
     ignored until `ix` has loaded. */
 export function natSelect(
   trainTable: readonly RawTrain[],
-  ix: NationalIndexPack | null,
+  ix: NationalIndex | null,
   f: NatFilter,
   skip: NatSkip = null,
 ): Uint8Array | null {
@@ -126,17 +148,16 @@ export function natSelect(
     index filter is active, else the selected trains' section rows added up. */
 export function natFlowCounts(
   nf: NationalFlowsPack,
-  ix: NationalIndexPack | null,
+  ix: NationalIndex | null,
   f: NatFilter,
   sel: Uint8Array | null,
 ): Uint32Array {
   if (!ix || !sel || !natIndexActive(f)) return nationalCounts(nf, f.classes);
   const out = new Uint32Array(nf.total.length);
-  const { secs } = decoded(ix);
+  const { secs, secOff } = ix;
   for (let t = 0; t < sel.length; t++) {
     if (!sel[t]) continue;
-    const r = secs[t];
-    for (let i = 0; i < r.length; i++) out[r[i]]++;
+    for (let i = secOff[t]; i < secOff[t + 1]; i++) out[secs[i]]++;
   }
   return out;
 }
@@ -145,7 +166,7 @@ export function natFlowCounts(
     the selected trains' dep / arr city rows added up). */
 export function natCityCounts(
   nf: NationalFlowsPack,
-  ix: NationalIndexPack | null,
+  ix: NationalIndex | null,
   f: NatFilter,
   sel: Uint8Array | null,
 ): { idx: number[]; dep: Uint32Array; arr: Uint32Array } {
@@ -155,15 +176,14 @@ export function natCityCounts(
   c.idx.forEach((city, i) => pos.set(city, i));
   const dep = new Uint32Array(c.idx.length),
     arr = new Uint32Array(c.idx.length);
-  const d = decoded(ix);
   for (let t = 0; t < sel.length; t++) {
     if (!sel[t]) continue;
-    for (const city of d.dep[t]) {
-      const i = pos.get(city);
+    for (let j = ix.depOff[t]; j < ix.depOff[t + 1]; j++) {
+      const i = pos.get(ix.dep[j]);
       if (i !== undefined) dep[i]++;
     }
-    for (const city of d.arr[t]) {
-      const i = pos.get(city);
+    for (let j = ix.arrOff[t]; j < ix.arrOff[t + 1]; j++) {
+      const i = pos.get(ix.arr[j]);
       if (i !== undefined) arr[i]++;
     }
   }
@@ -179,31 +199,28 @@ export interface NatCityEvents {
 }
 
 /** The selected trains' event minutes per city (null when the index has no
-    `dep_min` / `arr_min`: an older pack). A selection-dependent reduction,
+    event minutes: an older pack). A selection-dependent reduction,
     built once per selection; the clock then only binary-searches it. */
 export function natCityEvents(
   nf: NationalFlowsPack,
-  ix: NationalIndexPack | null,
+  ix: NationalIndex | null,
   sel: Uint8Array | null,
 ): NatCityEvents | null {
   const c = nf.cities;
-  if (!c || !ix || !ix.dep_min || !ix.arr_min) return null;
+  if (!c || !ix || !ix.depMin || !ix.arrMin) return null;
   const pos = new Map<number, number>();
   c.idx.forEach((city, i) => pos.set(city, i));
-  const d = decoded(ix);
-  const rows: [Int32Array[], number[][]][] = [
-    [d.dep, ix.dep_min],
-    [d.arr, ix.arr_min],
+  const rows: [Uint32Array, Uint32Array, Uint16Array][] = [
+    [ix.depOff, ix.dep, ix.depMin],
+    [ix.arrOff, ix.arr, ix.arrMin],
   ];
   const each = (fn: (city: number, minute: number) => void) => {
     for (let t = 0; t < ix.n_train; t++) {
       if (sel && !sel[t]) continue;
-      for (const [ids, mins] of rows) {
-        const row = ids[t],
-          m = mins[t];
-        for (let j = 0; j < row.length; j++) {
-          const i = pos.get(row[j]);
-          if (i !== undefined) fn(i, m[j]);
+      for (const [off, ids, mins] of rows) {
+        for (let j = off[t]; j < off[t + 1]; j++) {
+          const i = pos.get(ids[j]);
+          if (i !== undefined) fn(i, mins[j]);
         }
       }
     }
@@ -234,7 +251,7 @@ export function natCityEventsAt(ev: NatCityEvents, i: number, t: number): number
 /** Histogram counts of one dimension under every other filter. */
 export function natHistogram(
   trainTable: readonly RawTrain[],
-  ix: NationalIndexPack,
+  ix: NationalIndex,
   f: NatFilter,
   dim: Exclude<NatSkip, null>,
 ): number[] {

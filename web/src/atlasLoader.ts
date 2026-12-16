@@ -5,12 +5,11 @@ import type {
   InMapData,
   InTablesData,
   LengthsData,
-  NationalEntriesPack,
+  NationalEntries,
   NationalFlowsPack,
-  NationalIndexPack,
+  NationalIndex,
   OutTablesData,
   NationalTrainsData,
-  NationalTrainsPack,
   OutlineData,
   SchedulesData,
 } from "./types";
@@ -48,6 +47,9 @@ import {
   fetchData,
   fetchInMap,
   fetchBytes,
+  fetchNationalEntries,
+  fetchNationalIndex,
+  fetchNationalTrains,
   fetchLengths,
   fetchOutMap,
   fetchShared,
@@ -56,6 +58,7 @@ import {
 } from "./data";
 import type { AtlasFiles } from "./data";
 import { createResource } from "./resource";
+import { decodeNationalEntries, decodeNationalIndex, decodeNationalTrains } from "./lib/pack/national";
 import { DEFAULT_CITY, matchesCity } from "./starter";
 import type { StarterEntry } from "./starter";
 import type { GeomAdapter } from "./lib/geom";
@@ -79,7 +82,7 @@ export interface AtlasState {
   // National per-section flows (P3.2): only national mode asks for them.
   nationalFlows: NationalFlowsPack | null;
   // Their entry ticks (P3.3): only national Trains + flows asks for them.
-  nationalEntries: NationalEntriesPack | null;
+  nationalEntries: NationalEntries | null;
   // Either flows file failed to load or to check: national mode says so and
   // keeps its trains (the origin view never uses these files).
   nationalFlowsFailed: boolean;
@@ -87,7 +90,7 @@ export interface AtlasState {
   nationalTrains: NationalTrainsData | null;
   nationalTrainsFailed: boolean;
   // The per-train index (hour / distance / duration / code filters): optional.
-  nationalIndex: NationalIndexPack | null;
+  nationalIndex: NationalIndex | null;
   nationalIndexFailed: boolean;
   /** A starter atlas is drawn and the full one has not replaced it yet:
       everything that needs the full data (other cities, inbound, national,
@@ -143,6 +146,11 @@ export interface StartOptions {
   /** The starter file to draw first (pickStarter), or null to build the
       atlas from the full files directly. */
   starter?: StarterEntry | null;
+  /** The visit opens in national mode: the out tables (and the lengths
+      behind them) are held until the national index has landed or failed,
+      or national mode is left (releaseOutTables), so the national files
+      the map and its filters need do not share the link with them. */
+  national?: boolean;
 }
 
 /* Staged data loading (see the phase notes in ./data.ts). Each staged file
@@ -255,6 +263,17 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     });
   };
 
+  // A national visit holds the out tables back (StartOptions.national) until
+  // releaseOutTables: the index landed or failed, or national mode was left.
+  let holdForNational = false;
+  let tablesHeld = false;
+  const releaseOutTables = () => {
+    holdForNational = false;
+    if (!tablesHeld) return;
+    tablesHeld = false;
+    outTables.ensure();
+  };
+
   /* ---------- staged loads (phases 2 and 3) ---------- */
   // The origin view's lengths: asked for once the out tables are merged.
   const lengths = createResource<LengthsData, DecodedAtlas>({
@@ -358,15 +377,31 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     },
     onCheckFail: flowsCheckFail,
   });
-  const nationalEntries = createResource<NationalEntriesPack, DecodedAtlas>({
-    fetch: () =>
-      fetchData(NATIONAL_ENTRIES_URL).then((d) => {
-        requirePackHeader<NationalEntriesPack>(d, NATIONAL_ENTRIES_URL);
-        return d;
-      }),
-    context: atlas,
-    check: (d, at) => requireNationalEntries(d, at.data.sections.length, NATIONAL_ENTRIES_URL),
-    onApply: (d) => set({ nationalEntries: d }),
+  // The compact national files refer to the timetable: each fetch waits
+  // for it, and a file is decoded once it and what it refers to are in (the
+  // index: the shared station table; the entries: the decoded index), at
+  // most once per fetched file.
+  interface NatBytes {
+    u8: Uint8Array;
+    sched: SchedulesData["schedules"];
+  }
+  const withTimetable = (bytes: Promise<Uint8Array>): Promise<NatBytes> =>
+    Promise.all([bytes, loadTimetable()]).then(([u8, sched]) => ({ u8, sched: sched.schedules }));
+  let entriesDecoded: { src: NatBytes; d: NationalEntries } | null = null;
+  const nationalEntries = createResource<NatBytes, { at: DecodedAtlas; ix: NationalIndex }>({
+    fetch: () => withTimetable(fetchNationalEntries()),
+    // The entries are aligned with the index's sections: they wait for it.
+    context: () => (full && state.nationalIndex ? { at: full, ix: state.nationalIndex } : null),
+    check: (b, { at, ix }) => {
+      if (entriesDecoded?.src === b) return;
+      const ci = Uint8Array.from(at.data.train_table, (r) => r.ci);
+      const d = decodeNationalEntries(b.u8, ix, b.sched, ci, NATIONAL_ENTRIES_URL);
+      requireNationalEntries(d, at.data.sections.length, NATIONAL_ENTRIES_URL);
+      entriesDecoded = { src: b, d };
+    },
+    onApply: (b) => {
+      if (entriesDecoded?.src === b) set({ nationalEntries: entriesDecoded.d });
+    },
     onError: (err) => {
       console.warn("Failed to load national flow entries:", err);
       set({ nationalFlowsFailed: true });
@@ -375,22 +410,33 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   });
   // The per-train index: on request (a national filter), checked against the
   // atlas; a missing or mismatched file only turns those filters off.
-  const nationalIndex = createResource<NationalIndexPack, DecodedAtlas>({
-    // requireNationalIndex checks it (fmt included) against the atlas.
-    // Pack boundary: requireNationalIndex checks it against the atlas once both are here.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    fetch: () => fetchData(NATIONAL_INDEX_URL).then((d) => d as NationalIndexPack),
+  let indexDecoded: { src: NatBytes; d: NationalIndex } | null = null;
+  const nationalIndex = createResource<NatBytes, DecodedAtlas>({
+    fetch: () => withTimetable(fetchNationalIndex()),
     context: atlas,
-    check: (d, at) => requireNationalIndex(d, at.data.sections.length, at.data.train_table.length, NATIONAL_INDEX_URL),
-    onApply: (d) => set({ nationalIndex: d }),
+    check: (b, at) => {
+      if (indexDecoded?.src === b) return;
+      const d = decodeNationalIndex(b.u8, b.sched, at.data.station_table, NATIONAL_INDEX_URL);
+      requireNationalIndex(d, at.data.sections.length, at.data.train_table.length, NATIONAL_INDEX_URL);
+      indexDecoded = { src: b, d };
+    },
+    onApply: (b) => {
+      if (indexDecoded?.src !== b) return;
+      set({ nationalIndex: indexDecoded.d });
+      // Entries that landed first were waiting for the index.
+      nationalEntries.apply();
+      releaseOutTables();
+    },
     onStart: () => set({ nationalIndexFailed: false }),
     onError: (err) => {
       console.warn("Failed to load the national index:", err);
       set({ nationalIndexFailed: true });
+      releaseOutTables();
     },
     onCheckFail: (err) => {
       console.error(err.message);
       set({ nationalIndexFailed: true });
+      releaseOutTables();
     },
   });
   // National trains: on entering national mode only. The ids index the
@@ -398,15 +444,12 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   // checked against the atlas once both exist; the schedules time them.
   const nationalTrains = createResource<NationalTrainsData, DecodedAtlas>({
     fetch: () =>
-      Promise.all([fetchData(NATIONAL_TRAINS_URL), loadSchedules(), loadGeom(), loadLengths()]).then(
-        ([raw, sched, geom]) => {
-          requirePackHeader<NationalTrainsPack>(raw, NATIONAL_TRAINS_URL);
-          const d = geom.trains(raw);
-          if (!sched) throw new Error(TIMETABLE_URL + ": not loaded");
-          set({ schedulesData: sched });
-          return { trains: d, schedules: sched.schedules };
-        },
-      ),
+      Promise.all([fetchNationalTrains(), loadSchedules(), loadGeom(), loadLengths()]).then(([u8, sched, geom]) => {
+        if (!sched) throw new Error(TIMETABLE_URL + ": not loaded");
+        const d = geom.trains(decodeNationalTrains(u8, sched.schedules, NATIONAL_TRAINS_URL));
+        set({ schedulesData: sched });
+        return { trains: d, schedules: sched.schedules };
+      }),
     context: atlas,
     check: (d, at) => {
       fitLengths(at);
@@ -460,7 +503,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
      Without a starter it runs once, on the full files.
      Returns a cancel function: a cancelled start applies nothing. */
   let restartFull: (() => void) | null = null;
-  const start = ({ persistedIn, cityParam, onReady, starter = null }: StartOptions) => {
+  const start = ({ persistedIn, cityParam, onReady, starter = null, national = false }: StartOptions) => {
+    holdForNational = national;
     let cancelled = false;
     let readyIdx = -1;
     // Pack boundary: the outline has no fmt header; prepOutline decodes what it reads.
@@ -515,6 +559,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
         .then(([files, early, geom]) => {
           if (cancelled) return;
           full = buildAtlas(files, geom);
+          // Held before the merge: an index that applies there releases them.
+          tablesHeld = holdForNational && !persistedIn && !state.nationalIndex && !state.nationalIndexFailed;
           resolveAtlas(full);
           // Any staged file that beat the atlas (or arrived while the
           // starter was up) merges in now, before anything draws it.
@@ -525,9 +571,11 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
           // behind phase 1, no user action needed. (A persisted-inbound
           // session's tables were already chained by the in-map merge above;
           // only a failed phase-1 in-map fetch retries, the staged way.)
+          // A national visit's tables wait for the national index
+          // (releaseOutTables), unless it has already landed or failed.
           if (persistedIn) {
             if (!early && !inMap.has()) ensureInMap();
-          } else outTables.ensure();
+          } else if (!tablesHeld) outTables.ensure();
         })
         .catch((err: Error) => {
           if (cancelled) return;
@@ -576,6 +624,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
       });
     },
     ensureOutTables: outTables.ensure,
+    /** National mode was left: out tables held for it load now. */
+    releaseOutTables,
     /** Load again what failed of the timetable, the tables and the lengths. */
     retryTables: () => {
       if (state.outTablesFailed) outTables.ensure();

@@ -14,6 +14,7 @@
 //! The layout, the predictions and a worked decode: `docs/PACK_FORMAT.md`
 //! ("Timetable"). The client's reader: `web/src/lib/pack/timetable.ts`.
 
+use crate::varint::{put_varint, unzigzag, zigzag};
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
@@ -83,27 +84,6 @@ const ALL: [S; N_STREAMS] = [
     S::Day,
     S::Kmh,
 ];
-
-fn zz(x: i64) -> u64 {
-    // The values are far below 2^62 (KM10_MAX), so the shift cannot overflow.
-    if x >= 0 {
-        x.unsigned_abs() << 1
-    } else {
-        (x.unsigned_abs() << 1) - 1
-    }
-}
-
-#[expect(
-    clippy::cast_possible_wrap,
-    reason = "a varint above 2^62 is refused before it gets here"
-)]
-fn unzz(u: u64) -> i64 {
-    if u & 1 == 0 {
-        (u >> 1) as i64
-    } else {
-        -((u >> 1) as i64) - 1
-    }
-}
 
 /// Round half up of n / d (d > 0): floor((2n + d) / 2d).
 fn rhu(n: i64, d: i64) -> i64 {
@@ -232,14 +212,6 @@ fn trains_of(shared: &Value) -> Result<Vec<Train>, String> {
 
 /* ---------- encode ---------- */
 
-fn put(out: &mut Vec<u8>, mut v: u64) {
-    while v >= 0x80 {
-        out.push(u8::try_from(v & 0x7f).unwrap_or(0) | 0x80);
-        v >>= 7;
-    }
-    out.push(u8::try_from(v).unwrap_or(0));
-}
-
 /// One stop: station, arr, dep, day, km x 10, km/h.
 type Stop = [i64; 6];
 
@@ -314,7 +286,7 @@ pub fn encode_timetable(timetable: &Value, shared: &Value) -> Result<Vec<u8>, St
     let mut st: Vec<Vec<u8>> = vec![Vec::new(); N_STREAMS];
     let mut counts = [0u64; N_STREAMS];
     let mut emit = |s: S, v: u64| {
-        put(&mut st[s as usize], v);
+        put_varint(&mut st[s as usize], v);
         counts[s as usize] += 1;
     };
     let (mut legs, mut dwells) = (Legs::default(), Dwells::default());
@@ -330,45 +302,45 @@ pub fn encode_timetable(timetable: &Value, shared: &Value) -> Result<Vec<u8>, St
             .map(|(k, r)| stop_of(t, k, r))
             .collect::<Result<_, _>>()?;
         let f = stops[0];
-        emit(S::FirstSta, zz(f[0]));
-        emit(S::FirstArr, zz(f[1]));
-        emit(S::FirstDep, zz(f[2]));
-        emit(S::FirstDay, zz(f[3]));
-        emit(S::FirstKm, zz(f[4]));
-        emit(S::FirstKmh, zz(f[5]));
+        emit(S::FirstSta, zigzag(f[0]));
+        emit(S::FirstArr, zigzag(f[1]));
+        emit(S::FirstDep, zigzag(f[2]));
+        emit(S::FirstDay, zigzag(f[3]));
+        emit(S::FirstKm, zigzag(f[4]));
+        emit(S::FirstKmh, zigzag(f[5]));
         for (k, x) in stops.iter().enumerate().skip(1) {
             let (p, (a, b)) = (stops[k - 1], (stops[k - 1][0], x[0]));
             let last = k + 1 == stops.len();
             emit(S::Sta, x[0].unsigned_abs() + 1);
             let km = x[4];
             match legs.km.get(&(a, b)).or_else(|| legs.km.get(&(b, a))) {
-                Some(&m) => emit(S::Km, zz(km - m)),
-                None => emit(S::KmNew, zz(km)),
+                Some(&m) => emit(S::Km, zigzag(km - m)),
+                None => emit(S::KmNew, zigzag(km)),
             }
             legs.km.insert((a, b), km);
             let run = (x[1] - p[2]).rem_euclid(DAY);
             if let Some(&m) = legs.run_class.get(&(a, b, ci)) {
-                emit(S::Run, zz(run - m));
+                emit(S::Run, zigzag(run - m));
             } else if let Some(&m) = legs.run.get(&(a, b)) {
-                emit(S::RunPair, zz(run - m));
+                emit(S::RunPair, zigzag(run - m));
             } else {
-                emit(S::RunSpeed, zz(run - run_guess(km, ci)));
+                emit(S::RunSpeed, zigzag(run - run_guess(km, ci)));
             }
             legs.run_class.insert((a, b, ci), run);
             legs.run.insert((a, b), run);
             let dw = (x[2] - x[1]).rem_euclid(DAY);
-            emit(S::Dwell, zz(dw - dwells.guess(b, ci, last)));
+            emit(S::Dwell, zigzag(dw - dwells.guess(b, ci, last)));
             dwells.keep(b, ci, last, dw);
-            emit(S::Day, zz(x[3] - day_guess(p[3], p[1], p[2], x[1])));
-            emit(S::Kmh, zz(x[5] - kmh_guess(km, run)));
+            emit(S::Day, zigzag(x[3] - day_guess(p[3], p[1], p[2], x[1])));
+            emit(S::Kmh, zigzag(x[5] - kmh_guess(km, run)));
         }
         emit(S::Sta, 0);
     }
     let mut out = FORMAT.as_bytes().to_vec();
-    put(&mut out, trains.len() as u64);
+    put_varint(&mut out, trains.len() as u64);
     for (s, bytes) in ALL.iter().map(|&s| (s, &st[s as usize])) {
-        put(&mut out, counts[s as usize]);
-        put(&mut out, bytes.len() as u64);
+        put_varint(&mut out, counts[s as usize]);
+        put_varint(&mut out, bytes.len() as u64);
         out.extend_from_slice(bytes);
     }
     Ok(out)
@@ -411,7 +383,7 @@ impl Stream<'_> {
         Ok(v)
     }
     fn i(&mut self) -> Result<i64, String> {
-        self.u().map(unzz)
+        self.u().map(unzigzag)
     }
     fn done(&self) -> bool {
         self.left == 0 && self.p == self.b.len()

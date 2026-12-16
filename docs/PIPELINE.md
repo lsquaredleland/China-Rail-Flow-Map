@@ -134,6 +134,8 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 #   atlas-v2-{out-map,in-map}.bin(.br)  (the flow maps as compact streams)
 #   atlas-v2-shared.safetensors(.br)  (the shared file, geometry as compact streams)
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
+#   atlas-v2-{national-trains,national-entries,national-index}.bin(.br)
+#     (the national files as compact streams, docs/PACK_FORMAT.md "National files")
 #   china-flow-atlas-data-v2.json(.br)  (original section numbering)
 ./target/release/starters --pack <dir>  # the starter files, from the pack alone:
 #   atlas-v2-starter-<city>.safetensors.br (docs/PACK_FORMAT.md "Starter files")

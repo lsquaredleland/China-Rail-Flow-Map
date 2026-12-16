@@ -1,4 +1,4 @@
-# Pack format: the timetable and tables files, the flow maps and the geometry
+# Pack format: the timetable and tables files, the flow maps, the national files and the geometry
 
 **Status:** current. Layouts `crfm-timetable-1` and `crfm-tables-2` on pack
 `fmt` 6 (2026-12-16); they replace `crfm-tables-1` (the client loaded the
@@ -263,7 +263,7 @@ them fails its load guard with "rebuild the data pack". Written by
 |---|---|---|---|
 | `sec_step_m` | lengths | `[n_sec][points]` integer metres | Per section, one step per point (the first 0): the running sum is the cumulative track length at that point, rounded to the metre. The client's running sum / 1000 is `sec_cum`, the cumulative km and the animation's distance space; a section's length is its last value. |
 | `thr_step_m` | lengths | `[n_thr][points]` integer metres | The same per throat (`thr_cum`). |
-| `extra_cum` | national trains | `[n_extra][points]` f64 | Per extra piece, the cumulative track km at each point (the first 0), full precision. |
+| `extra_cum` | national trains | `[n_extra][points]` f64 | Per extra piece, the cumulative track km at each point (the first 0), full precision. The compact file the client loads holds it in whole metres ("National files"). |
 | `ferry` | shared | `{sections, in_sections, network}`, each `[[index, k...]]` | The polylines of each list that are the Qiongzhou Strait ferry corridor, ascending; step `k` (point `k - 1` to point `k`) is the water leg. A corridor polyline without a water step has no `k`. |
 | `crow_km` | out-map, per origin | `[[city, km]]` f64 km, ascending by city | For each city with a departure row whose `km` is not positive (unknown), the crow-flies km from the origin's `pt` to the city's `pt`: that row's distance for the distance filter and histogram. Usually empty. |
 | `in_crow_km` | in-map, per origin | `[[city, km]]` | The same for source cities of arrival rows, measured from the city to the origin. |
@@ -672,11 +672,173 @@ that city starts from it; no client change. Removing a city: drop it from the
 list and rerun `just starters` (it deletes the file). The audit fails on a
 missing, stale or unlisted file.
 
+## National files (2026-12-16)
+
+`atlas-v2-national-index.bin`, `atlas-v2-national-entries.bin` and
+`atlas-v2-national-trains.bin` are what the client loads in national mode:
+exactly the content of their JSON twins, every value exact, with one
+approved exception: the trains file's `extra_cum` is rounded to whole
+metres (each cumulative value rounded, never the steps: `facts::steps_m`,
+the form of the lengths file). `atlaspack` refuses a file that does not decode back to its
+JSON (`extra_cum` rounded), `audit` checks the committed files the same way
+(`check_national_compact`), and the JSON files stay in `web/public/assets`
+for the tests and tools (the audit, the octi sha pin) but are not deployed
+(`TOOLS_ONLY` in `web/bundle.mjs`). `atlas-v2-national.json` (33,708 bytes)
+is unchanged.
+
+- Writer and reference reader: `pipeline/pack/src/national.rs`
+  (`encode_index` / `decode_index`, `encode_entries` / `decode_entries`,
+  `encode_trains` / `decode_trains`), the stream container
+  `pipeline/pack/src/varint.rs` (shared with the flow maps and the
+  timetable), the route legs `pipeline/pack/src/legs.rs` (shared with the
+  tables).
+- Client readers: `web/src/lib/pack/national.ts` (`decodeNationalIndex`,
+  `decodeNationalEntries`, `decodeNationalTrains`), the one varint stream
+  reader `varint.ts` (the timetable's too) and the one route-leg reader
+  `legs.ts` (the tables' too); wired in `web/src/atlasLoader.ts`.
+
+### Container
+
+The varint stream container of the flow maps: the format name, a fixed
+header of varints, one varint byte length per stream, then the streams
+(unsigned LEB128; signed values zigzag-coded). Every reader bounds each
+count by the bytes left in its stream, refuses a reference or id out of
+range, stream lengths that do not cover the file, and bytes left over.
+
+### What each file refers to
+
+All three refer to the timetable (`atlas-v2-timetable.bin`, the content of
+`atlas-v2-schedules.json`: `schedules[t]` = the stops of `train_table` row
+`t`, `[station, arr, dep, ...]`), which national mode loads anyway (the
+national table is timed by it). Station
+pairs, stop indices and minutes are read from it, so they are not stored.
+
+| File | Also needs | Header |
+|---|---|---|
+| `crfm-ntrains-1` | the timetable | `fmt, n_sec, n_thr` |
+| `crfm-nindex-1` | the timetable, the shared `station_table` (`city`) | `fmt, n_sec, n_train` |
+| `crfm-nentries-1` | the timetable, the decoded index, the shared `train_table` (`ci`) | `fmt, n_sec, trains, ticks_per_min` |
+
+### Route legs (trains and index)
+
+A national train's path is cut at its stops: leg `i` runs from stop `i` to
+stop `i + 1` (`stop_pos` has one entry per stop after the first), between
+the two stations the timetable names. A train is "walked" (flag 1) when it
+has a path; it then has one leg per stop after the first.
+
+- **Trains.** Each leg is stored once per pair of stations
+  (`legs::LegDict`): a leg walked from station `a` to `b` is kept in the
+  `a <= b` direction (walked the other way: order reversed, each id
+  `!id`). A leg's reference is its index among its pair's legs; the pair's
+  next index means a new leg, read next from `leg_len` / `leg_id` / `flip`
+  (the orientation the writer stored it in, `legs::choose_flips`). The path
+  is the legs joined; `stop_pos` is the running sum of their lengths.
+- **Index.** Per leg, the sections the leg counts on (flow section ids, and
+  the section of each `on_sec` piece), each once, in the order the train
+  first reaches them; stored once per directed station pair, referenced the
+  same way. A train's `secs` are its legs' lists joined, each section once
+  (first-reach order; the JSON sorts them and delta-codes them).
+
+### Streams
+
+Trains (`crfm-ntrains-1`):
+
+| Stream | Per | Value |
+|---|---|---|
+| `meta` | file | JSON text `{chords, extra, on_sec}`, as the JSON file holds them |
+| `walk` | train | 1 when the train has a path, else 0 |
+| `ref` | leg | Reference among the station pair's legs |
+| `leg_len`, `flip` | new leg | Its length; 1 when stored reversed |
+| `leg_id` | new leg entry | zigzag of the signed id as stored |
+| `cum_len` | extra piece | Number of points |
+| `cum_step` | extra point | zigzag of the step in whole metres from the point before (the first from 0) |
+
+Index (`crfm-nindex-1`):
+
+| Stream | Per | Value |
+|---|---|---|
+| `hour`, `dist_km`, `dist_mi`, `dur` | train | zigzag of the bin (-1 = unknown) |
+| `walk`, `ref` | train, leg | As in the trains file |
+| `leg_len` | new list | Its length |
+| `leg_sec` | new list entry | zigzag of the section id minus the entry before (the first from 0) |
+| `ev_count` | train, dep then arr | Number of events read from timetable stops |
+| `ev_gap` | event | Stop index minus the previous event's stop index plus one (the first from 0): stops ascending |
+| `ex_count` | train, dep then arr | Number of events stored as they are |
+| `ex_city`, `ex_min` | stored event | City id, minute of day |
+
+An event read from stop `k` is the city of `station_table[schedules[t][k][0]]`
+and the minute of day of the stop's departure (`dep`) or arrival (`arr`),
+`mod 1440`. An event is stored as it is when no stop gives both (a station
+without a `city`, a minute that is not the stop's own: 573 of 170,657
+events). The reader sorts a train's events by city: `dep` / `arr` ascending,
+`dep_min` / `arr_min` at the same places.
+
+Entries (`crfm-nentries-1`): per train with sections, in the index's
+first-reach order, the tick at which the train first reaches each section:
+
+| Stream | Per | Value |
+|---|---|---|
+| `first` | train | zigzag of its first tick minus the first stop's departure (minute of day times `ticks_per_min`, 0 without one), wrapped into half a day either way |
+| `step` | further section | zigzag of the tick minus the previous tick, wrapped the same way |
+
+Ticks are taken `mod 1440 * ticks_per_min`. The reader places each tick in
+`by_class[ci[t]][s]` and sorts each list (a counting sort over the day's
+ticks, so every list fills in order); the client keeps them as one offset
+and one `Uint16Array` per class (`NationalEntries`).
+
+### Decoded forms in the client
+
+The decoders return typed arrays where the data is large: the trains' paths
+and stop positions as views into one `Int32Array` / `Uint32Array`; the
+index's sections, cities and minutes as offset + value arrays
+(`NationalIndex`); the entries as per-class offset + tick arrays
+(`NationalEntries`). `nationalIndexFromPack` / `nationalEntriesFromPack`
+build the same from the JSON for the tests and tools.
+
+### Sizes
+
+Brotli (quality 11, window 22), the 2026-12-16 pack:
+
+| File | JSON | Compact | Largest streams |
+|---|---|---|---|
+| national-index | 525,436 | 125,231 | `leg_sec` 68.8 KB, `ev_gap` 15.2 KB, `ev_count` 10.1 KB, bins 21.9 KB |
+| national-entries | 941,281 | 364,241 | `step` 358.4 KB, `first` 5.3 KB |
+| national-trains | 363,904 | 108,604 | `leg_id` 81.4 KB, `meta` 10.4 KB, `leg_len` 5.7 KB, `cum_step` 5.4 KB |
+| all three | 1,830,621 | 598,076 | |
+
+Every value was compared with the JSON in Rust (`atlaspack`, `audit`), V8
+(node) and JavaScriptCore (bun, `web/tests/nationalCompact.test.ts`): no
+difference, the same digest in both engines.
+
+Decode, Chrome at 4x CPU throttle, median of 9 (one task each): index 75 ms,
+entries 67 ms, trains 44 ms, against 25, 15 and 24 ms for `JSON.parse` of the
+JSON files. Heap in national mode with the animation open
+(`web/tools/perf/memory.mjs`, settled): JS 93.0 to 75.4 MB, JS plus array
+buffers 144.1 to 134.6 MB; peak JS plus array buffers 231.7 to 195.6 MB.
+
+**Loading order.** All three files wait for the timetable, which national
+mode loaded anyway; the entries also wait for the index. A visit that opens
+in national mode holds the out tables (and the lengths that follow them)
+until the national index has landed or failed, or national mode is left,
+also when the full files failed behind a starter and Retry built them
+(`releaseOutTables` in `web/src/atlasLoader.ts`): they are not needed for
+the national map or its filters, and the bytes are the same.
+
+**Not done, and why.** `atlas-v2-national.json` (33,708 bytes, the map's
+first national file) as streams: about 15 KB less (its `total` and the
+cities' `dep` / `arr` are sums of `by_class`), not worth a fourth format.
+The national trains' paths as references into the out tables (90 % of each
+path is its out-tables path): about 47 KB less than the legs (the heads
+alone measured 62 KB), but a visit
+with the inbound direction persisted, or one that holds the tables back,
+would have to download the out tables (1.6 MB) first. Prediction with a range coder and heavy general
+compressors were rejected earlier (decode time).
+
 ## Changing the layout
 
 1. Change the writer and reader in `pipeline/pack/src/` (`timetable.rs`,
    `tables.rs`, `flows.rs` for the flow maps, `geomcodec.rs` for the shared
-   file, `starter.rs` for the starter container), and the client's in `web/src/lib/pack/`; bump the format
+   file, `national.rs` for the national files, `starter.rs` for the starter container), and the client's in `web/src/lib/pack/`; bump the format
    name (`FORMAT`) in both, and the file name if the old file stays
    served anywhere. A starter follows the shared file and flow-map
    formats: rerun `just starters` after changing either.

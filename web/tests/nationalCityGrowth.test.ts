@@ -3,10 +3,11 @@
 // 4 trains over 3 cities (city_table 0, 1, 2).
 import { describe, expect, test } from "bun:test";
 import { DATA_FMT, boxSide, mapStyle, natCityCounts, natCityEvents, natCityEventsAt, natSelect } from "../src/lib";
+import { nationalIndexFromPack } from "../src/lib/nationalIndex";
 import type { MapStyle, NatFilter } from "../src/lib";
 import { BoxLayer } from "../src/components/map/deck/BoxLayer";
 import { NAT_RIPPLE_MIN, nationalCityDots, nationalCityLayers } from "../src/components/map/deck/layers/national";
-import type { NationalFlowsPack, NationalIndexPack, RawTrain } from "../src/types";
+import type { NationalFlowsPack, NationalIndex, RawTrain } from "../src/types";
 import { pack, propsOf } from "./fixture";
 
 const { atlas } = pack();
@@ -24,7 +25,7 @@ const rows = {
   depMin: [[60], [60], [1000], [0]],
   arrMin: [[120], [600], [1439], [30]],
 };
-const ix: NationalIndexPack = {
+const ix: NationalIndex = nationalIndexFromPack({
   fmt: DATA_FMT,
   n_sec: 1,
   n_train: 4,
@@ -37,7 +38,7 @@ const ix: NationalIndexPack = {
   arr: rows.arr.map(delta),
   dep_min: rows.depMin,
   arr_min: rows.arrMin,
-};
+});
 const classOf = (c: string) => ["G", "D", "C", "S", "Z", "T", "K", "plain"].indexOf(c);
 const dep = [0, 0, 0],
   arr = [0, 0, 0];
@@ -66,7 +67,7 @@ const sizeOf = (d: { idx: number[]; r: number[] }, city: number) => {
 
 describe("national city growth", () => {
   test("no minutes in the index: no events (circles show the totals as before)", () => {
-    expect(natCityEvents(nf, { ...ix, dep_min: undefined, arr_min: undefined }, null)).toBeNull();
+    expect(natCityEvents(nf, { ...ix, depMin: undefined, arrMin: undefined }, null)).toBeNull();
     expect(dots(none, null).ripple).toEqual([]);
   });
   test("events per city are the selected trains' dep + arr, sorted; all of them by 24:00", () => {

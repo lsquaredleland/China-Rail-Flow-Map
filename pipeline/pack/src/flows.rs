@@ -24,6 +24,7 @@
 //! sections, ...) and returns an error when one fails: a pack that breaks
 //! one needs a new format version, not a silent loss.
 
+use crate::varint::{put_varint, unzigzag, zigzag, Cursor};
 use serde_json::{Map, Value};
 
 /// The layout name, written at the start of every file; readers refuse others.
@@ -100,31 +101,6 @@ enum S {
 const MAX_SECTION: i64 = 1 << 24;
 
 const N_STREAMS: usize = S::Class0 as usize + N_CLASS;
-
-const fn zigzag(v: i64) -> u64 {
-    #[expect(clippy::cast_sign_loss, reason = "zigzag: the bit pattern is the code")]
-    let u = ((v << 1) ^ (v >> 63)) as u64;
-    u
-}
-
-const fn unzigzag(u: u64) -> i64 {
-    #[expect(
-        clippy::cast_possible_wrap,
-        reason = "zigzag: the bit pattern is the code"
-    )]
-    let v = ((u >> 1) as i64) ^ -((u & 1) as i64);
-    v
-}
-
-fn put_varint(out: &mut Vec<u8>, mut v: u64) {
-    while v >= 0x80 {
-        #[expect(clippy::cast_possible_truncation, reason = "the low 7 bits")]
-        out.push((v as u8 & 0x7f) | 0x80);
-        v >>= 7;
-    }
-    #[expect(clippy::cast_possible_truncation, reason = "v < 0x80")]
-    out.push(v as u8);
-}
 
 /// The prediction of a row's fastest minutes from its km: a quarter of the
 /// km (a minute per 4 km) when it has fast trains, else 80 %. Integer
@@ -356,36 +332,6 @@ pub fn encode_map(v: &Value, pack: &str) -> Result<Vec<u8>, String> {
         out.extend(s);
     }
     Ok(out)
-}
-
-/// A cursor over one stream that reports reads past its end.
-struct Cursor<'a> {
-    b: &'a [u8],
-    p: usize,
-}
-
-impl Cursor<'_> {
-    fn u(&mut self) -> Result<u64, String> {
-        let mut v = 0u64;
-        for shift in (0..64).step_by(7) {
-            let b = *self.b.get(self.p).ok_or("flows: a stream ends early")?;
-            self.p += 1;
-            v |= u64::from(b & 0x7f) << shift;
-            if b & 0x80 == 0 {
-                return Ok(v);
-            }
-        }
-        Err("flows: varint too long".into())
-    }
-    fn i(&mut self) -> Result<i64, String> {
-        i64::try_from(self.u()?).map_err(|_| "flows: value too large".into())
-    }
-    fn z(&mut self) -> Result<i64, String> {
-        Ok(unzigzag(self.u()?))
-    }
-    fn n(&mut self) -> Result<usize, String> {
-        usize::try_from(self.u()?).map_err(|_| "flows: count too large".into())
-    }
 }
 
 /// Rebuild the out-map or in-map JSON value a file was encoded from.

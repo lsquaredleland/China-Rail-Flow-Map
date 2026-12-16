@@ -105,6 +105,18 @@ The price is an order: the tables cannot be read until the timetable is in.
 
 **353 to 232 KB.** The starter first shipped as JSON. It now holds its two parts in the formats above (track shapes for its geometry, the flow map format for its cities) inside a small container, with no new coder. Unpacking the track shapes costs about 0.19 s on a slowed processor where the JSON took 0.02 s, but the smaller download more than pays for it on slow 4G. The browser also stopped turning unpacked points back into text only to read the text again. The live map moves from 5.3 s to 4.8 s.
 
+## Step 9: the national view (16 December)
+
+**1,831 to 598 KB** for the three national files, with the step 6 ideas: the index points to the timetable's stops for each train's cities and times (422 KB of them became about 26 KB), routes are stored as station-to-station legs (the trains file and the index's sections), and each train's entry times are stored in the order it reaches the sections, as steps from the time before.
+
+| File | Before | After |
+|---|---|---|
+| National index (filters) | 525 | 125 |
+| National entries (flows by the minute) | 941 | 364 |
+| National trains (animation) | 364 | 109 |
+
+Only one value is rounded: the lengths of the few track pieces only the national trains use, to the metre as in step 7. A national visit also leaves the departure tables until the filters' data is in. On slow 4G the national map and its filters are ready at 10.0 s instead of 11.3 and 11.6 s, and the animation at 17.1 s instead of 20.8 s; a national visit downloads 2,855 KB instead of 3,243 KB (3,317 instead of 4,519 with the animation). National mode keeps about 18 MB less in memory.
+
 ## What we tried and left out
 
 | Idea | Result | Why not |

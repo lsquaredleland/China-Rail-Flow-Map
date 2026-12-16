@@ -12,10 +12,14 @@ export function useAtlasData({
   atlasRef,
   selectedTrainCode,
   onReady,
+  national = false,
 }: {
   atlasRef: RefObject<DecodedAtlas | null>;
   /** The open schedule modal asks for the schedules asset. */
   selectedTrainCode: string | null;
+  /** National mode is on; leaving it releases the out tables a national
+      visit held back (StartOptions.national). */
+  national?: boolean;
   /** The atlas is built; `defaultIdx` is the origin to start on. */
   onReady: (defaultIdx: number) => void;
 }) {
@@ -34,6 +38,10 @@ export function useAtlasData({
     };
   }, [loader, selectedTrainCode]);
 
+  useEffect(() => {
+    if (!national) loader.releaseOutTables();
+  }, [loader, national]);
+
   /* ---------- load (phase 1) ---------- */
   useEffect(() => {
     const persistedIn = initialDirection() === "in";
@@ -47,6 +55,7 @@ export function useAtlasData({
     });
     return loader.start({
       persistedIn,
+      national: initialNational(),
       cityParam: city,
       onReady: (def) => onReadyRef.current(def),
       starter,

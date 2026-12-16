@@ -9,9 +9,9 @@ import type {
   Direction,
   DistUnit,
   NatLayers,
-  NationalEntriesPack,
+  NationalEntries,
   NationalFlowsPack,
-  NationalIndexPack,
+  NationalIndex,
   NationalTimeline,
   NationalTrainsData,
   FlowVM,
@@ -90,12 +90,12 @@ export interface Props {
   nationalLayers?: NatLayers | undefined;
   /** The national flows file (B) and its entry ticks (A+B), once loaded. */
   nationalFlows?: NationalFlowsPack | null | undefined;
-  nationalEntries?: NationalEntriesPack | null | undefined;
+  nationalEntries?: NationalEntries | null | undefined;
   /** The national filters (class, hour, distance, duration, train code) that
       the flows, city circles and dots follow; `nationalIndex` answers all but
       the class filter once loaded. */
   nationalFilter?: NatFilter | undefined;
-  nationalIndex?: NationalIndexPack | null | undefined;
+  nationalIndex?: NationalIndex | null | undefined;
   onSelectDest: (d: CityPointVM | null) => void;
   selectedTrainCode?: string | null | undefined;
   onSelectTrain?: ((code: string | null) => void) | undefined;

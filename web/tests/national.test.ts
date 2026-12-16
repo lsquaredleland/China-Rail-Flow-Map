@@ -173,7 +173,7 @@ describe(`national timelines (${NT.source}: ${NT.path})`, () => {
       const tail = tablesRaw.paths[t];
       const whole = nt.paths[t];
       const j0 = whole.length - tail.length;
-      expect(whole.slice(j0)).toEqual(tail);
+      expect(Array.from(whole).slice(j0)).toEqual(tail);
       if (j0 > 0) heads++;
       const D = tl.pStart[tl.pOff[q] + j0]; // route distance where the tail starts
       const len = tl.total[q] - D;

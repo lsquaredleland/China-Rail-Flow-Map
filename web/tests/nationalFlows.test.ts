@@ -17,7 +17,8 @@ import {
   requireNationalEntries,
   requireNationalFlows,
 } from "../src/lib";
-import type { NationalEntriesPack, NationalFlowsPack } from "../src/types";
+import { nationalEntriesFromPack } from "../src/lib/nationalFlows";
+import type { NationalEntries, NationalEntriesPack, NationalFlowsPack } from "../src/types";
 import { nationalFlowsPair } from "./fixture";
 
 // 5 sections; class rows in FLOW_CLASSES order (G D C S Z T K plain).
@@ -126,7 +127,7 @@ describe("national flows", () => {
 /* Synthetic entries for the 5-section pack above: by_class[c][s] holds
    byClass[c][s] sorted ticks (0.1 min) spread over the day, so at 24:00 the
    counts are the pack's. */
-const syntheticEntries = (): NationalEntriesPack => ({
+const syntheticPack = (): NationalEntriesPack => ({
   fmt: DATA_FMT,
   n_sec: 5,
   trains: 12,
@@ -137,17 +138,18 @@ const syntheticEntries = (): NationalEntriesPack => ({
     ),
   ),
 });
+const syntheticEntries = (): NationalEntries => nationalEntriesFromPack(syntheticPack());
 
 describe("national flows by minute (A+B)", () => {
   test("upper bound: an entry counts from its own tick on", () => {
     // one section, class G: ticks 0, 0.5 min, 10:00, 10:00.1, 23:59.9
-    const ne: NationalEntriesPack = {
+    const ne = nationalEntriesFromPack({
       fmt: DATA_FMT,
       n_sec: 1,
       trains: 5,
       ticks_per_min: 10,
       by_class: [[[0, 5, 6000, 6001, 14399]], [[]], [[]], [[]], [[]], [[]], [[]], [[]]],
-    };
+    });
     const at = (m: number) => nationalCountsAt(ne, [], m)[0];
     expect(at(0)).toBe(1);
     expect(at(0.4)).toBe(1);
@@ -177,7 +179,7 @@ describe("national flows by minute (A+B)", () => {
   test("the entries file check: fmt, n_sec and section-parallel class rows", () => {
     const ne = syntheticEntries();
     expect(() => requireNationalEntries(ne, 5, "e")).not.toThrow();
-    const err = (d: NationalEntriesPack, n: number) => {
+    const err = (d: NationalEntries, n: number) => {
       try {
         requireNationalEntries(d, n, "e");
       } catch (e) {
@@ -192,8 +194,8 @@ describe("national flows by minute (A+B)", () => {
       expect(err({ ...ne, n_sec: 6 }, 6)).toBe("FmtError");
       expect(err({ ...ne, fmt: DATA_FMT + 1 }, 5)).toBe("FmtError");
       expect(err({ ...ne, ticks_per_min: 0 }, 5)).toBe("FmtError");
-      expect(err({ ...ne, by_class: ne.by_class.slice(0, 7) }, 5)).toBe("FmtError");
-      expect(err({ ...ne, by_class: [...ne.by_class.slice(0, 7), [[], []]] }, 5)).toBe("FmtError");
+      expect(err({ ...ne, off: ne.off.slice(0, 7) }, 5)).toBe("FmtError");
+      expect(err({ ...ne, off: [...ne.off.slice(0, 7), new Uint32Array(3)] }, 5)).toBe("FmtError");
     } finally {
       console.error = quiet;
     }
@@ -201,7 +203,7 @@ describe("national flows by minute (A+B)", () => {
 
   const pair = nationalFlowsPair();
   const F: NationalFlowsPack = pair.flows;
-  const E: NationalEntriesPack = pair.entries;
+  const E: NationalEntries = nationalEntriesFromPack(pair.entries as NationalEntriesPack);
   // Expected per source, counted independently (a linear scan of every tick).
   const EXPECT =
     pair.source === "full"
