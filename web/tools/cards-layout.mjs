@@ -14,7 +14,15 @@ const { url, close } = await resolveBase(pos[0] || "dist");
 // measured), and every wait is on a concrete condition, not a fixed sleep.
 const newBrowser = () =>
   launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const until = (pg, fn, timeout = 30000) => pg.waitForFunction(fn, { timeout, polling: 100 });
+const until = (pg, fn, timeout = 60000) => pg.waitForFunction(fn, { timeout, polling: 100 });
+// The full data's map, not a starter's (its loading note is up until the full
+// data is in): drawing it can freeze the page for 30 s in software GL on CI.
+const fullMap = (pg) =>
+  until(
+    pg,
+    "window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading && !document.querySelector('.map-loading')",
+    60000,
+  );
 const fails = [];
 const click = (pg, sel) =>
   pg.evaluate((s) => {
@@ -40,9 +48,7 @@ const runCase = async ([w, h, expanded]) => {
   });
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0" });
-  await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", {
-    timeout: 60000,
-  });
+  await fullMap(pg);
   lg("loaded");
   await until(pg, "window.__deckStats && window.__deckStats.settled", 60000);
   lg("settled");
@@ -161,9 +167,7 @@ for (const [w, h] of part === "cards"
   });
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0" });
-  await pg.waitForFunction("window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading", {
-    timeout: 60000,
-  });
+  await fullMap(pg);
   await wait(pg, "document.querySelector('.tl-expand-wrap')", "expand pill on load");
   for (const national of [false, true]) {
     if (national) {

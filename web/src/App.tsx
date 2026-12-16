@@ -27,7 +27,7 @@ import ActiveFilterBar from "./components/ActiveFilterBar";
 import { MapCardSlot, cardBand } from "./components/MapCards";
 import { IsolationChip, TimelineExpandButton } from "./components/MapOverlays";
 import { LoadingIcon } from "./components/LoadingIcon";
-import { mapWaitNote, timelineWaiting } from "./lib/loading";
+import { mapWaitNote, timelineWaiting, trainsLoadError } from "./lib/loading";
 import type { CityPointVM } from "./types";
 import { useNationalTable } from "./hooks/useNationalTable";
 import { track, tracked } from "./lib/analytics";
@@ -82,6 +82,11 @@ export default function App() {
     loadError,
     outTablesReady,
     inTablesReady,
+    outTablesFailed,
+    inTablesFailed,
+    lengthsReady,
+    lengthsFailed,
+    retryTables,
     dataRev,
     inMapLoading,
     schedulesData,
@@ -310,6 +315,9 @@ export default function App() {
     timelineOpen,
     isolated: isolatedTrainCode !== null,
     outTablesReady,
+    lengthsReady,
+    outTablesFailed,
+    lengthsFailed,
     natFlowsOn,
     nationalFlowsLoaded: nationalFlows !== null,
     nationalFlowsFailed,
@@ -409,8 +417,8 @@ export default function App() {
           showInfra={showInfra}
           distUnit={distUnit}
           panelDest={panelCity}
-          loadError={loadError ?? natLoadError}
-          onRetry={loadError ? undefined : retryNatLoad}
+          loadError={loadError ?? natLoadError ?? trainsLoadError(wait)}
+          onRetry={loadError ? undefined : natLoadError ? retryNatLoad : retryTables}
           inLoading={direction === "in" && inMapLoading && !national}
           national={national}
           nationalTrains={nationalTrains}
@@ -531,6 +539,8 @@ export default function App() {
         dispatch={dispatchFilters}
         outTablesReady={outTablesReady}
         inTablesReady={inTablesReady}
+        tablesFailed={direction === "out" ? outTablesFailed : inTablesFailed}
+        onRetryTables={retryTables}
         atlas={atlas}
         onSelectOrigin={selectOrigin}
         onClearFilter={() => {

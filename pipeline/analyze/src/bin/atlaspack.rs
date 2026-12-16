@@ -127,9 +127,6 @@
 //! - atlas-v2-lengths.json: the station throats `throats` and the track
 //!   lengths `sec_cum` / `thr_cum` (see the geometry facts below), which only
 //!   the animation reads, so they load behind first paint with the tables.
-//! - atlas-v2-out-tables.safetensors / atlas-v2-in-tables.safetensors: the
-//!   two tables files as integer columns (`crfm_pack::columns`, docs/PACK_FORMAT.md), asserted to decode back to
-//!   the JSON exactly. The client loads these; the JSON stays for the tools.
 //! - atlas-v2-out-map.bin / atlas-v2-in-map.bin: the two map files as
 //!   compact integer streams (`crfm_pack::flows`, docs/PACK_FORMAT.md "Flow
 //!   maps"), asserted to decode back to the JSON text exactly. The client
@@ -137,7 +134,15 @@
 //! - atlas-v2-shared.safetensors: the shared file with its polylines as
 //!   compact streams (`crfm_pack::geomcodec`, `crfm-geom-1`), refused unless
 //!   it decodes back to the JSON text. The client loads it; the JSON stays.
-//! - atlas-v2-schedules.json
+//! - atlas-v2-out-tables-2.safetensors / atlas-v2-in-tables-2.safetensors:
+//!   the two tables files coded for the wire (layout `crfm-tables-2`,
+//!   `crfm_pack::tables`, docs/PACK_FORMAT.md), read against the timetable;
+//!   asserted to decode back to the JSON exactly. The client loads these;
+//!   the JSON stays for the tools.
+//! - atlas-v2-schedules.json, and atlas-v2-timetable.bin: the same timetable
+//!   coded for the wire (layout `crfm-timetable-1`, `crfm_pack::timetable`),
+//!   read against shared's train table; asserted to decode back to the JSON
+//!   exactly. The client loads the .bin; the JSON stays for the tools.
 //! - atlas-v2-national.json (P3.1; only when the v1 input has `national`)
 //! - atlas-v2-national-trains.json (P2.2 data source; only when the v1 input
 //!   has `national_trains`)
@@ -249,12 +254,12 @@ use analyze_rs::entries;
 use analyze_rs::polyline::{decode_ints, encode_ints};
 use anyhow::{Context, Result};
 use clap::Parser;
-use crfm_pack::columns;
 use crfm_pack::facts;
 use crfm_pack::flows;
 use crfm_pack::geomcodec;
 use crfm_pack::pack::{write_with_br, DATA_FMT};
 use crfm_pack::provenance;
+use crfm_pack::{tables, timetable};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
@@ -1377,24 +1382,49 @@ fn main() -> Result<()> {
         by_name.push(("atlas-v2-national-entries.json", packed));
     }
 
-    // safetensors twins of the two tables files: what the client loads (columns.rs).
+    // The wire files the client loads: the timetable, and the tables read
+    // against it. Each must decode back to its JSON exactly.
+    let get_file = |n: &str| {
+        by_name
+            .iter()
+            .find(|(name, _)| *name == n)
+            .map(|(_, v)| v)
+            .with_context(|| format!("{n} was not built"))
+    };
+    let shared_v = get_file("atlas-v2-shared.json")?;
+    let sched_v = get_file("atlas-v2-schedules.json")?;
     let mut items: Vec<(&str, Vec<u8>)> = Vec::new();
-    for (name, val) in &by_name {
-        let twin = match *name {
-            "atlas-v2-out-tables.json" => Some(("atlas-v2-out-tables.safetensors", "out-tables")),
-            "atlas-v2-in-tables.json" => Some(("atlas-v2-in-tables.safetensors", "in-tables")),
-            _ => None,
-        };
-        if let Some((tn, pack)) = twin {
-            let b = columns::encode_tables(val, pack);
-            assert!(
-                columns::decode_tables(&b).as_ref() == Ok(val),
-                "{tn}: does not decode back to {name}"
-            );
-            items.push((tn, b));
-        }
+    let tt = timetable::encode_timetable(sched_v, shared_v)
+        .map_err(anyhow::Error::msg)
+        .context("atlas-v2-timetable.bin")?;
+    anyhow::ensure!(
+        timetable::decode_timetable(&tt, shared_v).as_ref() == Ok(sched_v),
+        "atlas-v2-timetable.bin: does not decode back to atlas-v2-schedules.json"
+    );
+    items.push(("atlas-v2-timetable.bin", tt));
+    for (name, wire, pack) in [
+        (
+            "atlas-v2-out-tables.json",
+            "atlas-v2-out-tables-2.safetensors",
+            "out-tables",
+        ),
+        (
+            "atlas-v2-in-tables.json",
+            "atlas-v2-in-tables-2.safetensors",
+            "in-tables",
+        ),
+    ] {
+        let val = get_file(name)?;
+        let b = tables::encode_tables(val, pack, sched_v)
+            .map_err(anyhow::Error::msg)
+            .with_context(|| wire.to_string())?;
+        anyhow::ensure!(
+            tables::decode_tables(&b, sched_v).as_ref() == Ok(val),
+            "{wire}: does not decode back to {name}"
+        );
+        items.push((wire, b));
     }
-    println!("safetensors tables: PASS (both decode back to their JSON exactly)");
+    println!("wire files: PASS (the timetable and both tables decode back to their JSON exactly)");
     // Compact twins of the two map files: what the client loads (flows.rs).
     for (name, val) in &by_name {
         let twin = match *name {

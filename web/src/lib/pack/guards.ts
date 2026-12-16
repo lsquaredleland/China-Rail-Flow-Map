@@ -149,12 +149,12 @@ function requireTables(t: Columns, pack: "out-tables" | "in-tables", url: string
   if (!ok) fail(url, "column lengths do not match their offsets");
 }
 
-/** Throw a FmtError unless `t` is an atlas-v2-out-tables.safetensors. */
+/** Throw a FmtError unless `t` holds the out tables' columns. */
 export function requireOutTables(t: Columns, url: string): void {
   requireTables(t, "out-tables", url);
 }
 
-/** Throw a FmtError unless `t` is an atlas-v2-in-tables.safetensors. */
+/** Throw a FmtError unless `t` holds the in tables' columns. */
 export function requireInTables(t: Columns, url: string): void {
   requireTables(t, "in-tables", url);
 }

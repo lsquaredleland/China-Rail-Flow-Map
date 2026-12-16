@@ -330,9 +330,7 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
             RELOAD_NOTICE
           ) : loadError ? (
             <span>
-              {loadError.startsWith("The national")
-                ? loadError
-                : "The timetable data could not be loaded (" + loadError + ")."}
+              {loadError.startsWith("The ") ? loadError : "The timetable data could not be loaded (" + loadError + ")."}
               {onRetry && (
                 <button
                   type="button"

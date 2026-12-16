@@ -10,7 +10,7 @@
 | T1 Manifest + pack id | ❌ | |
 | T2 Facts out of the client (ferry flag, class table, romanised names, section lengths, `pStart`, `boardAbs`, `firstVisit`) | ◐ | done: the national trains file (#16, PR #43); the class bucket per train (`train_table[].ci`, #158); the ferry corridor and its water legs (shared `ferry`), the track lengths per point (shared `sec_cum` / `thr_cum`, national trains `extra_cum`, the octi asset's own), a distance for every table row (map `crow_km` / `in_crow_km`) (2026-12-13, `docs/PACK_FORMAT.md`). Open: romanised names, `pStart`, `boardAbs`, `firstVisit` |
 | T3 Client consumes T2 | ❌ | waits on T2 |
-| T4 Binary columnar container | ◐ | tables as safetensors columns (PR #140, `docs/PACK_FORMAT.md`); the flow maps as `crfm-flows-1` streams (2026-12-16, `docs/PACK_FORMAT.md` "Flow maps"); geometry still JSON |
+| T4 Binary columnar container | ◐ | the tables as safetensors columns (PR #140), coded smaller with the timetable (`crfm-tables-2`, `crfm-timetable-1`, 2026-12-16, `docs/PACK_FORMAT.md`, "Phase 2 order" below); the flow maps as `crfm-flows-1` streams and the shared geometry as `crfm-geom-1` (2026-12-16) |
 | T5 New timetable ingest | ✅ | the 11k train export, on fmt 6 (2026-10-25) |
 | T6 Optional later | ❌ | |
 
@@ -27,6 +27,57 @@ Every number is tagged **[measured]** (this audit, bun 1.4.4 / node 22 on an M4 
 since committed as `web/tools/bench/` by T0, `bun run bench`) or **[estimate]** (with the arithmetic shown). Pack = the fmt 6 pack committed at the
 time (the 12306 pack: 7,157 trains, 102 origins, 7,922 sections; the 11k export pack replaced it
 on 2026-10-25).
+
+## Phase 2 order (2026-12-16)
+
+Phase 2 now fetches the timetable and the tables coded for the wire
+(`docs/PACK_FORMAT.md`) and then the track lengths (owner's order,
+`docs/DECISIONS.md`). Sizes, brotli bytes:
+
+| File | Before | After |
+|---|---:|---:|
+| timetable (`atlas-v2-schedules.json` -> `atlas-v2-timetable.bin`) | 625,353 | 178,717 |
+| out tables (`-tables.safetensors` -> `-tables-2.safetensors`) | 1,672,118 | 785,037 |
+| in tables | 1,840,466 | 810,057 |
+
+Cold load, Slow 4G (562 ms, 1.44 Mbit/s) and CPU 4x, 390 px phone viewport,
+median of 3 runs **[measured]**, times from the first request:
+
+| Order | Departures table | Animation ready |
+|---|---:|---:|
+| main (schedules, out tables and lengths at once; the table waits for all three) | 27.5 s | 27.5 s |
+| one after the other (timetable, then tables, then lengths) | 16.2 s | 22.7 s |
+| all three at once | 19.9 s | 20.0 s |
+| **shipped**: timetable and tables at once, lengths once the tables merge | **15.7 s** | **22.2 s** |
+
+The shipped order gives the table first, as the owner asked, and saves the
+round trip a strict order spends between the timetable and the tables.
+`cold.mjs` (5 runs) on the shipped build: first paint 2,084 ms, live map
+9,649 ms (main 2,008 / 9,631), 3,608 KB in all (main 4,907); the timetable
+finishes at 12.1 s, the out tables at 15.4 s (main 27.2 s), the lengths at
+22.1 s.
+
+Decode, Chrome, CPU 4x, median of 3 page loads **[measured]**: timetable
+72 ms, out tables 134 ms, in tables 161 ms (each its own task; the
+schedules' `JSON.parse` it replaces took 26 ms, the old tables files
+needed none). The longest task after the map is live: 166 ms (main
+191 ms). Node 22 (V8), not throttled: 33 / 74 / 70 ms.
+
+Memory (`web/tools/perf/memory.mjs`, 2 runs each, MB, JS heap + array
+buffers) **[measured]**:
+
+| Scenario | Peak, main | Peak, now | Settled, main | Settled, now |
+|---|---:|---:|---:|---:|
+| out (北京) | 99.5 to 111.9 | 100.1 to 127.9 | 86.0 | 88.7 to 89.4 |
+| in | 101.3 to 122.4 | 126.8 to 126.9 | 79.0 | 87.3 |
+| flip | 146.3 to 151.6 | 149.0 to 149.6 | 118.6 | 121.1 |
+| hop (20 origins) | 270.5 to 325.1 | 310.2 to 330.8 | 102.3 | 102.7 |
+| national | 198.0 to 199.3 | 185.8 to 194.5 | 123.3 to 124.9 | 123.8 to 123.9 |
+
+`decodeTables` returns the same typed-array columns as before, so the
+tables' settled memory is the same; what grows is the decode's transient
+work and, inbound, the timetable, which an inbound session now loads (the
+in tables are read against it).
 
 ---
 

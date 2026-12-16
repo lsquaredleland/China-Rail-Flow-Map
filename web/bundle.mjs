@@ -12,12 +12,13 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 // `immutable`, and the name -> hashed-path map is baked into the bundle
 // (index.html is the revalidated entry point that carries it). Source
 // names stay unchanged for the pipeline scripts.
-// The JSON tables, flow maps and shared file stay in public/assets for the
-// tests and pipeline tools (and the octi asset's sha pin); the client loads
-// their .safetensors / .bin twins, so they are not deployed.
+// The JSON tables, timetable, flow maps and shared file stay in public/assets
+// for the tests and pipeline tools (and the octi asset's sha pin); the client
+// loads their .safetensors / .bin twins, so they are not deployed.
 const TOOLS_ONLY = new Set([
   "atlas-v2-out-tables.json.br",
   "atlas-v2-in-tables.json.br",
+  "atlas-v2-schedules.json.br",
   "atlas-v2-out-map.json.br",
   "atlas-v2-in-map.json.br",
   "atlas-v2-shared.json.br",

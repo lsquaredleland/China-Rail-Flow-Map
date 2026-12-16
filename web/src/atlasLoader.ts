@@ -17,8 +17,12 @@ import type {
 import {
   applyLengths,
   copyFields,
+  decodeTables,
+  decodeTimetable,
   expandInColumns,
   expandOutColumns,
+  isSafetensors,
+  isTimetable,
   prepAtlas,
   prepOutline,
   requireInTables,
@@ -40,10 +44,10 @@ import {
   NATIONAL_TRAINS_URL,
   OUTLINE_URL,
   OUT_TABLES_URL,
-  SCHEDULES_URL,
+  TIMETABLE_URL,
   fetchData,
   fetchInMap,
-  fetchColumns,
+  fetchBytes,
   fetchLengths,
   fetchOutMap,
   fetchShared,
@@ -63,6 +67,13 @@ export interface AtlasState {
   loadError: string | null;
   outTablesReady: boolean;
   inTablesReady: boolean;
+  /** The timetable or a direction's tables failed to load: the table and
+      the animation say so with Retry (retryTables) instead of waiting. */
+  outTablesFailed: boolean;
+  inTablesFailed: boolean;
+  /** The track lengths are merged: the timeline and the animation can be built. */
+  lengthsReady: boolean;
+  lengthsFailed: boolean;
   inMapLoading: boolean;
   schedulesData: SchedulesData | null;
   // National per-section flows (P3.2): only national mode asks for them.
@@ -96,6 +107,10 @@ export const INITIAL_ATLAS_STATE: AtlasState = {
   loadError: null,
   outTablesReady: false,
   inTablesReady: false,
+  outTablesFailed: false,
+  inTablesFailed: false,
+  lengthsReady: false,
+  lengthsFailed: false,
   inMapLoading: false,
   schedulesData: null,
   nationalFlows: null,
@@ -166,38 +181,51 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   // waits, and merges when the full atlas replaces it (mergeEarly).
   let full: DecodedAtlas | null = null;
   const atlas = () => full;
-  // The schedules time the tables and the national table, both keyed by the
-  // full train table: they are handed out only once the full atlas is in.
-  let schedPending: SchedulesData | null = null;
-  const publishSchedules = (d: SchedulesData) => {
-    if (full) set({ schedulesData: d });
-    else schedPending = d;
-  };
+  // Resolves with the full atlas once phase 1 has built it. The timetable is
+  // decoded against its train table (a starter's holds placeholders), so
+  // nothing timed by it is handed out before the full atlas is in.
+  let resolveAtlas: (at: DecodedAtlas) => void = () => {};
+  const atlasReady = new Promise<DecodedAtlas>((r) => (resolveAtlas = r));
   // dataRev moves on a file's first merge only: a re-apply merges the same data.
   const rev = (merged: boolean) => (merged ? state.dataRev : state.dataRev + 1);
 
-  // The schedules asset (O16): not part of first paint. It is fetched once, in
-  // parallel with the out tables, which wait for it so every timeline is
-  // built with station-level stops (null if it failed to load); an opened
-  // schedule modal also requests it.
-  let schedulesPromise: Promise<SchedulesData | null> | null = null;
+  // Phase 2 (owner, 2026-12-16; docs/DECISIONS.md): the timetable first,
+  // then the tables (read against it), then the track lengths. The
+  // timetable and tables requests overlap; the lengths go out once the
+  // tables are merged (measured against strictly one after the other and
+  // all three at once: docs/THIN_CLIENT.md "Phase 2 order"). The departures
+  // table is usable once the timetable and the tables are in; the timeline
+  // and the animation wait for the lengths too.
+
+  // The timetable (atlas-v2-timetable.bin): fetched once, decoded against
+  // the train table; the tables need it, and so do the national trains,
+  // the national table and an opened schedule modal. A failed fetch or
+  // decode is retried by the next load that needs it.
+  let timetablePromise: Promise<SchedulesData> | null = null;
   let schedData: SchedulesData | null = null;
-  const loadSchedules = () => {
-    if (!schedulesPromise) {
-      // Pack boundary: the schedules file has no fmt header to guard on; its readers check what they use.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      schedulesPromise = (fetchData(SCHEDULES_URL) as Promise<SchedulesData>).catch((err) => {
-        console.warn("Failed to load national schedules asset:", err);
-        return null;
+  const loadTimetable = (): Promise<SchedulesData> => {
+    if (!timetablePromise) {
+      // Decoded against the atlas's train table, once the atlas is built.
+      timetablePromise = Promise.all([fetchBytes(TIMETABLE_URL, isTimetable), atlasReady]).then(([u8, at]) =>
+        decodeTimetable(u8, at.data.train_table, at.data.station_table.length, TIMETABLE_URL),
+      );
+      timetablePromise.catch(() => {
+        timetablePromise = null;
       });
     }
-    return schedulesPromise;
+    return timetablePromise;
   };
+  /** The timetable, or null when it failed to load (logged; the next call retries). */
+  const loadSchedules = (): Promise<SchedulesData | null> =>
+    loadTimetable().catch((err: unknown) => {
+      console.warn("Failed to load the timetable:", err);
+      return null;
+    });
 
   // The throats and track lengths (lengths file): not part of first paint. Every
-  // reader of them (the out timeline, the national trains) loads them with
-  // its own file and merges them first, so no timeline is built without
-  // them. A failed fetch is retried by the next load that needs them.
+  // reader of them (the out timeline, the national trains) merges them before
+  // it builds a timeline, so no timeline is built without them. A failed
+  // fetch is retried by the next load that needs them.
   let lengthsPromise: Promise<LengthsData> | null = null;
   let lengthsData: LengthsData | null = null;
   const loadLengths = () => {
@@ -216,42 +244,76 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     if (lengthsData) applyLengths(at, lengthsData);
   };
 
+  /** A tables file read against the timetable (asked for first; the two overlap). */
+  const loadTables = (url: string, pack: "out-tables" | "in-tables") => {
+    const timetable = loadTimetable();
+    return Promise.all([fetchBytes(url, isSafetensors), timetable]).then(([u8, sched]) => {
+      const cols = decodeTables(u8, pack, sched.schedules, url);
+      schedData = sched;
+      set({ schedulesData: sched });
+      return cols;
+    });
+  };
+
   /* ---------- staged loads (phases 2 and 3) ---------- */
+  // The origin view's lengths: asked for once the out tables are merged.
+  const lengths = createResource<LengthsData, DecodedAtlas>({
+    fetch: loadLengths,
+    context: atlas,
+    check: (_d, at) => fitLengths(at),
+    onApply: (_d, at) => {
+      mergeLengths(at);
+      set({ lengthsReady: true, lengthsFailed: false, dataRev: rev(state.lengthsReady) });
+    },
+    onStart: () => set({ lengthsFailed: false }),
+    onLoaded: () => clearError(LENGTHS_URL),
+    onError: (err) => {
+      failOnFmt(err);
+      set({ lengthsFailed: true });
+    },
+    onCheckFail: (err) => failLoad(err.message),
+  });
   const outTables = createResource<OutTablesData, DecodedAtlas>({
     fetch: () =>
-      Promise.all([fetchColumns(OUT_TABLES_URL), loadSchedules(), loadLengths()]).then(([d, sched]) => {
+      loadTables(OUT_TABLES_URL, "out-tables").then((d) => {
         requireOutTables(d, OUT_TABLES_URL);
-        schedData = sched;
-        if (sched) publishSchedules(sched);
         return expandOutColumns(d);
       }),
     context: atlas,
-    check: (_d, at) => fitLengths(at),
     onApply: (d, at) => {
-      mergeLengths(at);
       if (schedData) at.schedules = schedData.schedules;
       // copyFields keeps the tables' per-origin fields lazy (decode.ts).
       for (let i = 0; i < d.origins.length; i++) copyFields(at.data.origins[i], d.origins[i]);
-      set({ outTablesReady: true, dataRev: rev(state.outTablesReady) });
+      set({ outTablesReady: true, outTablesFailed: false, dataRev: rev(state.outTablesReady) });
+      // The lengths last: only the timeline and the animation read them.
+      lengths.ensure();
     },
+    onStart: () => set({ outTablesFailed: false }),
     onLoaded: () => clearError(OUT_TABLES_URL),
-    // A failed fetch leaves the table on its loading note, as on main.
-    onError: failOnFmt,
+    // A failed load (the timetable or the tables) shows an error with Retry.
+    onError: (err) => {
+      failOnFmt(err);
+      set({ outTablesFailed: true });
+    },
     onCheckFail: (err) => failLoad(err.message),
   });
   const inTables = createResource<InTablesData, DecodedAtlas>({
     fetch: () =>
-      fetchColumns(IN_TABLES_URL).then((d) => {
+      loadTables(IN_TABLES_URL, "in-tables").then((d) => {
         requireInTables(d, IN_TABLES_URL);
         return expandInColumns(d);
       }),
     context: atlas,
     onApply: (d, at) => {
       for (let i = 0; i < d.origins.length; i++) copyFields(at.data.origins[i], d.origins[i]);
-      set({ inTablesReady: true, dataRev: rev(state.inTablesReady) });
+      set({ inTablesReady: true, inTablesFailed: false, dataRev: rev(state.inTablesReady) });
     },
+    onStart: () => set({ inTablesFailed: false }),
     onLoaded: () => clearError(IN_TABLES_URL),
-    onError: failOnFmt,
+    onError: (err) => {
+      failOnFmt(err);
+      set({ inTablesFailed: true });
+    },
   });
   // Phase 3 for inbound: the map file first (paint), and only once it
   // has landed do its tables follow behind it, as in phases 1–2.
@@ -340,8 +402,8 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
         ([raw, sched, geom]) => {
           requirePackHeader<NationalTrainsPack>(raw, NATIONAL_TRAINS_URL);
           const d = geom.trains(raw);
-          if (!sched) throw new Error(SCHEDULES_URL + ": not loaded");
-          publishSchedules(sched);
+          if (!sched) throw new Error(TIMETABLE_URL + ": not loaded");
+          set({ schedulesData: sched });
           return { trains: d, schedules: sched.schedules };
         },
       ),
@@ -359,7 +421,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     },
     onApply: (d, at) => {
       mergeLengths(at);
-      set({ nationalTrains: d });
+      set({ nationalTrains: d, lengthsReady: true, lengthsFailed: false });
     },
     onStart: () => set({ nationalTrainsFailed: false }),
     onLoaded: () => clearError(NATIONAL_TRAINS_URL),
@@ -382,6 +444,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     if (early) inMap.set(early);
     inMap.apply();
     outTables.apply();
+    lengths.apply();
     inTables.apply();
     nationalFlows.apply();
     nationalEntries.apply();
@@ -452,10 +515,10 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
         .then(([files, early, geom]) => {
           if (cancelled) return;
           full = buildAtlas(files, geom);
+          resolveAtlas(full);
           // Any staged file that beat the atlas (or arrived while the
           // starter was up) merges in now, before anything draws it.
           mergeEarly(early);
-          if (schedPending) set({ schedulesData: schedPending });
           show(full, { fullPending: false, fullFailed: false });
           restartFull = null;
           // Phase 2: the active direction's tables go out immediately
@@ -509,10 +572,16 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     ensureSchedules: (live: () => boolean = () => true) => {
       // Fire and forget: loadSchedules never rejects (a failed fetch resolves null).
       void loadSchedules().then((d) => {
-        if (live() && d) publishSchedules(d);
+        if (live() && d) set({ schedulesData: d });
       });
     },
     ensureOutTables: outTables.ensure,
+    /** Load again what failed of the timetable, the tables and the lengths. */
+    retryTables: () => {
+      if (state.outTablesFailed) outTables.ensure();
+      if (state.inTablesFailed) inTables.ensure();
+      if (state.lengthsFailed) lengths.ensure();
+    },
     ensureInMap,
     ensureNationalFlows: nationalFlows.ensure,
     ensureNationalEntries: nationalEntries.ensure,

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { join } from "node:path";
 import {
-  readSafetensors,
+  decodeTables,
   requireInMap,
   requireInTables,
   requireLengths,
@@ -16,10 +16,17 @@ import {
   requireShared,
 } from "../src/lib";
 import type { Columns } from "../src/lib";
+import type { SchedulesData } from "../src/types";
 import { ASSETS, loadJson, pack } from "./fixture";
 
+const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
 const cols = (name: string) =>
-  readSafetensors(new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br")))));
+  decodeTables(
+    new Uint8Array(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br")))),
+    name.includes("-out-") ? "out-tables" : "in-tables",
+    schedules,
+    name,
+  );
 
 /** `f()` throws a FmtError whose message matches `re`. */
 function fmtError(f: () => void, re: RegExp) {
@@ -47,8 +54,8 @@ describe("pack guards", () => {
     expect(() => requireInMap(loadJson("atlas-v2-in-map.json"), "in-map")).not.toThrow();
     expect(() => requireLengths(p.lengths, "lengths")).not.toThrow();
     expect(() => requireLengthsFit(p.lengths, p.shared.sections.length, "lengths")).not.toThrow();
-    expect(() => requireOutTables(cols("atlas-v2-out-tables.safetensors"), "out")).not.toThrow();
-    expect(() => requireInTables(cols("atlas-v2-in-tables.safetensors"), "in")).not.toThrow();
+    expect(() => requireOutTables(cols("atlas-v2-out-tables-2.safetensors"), "out")).not.toThrow();
+    expect(() => requireInTables(cols("atlas-v2-in-tables-2.safetensors"), "in")).not.toThrow();
     expect(() => requirePackHeader(p.tablesRaw, "tables")).not.toThrow();
   });
 
@@ -95,8 +102,8 @@ describe("pack guards", () => {
   });
 
   test("tables: reject the other direction, a missing column and a short column", () => {
-    const out = cols("atlas-v2-out-tables.safetensors");
-    const inn = cols("atlas-v2-in-tables.safetensors");
+    const out = cols("atlas-v2-out-tables-2.safetensors");
+    const inn = cols("atlas-v2-in-tables-2.safetensors");
     fmtError(() => requireOutTables(inn, "x"), /expected out-tables, got in-tables/);
     fmtError(() => requireInTables(out, "x"), /expected in-tables, got out-tables/);
     fmtError(() => requireOutTables({ ...out, fmt: 5 }, "x"), /unsupported data format 5/);

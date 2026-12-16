@@ -6,7 +6,8 @@
 //! only the pack, never the builder's code:
 //! - `pack_pass`: loads the files once, runs the checks below in order and
 //!   collects the counters.
-//! - `tables`: formats, safetensors and flow maps equal to their JSON, city points, train
+//! - `tables`: formats, the files the client loads (timetable, tables,
+//!   flow maps, shared geometry) equal to their JSON, city points, train
 //!   classes, flow-row class sums, `shared.about`.
 //! - `paths`: per-row path continuity outside chord legs, and call cutoffs.
 //! - `schedules`: schedules against the table rows, and the station stops

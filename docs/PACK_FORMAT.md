@@ -1,23 +1,118 @@
-# Pack format: the per-train tables files, the flow maps and the geometry facts
+# Pack format: the timetable and tables files, the flow maps and the geometry
 
-**Status:** current. Layout `crfm-tables-1` on pack `fmt` 6; the client has loaded the tables from these files since PR #140.
+**Status:** current. Layouts `crfm-timetable-1` and `crfm-tables-2` on pack
+`fmt` 6 (2026-12-16); they replace `crfm-tables-1` (the client loaded the
+tables as plain safetensors columns from PR #140 until then).
 
-`atlas-v2-out-tables.safetensors` and `atlas-v2-in-tables.safetensors` are what
-the client loads for the departures / arrivals tables and the train animation.
-They hold exactly the content of `atlas-v2-out-tables.json` /
-`atlas-v2-in-tables.json` (`atlaspack` and `audit` both assert this), stored as
-integer columns so the browser can use them without parsing or building
-objects.
+The client loads three files coded for the wire instead of their JSON twins:
 
-- Writer: `pipeline/pack/src/columns.rs` (`encode_tables`; `decode_tables`
-  rebuilds the JSON).
-- Reader: `web/src/lib/decode.ts` (`readSafetensors`, `expandOutColumns`,
-  `expandInColumns`).
+| File | Layout | Holds exactly | Read against |
+|---|---|---|---|
+| `atlas-v2-timetable.bin` | `crfm-timetable-1` | `atlas-v2-schedules.json` | shared `train_table` |
+| `atlas-v2-out-tables-2.safetensors` | `crfm-tables-2` | `atlas-v2-out-tables.json` | the timetable |
+| `atlas-v2-in-tables-2.safetensors` | `crfm-tables-2` | `atlas-v2-in-tables.json` | the timetable |
+
+Every value is kept: `atlaspack` refuses to write a file that does not decode
+back to its JSON, and `audit` checks the committed files the same way. The
+JSON files stay in `web/public/assets` for the tests and the tools and are
+not deployed (`TOOLS_ONLY` in `web/bundle.mjs`). The client loads the
+timetable first, then the tables, then the track lengths
+(`docs/DECISIONS.md`, 2026-12-16).
+
+- Writers and reference readers: `pipeline/pack/src/timetable.rs`,
+  `pipeline/pack/src/tables.rs` (`encode_*` / `decode_*`; the readers
+  return the JSON value).
+- Client readers: `web/src/lib/pack/timetable.ts` (returns the schedules),
+  `web/src/lib/pack/tables.ts` (returns the layout 1 columns below, which
+  `expandOutColumns` / `expandInColumns` in `web/src/lib/decode.ts` read).
 - What the values *mean* (signed section ids, throats, chord legs, stop
   positions): the header comment of `pipeline/analyze/src/bin/atlaspack.rs`.
   This page covers how they are stored.
 
-## Container
+## Timetable (`atlas-v2-timetable.bin`, `crfm-timetable-1`)
+
+The JSON it holds is `{extra_stations: [], schedules}`: `schedules[t]`
+(`t` = `train_table` index) lists train `t`'s stops, each
+`[station, arr, dep, day, km, kmh]` (station index, arrival and departure
+in minutes of the day, day offset, leg km as a decimal in tenths, leg km/h).
+The writer refuses a timetable it cannot hold exactly: a non-empty
+`extra_stations`, a train with no stops, a `dep` (any stop) or `arr` (any
+stop but the first) outside `0..1440`, a km that is not a whole number of
+tenths or is written as an integer.
+
+### Bytes
+
+```
+"crfm-timetable-1"            16 ASCII bytes
+varint T                      the number of trains; must equal train_table's length
+15 times, in the stream order below:
+  varint count                values in the stream
+  varint length               bytes in the stream
+  length bytes                the values, each a varint
+```
+
+A varint is unsigned LEB128 (7 bits per byte, low first, high bit = more),
+at most 9 bytes and below 2^53. A signed value is stored zigzagged:
+`zz(x) = 2x` for `x >= 0`, `-2x - 1` for `x < 0`. The file ends exactly
+after the last stream, and every stream is read to its end.
+
+| # | Stream | One value per | Stores (all zigzagged but `sta`) |
+|---|---|---|---|
+| 0-5 | `first_sta`, `first_arr`, `first_dep`, `first_day`, `first_km`, `first_kmh` | train | the first stop's six fields, km as km x 10 |
+| 6 | `sta` | stop after the first, plus one per train | station + 1; 0 ends the train |
+| 7 | `km` | leg whose station pair was seen | km x 10 minus the remembered km x 10 |
+| 8 | `km_new` | other leg | km x 10 |
+| 9 | `run` | leg this class ran before | run minus the remembered run of this pair and class |
+| 10 | `run_pair` | leg another class ran before | run minus the remembered run of this pair |
+| 11 | `run_speed` | other leg | run minus the speed guess |
+| 12 | `dwell` | stop after the first | dwell minus the dwell guess |
+| 13 | `day` | stop after the first | day minus the day guess |
+| 14 | `kmh` | stop after the first | kmh minus the km/h guess |
+
+### Decoding
+
+Trains are coded in **code order**: by the letters of `train_table[t].code`
+(the leading `A`-`Z`, compared as UTF-16 code units), then the 1 to 9 digit
+number that follows, then `t`. A code that is not letters then 1 to 9
+digits counts as all letters with number 0. Each train's class bucket is
+`ci = train_table[t].ci` (0 to 255).
+
+All arithmetic is on integers (in JavaScript, doubles holding integers below
+2^53, where `Math.floor(a / b)` is exact). `rhu(n, d) = floor((2n + d) / 2d)`
+for `d > 0`; `mod(x) = ((x % 1440) + 1440) % 1440`. The reader keeps, across
+all trains in code order:
+
+- `km[(a, b)]`: the km x 10 of the last leg from station `a` to `b`;
+- `run[(a, b, ci)]`, `run[(a, b)]`: the run minutes of the last such leg by class `ci`, by any class;
+- `dwell[(s, ci, last)]`, `dwell[(s, last)]`: the last dwell at station `s` by class `ci`, by any class, as the train's last stop or not.
+
+For each train in code order:
+
+1. Read the first stop: `[first_sta, first_arr, first_dep, first_day, first_km / 10, first_kmh]`.
+2. Walk the legs: `a` = the previous station (the first stop's at the
+   start). Read `sta`; 0 ends the train, else `b = sta - 1` (below the
+   station count).
+   - km: if `km[(a, b)]` or else `km[(b, a)]` is set, it plus `km`, else `km_new`. Set `km[(a, b)]`.
+   - run: `run[(a, b, ci)] + run` if set, else `run[(a, b)] + run_pair` if
+     set, else `rhu(km * 6, speed * 10) + run_speed`, with
+     `speed = [188, 154, 110, 61, 103, 95, 82, 58][ci]` (100 for a `ci` past the list).
+     Set both run memories.
+3. Then, for each leg in order (now that the last stop is known; `p` = the previous stop's row, `last` = the train's last leg):
+   - `dwell = dwell[(b, ci, last)]`, else `dwell[(b, last)]`, else 0 if `last` else 2; plus `dwell`. Set both memories.
+   - `arr = mod(p.dep + run)`, `dep = mod(arr + dwell)`.
+   - `day = p.day + (arr < p.dep) + (p.dep < p.arr) + day`.
+   - `kmh = (run > 0 ? rhu(km * 6, run) : 0) + kmh`.
+   - The row is `[b, arr, dep, day, km / 10, kmh]` (km / 10 is the
+     correctly rounded double, the same as the JSON's decimal).
+
+The guesses (memories, class speed, typical dwell) are only predictions: any
+value decodes; good guesses only make the stored differences small. The
+writer also writes the leg's km and run from these same rules, so a reader
+that follows them gets every value back.
+
+## Tables (`atlas-v2-*-tables-2.safetensors`, `crfm-tables-2`)
+
+### Container
 
 A standard [safetensors](https://huggingface.co/docs/safetensors) file:
 
@@ -27,74 +122,126 @@ u64 little-endian N | N bytes of JSON header | tensors, back to back
 
 The header maps each tensor name to `{dtype, shape, data_offsets: [begin, end]}`
 (byte offsets counted from the end of the header), plus `__metadata__`:
+`{"format": "crfm-tables-2", "pack": "out-tables" | "in-tables", "fmt": "6", "doc": "docs/PACK_FORMAT.md"}`.
+Readers refuse any other `format`; `fmt` is the pack format (`DATA_FMT`).
+Each tensor's `dtype` is the narrowest of `U8`, `I8`, `U16`, `I16`, `U32`,
+`I32` that holds its values (so it can change between packs; go by
+`dtype`), little-endian. Shape is `[n]`, or `[n, 3]` for `chord_legs`. The
+header is padded with spaces to a multiple of 8 and wider tensors come
+first, so every tensor is aligned to its element size. Any safetensors
+reader opens the file (`safetensors.numpy.load_file` after `brotli -d`);
+`cargo test -p crfm-pack tables` checks ours with the reference crate.
 
-```json
-{"__metadata__": {"format": "crfm-tables-1", "pack": "out-tables", "fmt": "6", "doc": "docs/PACK_FORMAT.md"},
- "path_off": {"dtype": "U32", "shape": [11249], "data_offsets": [0, 44996]},
- "paths":    {"dtype": "I16", "shape": [854298], "data_offsets": [..., ...]},
- ...}
-```
+Lists of lists are stored as lengths (`*_len`), not offsets: list `i` is
+`values[off[i] .. off[i+1]]` with `off` the running sum of the lengths
+starting at 0.
 
-- `format` names this column layout; readers refuse any other value. Bump it
-  when you add, remove or reinterpret a tensor. `fmt` is the pack format
-  (`DATA_FMT`, the same as every JSON file).
-- `dtype` is `I16`, `I32` or `U32`, little-endian. Value tensors use the
-  narrowest of I16 / I32 that holds every value, so the type can change
-  between packs; readers must go by `dtype`. Offset tensors are always U32.
-- `shape` is `[n]`, or `[rows, width]` for a table of fixed-width rows
-  (flattened row by row).
-- Alignment: the header is padded with spaces to a multiple of 8, and all
-  4-byte tensors come before the 2-byte ones, so every tensor starts at a
-  multiple of its element size. The client relies on this to take typed
-  views (`new Int16Array(buffer, offset, length)`) without copying.
+### Tensors
 
-Any safetensors reader opens the files. In Python, `safetensors.numpy.load_file`
-(after `brotli -d`) returns one numpy array per tensor. `cargo test -p crfm-pack columns`
-checks the committed files with the reference `safetensors` crate.
+`<rows>` / `<lists>` are `deps` / `calls` in the out file, `arrs` /
+`in_calls` in the in file. `O` = origins, `R` = rows, `K` = call lists,
+`Q` = calls, `T` = trains (the timetable's length).
 
-## Offsets: how lists are stored
-
-Every list of lists is stored like Arrow's `List` type (also called CSR): one
-flat `values` tensor plus an `off` tensor with one entry more than there are
-lists. List `i` is `values[off[i] .. off[i+1]]`. For a `[rows, width]` tensor,
-the offsets count rows, not values.
-
-## Tensors
-
-`<rows>` / `<mark>` / `<lists>` are `deps` / `dep_off` / `calls` in the out
-file, and `arrs` / `arr_len` / `in_calls` in the in file.
-
-| Tensor | Shape | Meaning |
+| Tensor | Length | Meaning |
 |---|---|---|
-| `path_off`, `paths` | `[T+1]`, `[P]` | `paths[t]`, train `t`'s full path (signed section / throat ids), as offsets + values. `T` = `train_table` length; empty for trains with no row. |
-| `stop_off`, `stop_pos` | `[T+1]`, `[S]` | Out file only: `stop_pos[t]`, the path position of each stop. |
-| `chord_train` | `[C]` | The trains that have chord legs (legs without track geometry). |
-| `chord_off`, `chord_legs` | `[C+1]`, `[L, 3]` | Their legs, `[stop, s0, s1]` in full-path positions; train `chord_train[i]` owns rows `chord_off[i] .. chord_off[i+1]`. |
-| `row_off` | `[O+1]` | Origin `o`'s rows are `row_off[o] .. row_off[o+1]`. `O` = 102 origins. |
-| `<rows>` | `[R, 9]` | One dep / arr row per row index, the same 9 fields as the JSON (`RawDep` / `RawArr` in `web/src/types.ts`; column names in `web/src/lib/pack/columns.ts`). |
-| `<mark>` | `[R]` | Per row: `dep_off` (out, where the row's path starts inside its train's path) or `arr_len` (in, how long its prefix is). |
-| `list_off` | `[O+1]` | Origin `o`'s call lists are `list_off[o] .. list_off[o+1]`, one per destination (out) / source (in) city. |
-| `call_off`, `<lists>` | `[K+1]`, `[Q, 6 or 7]` | The call rows of each list, the same fields as the JSON (`RawCall` / `RawInCall`). |
+| `row_len` | `O` | rows per origin |
+| `list_len` | `O` | call lists per origin |
+| `call_len` | `K` | calls per list |
+| `deps.train`, `deps.toCity`, `deps.dur`, `deps.stops`, `deps.km` | `R` | out rows: fields 0, 4, 6, 7, 8 of `RawDep` |
+| `arrs.train`, `arrs.fromCity`, `arrs.dur`, `arrs.stops`, `arrs.km` | `R` | in rows: fields 0, 2, 6, 7, 8 of `RawArr` |
+| `calls.dep`, `calls.dayOff`, `calls.term`, `calls.secCnt` | `Q` | out calls: fields 0, 3, 4, 5 of `RawCall` |
+| `calls.k` | `Q` | out calls: the call's stop, counted in stops after the row's boarding stop |
+| `in_calls.arr`, `in_calls.dayOff`, `in_calls.started`, `in_calls.secCnt` | `Q` | in calls: fields 0, 3, 4, 6 of `RawInCall` |
+| `in_calls.ka`, `in_calls.kb` | `Q` | in calls: the arrival stop, counted from the row's arrival stop (not 0 only for a train that reaches the city twice); the boarding stop, counted back from the arrival stop |
+| `chord_train`, `chord_len`, `chord_legs` | `C`, `C`, `[L, 3]` | the JSON `chords`: train, number of legs, legs `[stop, s0, s1]` |
+| `leg_ref` | one per leg | which of its station pair's stored legs the leg is (see "Route legs") |
+| `leg_len`, `leg_secs` | `N`, sum | the stored legs, in the order first used |
+| `leg_flip` | `ceil(N / 8)` | bit `i` (byte `i / 8`, most significant bit first): stored leg `i` is written reversed |
+| `dep_off_row`, `dep_off_val` | `X`, `X` | out file only: the rows whose `dep_off` is not their boarding stop's position, and their `dep_off` |
 
-## Worked example: rebuilding one departure row
+### Rows and calls: timetable lookups
 
-For origin `o` and its `i`-th departure, in the out file:
+With `S = schedules[train]` (`n` stops, each `[station, arr, dep, ...]`):
 
-```
-r      = row_off[o] + i                      // global row index
-row    = deps[r*9 .. r*9+9]                  // [train, from, dep, to, toCity, arr, dur, stops, km]
-t      = row[0]
-off    = dep_off[r]
-path   = paths[path_off[t] + off .. path_off[t+1]]       // = JSON dep_secs[i]
-sp     = stop_pos[stop_off[t] .. stop_off[t+1]]
-stops  = sp[len(sp) - row[7] ..] each minus off           // = JSON dep_stop_pos[i]
-legs   = chord legs of t with s0 >= off, positions minus off   // = JSON dep_chord_legs[i]
-```
+- out row (`stops` = the row's stop count): boarding stop `kb = n - 1 - stops`;
+  `fromSta = S[kb].station`, `depMin = S[kb].dep`, `toSta = S[n-1].station`, `arrMin = S[n-1].arr`.
+- out call: stop `kb + calls.k` gives `arrMin = .arr`, `depMin = .dep`.
+- in row: `fromSta = S[0].station`, `depMin = S[0].dep`, `arrSta = S[stops].station`, `arrMin = S[stops].arr`.
+- in call: arrival stop `ka = stops + in_calls.ka`, boarding stop `kb = ka - in_calls.kb`;
+  `boardMin = S[kb].dep`, `boardSta = S[kb].station`, `arrMin = S[ka].arr`.
 
-The in file is the same with `arrs`, and `path = paths[path_off[t] .. path_off[t] + arr_len[r]]`
-(a prefix); its chord legs are those with `s1 <= arr_len[r]`, unshifted.
-`expandOutColumns` / `expandInColumns` do exactly this, per origin, the first
-time an origin's fields are read.
+A call's row is `calls.dep` / `in_calls.arr` within its origin's rows.
+
+### Route legs: the paths, `stop_pos`, `dep_off` and `arr_len`
+
+Each train's path is cut into legs at its stops:
+
+- out: `k` = the largest `stops` of the train's rows (0 when it has none:
+  its path is empty). Leg `i` (`0 <= i < k`) runs from stop `n - 1 - k + i`
+  to stop `n - k + i`.
+- in: one leg per row of the train, rows sorted by (`stops`, row index):
+  each leg ends at its row's arrival stop `stops` and starts where the
+  previous one ended (stop 0 for the first).
+
+Legs are read train by train (`t = 0 .. T-1`), each train's in path order,
+one `leg_ref` each. A leg from station `a` to station `b` belongs to the pair
+`(min(a, b), max(a, b))`; each pair keeps a list of stored-leg numbers. If
+`leg_ref` equals the list's length, the leg is the next stored leg not yet
+used (stored legs are numbered in the order first used) and joins the list;
+otherwise it is `list[leg_ref]`. A stored leg is written walking from the
+lower station to the higher, or reversed if its `leg_flip` bit is set
+(reversed = order reversed and every id `x` written as `!x = -x - 1`). The
+leg's entries are the stored leg in canonical order when `a <= b`, else
+reversed. The path is the train's legs back to back; every stored leg is
+used, and every `leg_ref` read.
+
+The rest are running sums of the leg lengths, per train:
+
+- `paths[t]`: the legs joined (the JSON `paths`).
+- out `stop_pos[t]`: the path position after each leg (`k` entries).
+- out `dep_off` of a row with `stops`: 0 when `stops = k`, else
+  `stop_pos[t][k - stops - 1]`; then `dep_off_row[i]` gets `dep_off_val[i]`
+  (rows numbered across all origins).
+- in `arr_len` of a row: the path position after its leg.
+
+### What the client builds (layout 1 columns)
+
+`decodeTables` returns the tables as integer columns (the layout the client
+has read since PR #140, then a file of its own, `crfm-tables-1`), typed
+arrays so a phone's heap holds no per-row objects:
+
+| Column | Width | Meaning |
+|---|---|---|
+| `path_off`, `paths` | 1 | `paths[t] = paths[path_off[t] .. path_off[t+1]]` |
+| `stop_off`, `stop_pos` | 1 | out only, the same per train |
+| `chord_train`, `chord_off`, `chord_legs` | 1, 1, 3 | the chords |
+| `row_off`, `<rows>`, `<mark>` | 1, 9, 1 | rows per origin (`RawDep` / `RawArr`), and `dep_off` / `arr_len` |
+| `list_off`, `call_off`, `<lists>` | 1, 1, 6 or 7 | call lists per origin, calls per list (`RawCall` / `RawInCall`) |
+
+`expandOutColumns` / `expandInColumns` turn an origin's slice into the per-row
+`dep_secs` / `dep_chord_legs` / `dep_stop_pos` (out) and `arr_secs` /
+`arr_chord_legs` (in) the first time that origin's fields are read: an out
+row's path is `paths[t][dep_off ..]`, its stop positions the last `stops`
+entries of `stop_pos[t]` minus `dep_off`, its chord legs those with
+`s0 >= dep_off` (shifted); an in row's path is `paths[t][.. arr_len]` and its
+chord legs those with `s1 <= arr_len`.
+
+### Worked example: one departure row
+
+Train `t` stops at stations 10, 11, 12, 13 (`n = 4`) and has rows with
+`stops` 3 (one origin) and 2 (another), so `k = 3` and its legs run
+10 -> 11, 11 -> 12, 12 -> 13. Say their stored legs give `[3]`, `[!4]` and
+`[20053]`: `paths[t] = [3, !4, 20053]`, `stop_pos[t] = [1, 2, 3]`. The row with
+`stops = 2` boards at stop `4 - 1 - 2 = 1` (station 11, its `dep` the row's
+`depMin`), `dep_off = stop_pos[t][3 - 2 - 1] = 1`, so its path is `[!4, 20053]`
+and its stop positions `[2 - 1, 3 - 1] = [1, 2]`. A later train running
+11 -> 12 with the same track stores `leg_ref = 0` and nothing else; one
+running 12 -> 11 over it reads the same stored leg reversed, `[4 ...]`
+written as `!x` of each entry from the end.
+
+`pipeline/pack/src/tables.rs` (`tests`) round-trips this train with a loop
+(a train that calls at a station twice), a row-less train, chord legs and a
+`dep_off` exception.
 
 ## Shared tables (`atlas-v2-shared.json`)
 
@@ -466,10 +613,13 @@ missing, stale or unlisted file.
 
 ## Changing the layout
 
-1. Change `encode_tables` / `decode_tables` in `columns.rs` and the reader in
-   `decode.ts` (for the flow maps: `flows.rs` and `lib/pack/flows.ts`; for the
-   shared file: `geomcodec.rs` and `geomCodec.ts`); bump `FORMAT` in both.
+1. Change the writer and reader in `pipeline/pack/src/` (`timetable.rs`,
+   `tables.rs`, `flows.rs` for the flow maps, `geomcodec.rs` for the shared
+   file), and the client's in `web/src/lib/pack/`; bump the format
+   name (`FORMAT`) in both, and the file name if the old file stays
+   served anywhere.
 2. Update this page.
-3. Rebuild the pack (`docs/PIPELINE.md`); `atlaspack` refuses to write a file
-   that does not decode back to its JSON, and `audit` re-checks the committed
-   files in CI.
+3. Rebuild the pack (`docs/PIPELINE.md`); `atlaspack` refuses to write a
+   file that does not decode back to its JSON, and `audit` re-checks the
+   committed files in CI. `web/tests/wireFiles.test.ts` checks every value
+   on JavaScriptCore (bun).
