@@ -10,6 +10,8 @@ const PROD_HOSTS = ["minard.lsquared.cc", "terminal.lsquared.cc"];
 type Gtag = (...args: unknown[]) => void;
 type Params = Record<string, string | number | boolean>;
 
+/** Start the command queue: the visit and every event are kept from here on,
+    and gtag.js sends them once loadAnalytics has fetched it. */
 export function initAnalytics(): void {
   if (!PROD_HOSTS.includes(window.location.hostname)) return;
   const dataLayer: unknown[] = (window.dataLayer = window.dataLayer || []);
@@ -20,8 +22,18 @@ export function initAnalytics(): void {
   window.gtag = gtag;
   gtag("js", new Date());
   gtag("config", GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+}
+
+let loaded = false;
+
+/** Fetch gtag.js (about 160 KB), once. Called when the map is up or has failed,
+    so the download does not compete with the first map's data (owner decision). */
+export function loadAnalytics(): void {
+  if (loaded || !window.gtag) return;
+  loaded = true;
   const s = document.createElement("script");
   s.async = true;
+  s.fetchPriority = "low";
   s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
   document.head.appendChild(s);
 }
