@@ -1,7 +1,6 @@
 import type { InMapData, LengthsData, OutMapData, SharedData } from "./types";
 import {
   decodeFlowMap,
-  decodeFlows,
   decodeLengths,
   isFlowMap,
   isSafetensors,
@@ -13,6 +12,7 @@ import {
 } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
 import { decodeSharedFile } from "./lib/pack/geomCodec";
+import { decodeStarterFile } from "./lib/pack/starterFile";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
 import type { GeomAdapter, OctiPack } from "./lib/geom";
 import { pageSession } from "./session";
@@ -58,12 +58,12 @@ export interface AtlasFiles {
 }
 
 /* A starter file (src/starter.ts, docs/PACK_FORMAT.md "Starter files"): one
-   city's opening map in the shapes of the shared and out-map files, checked
-   by their guards and decoded the same way. The one reader of the format. */
+   city's opening map in the shapes of the shared and out-map files, stored
+   in their compact formats (lib/pack/starterFile) and checked by their
+   guards. The one reader of the format. */
 export async function fetchStarter(url: string): Promise<AtlasFiles> {
-  const [d, geom] = await Promise.all([fetchData(url), loadGeom()]);
-  const { shared, outMap } = requireStarter(d, url);
-  for (const o of outMap.origins) decodeFlows(o.flows);
+  const [u8, geom] = await Promise.all([fetchBytes(url, isSafetensors), loadGeom()]);
+  const { shared, outMap } = requireStarter(await decodeStarterFile(u8, url), url);
   return { shared: geom.shared(shared), outMap };
 }
 

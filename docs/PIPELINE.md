@@ -136,7 +136,7 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
 #   china-flow-atlas-data-v2.json(.br)  (original section numbering)
 ./target/release/starters --pack <dir>  # the starter files, from the pack alone:
-#   atlas-v2-starter-<city>.json.br (docs/PACK_FORMAT.md "Starter files")
+#   atlas-v2-starter-<city>.safetensors.br (docs/PACK_FORMAT.md "Starter files")
 ./target/release/audit        # the audit gate, must report:
                               # dropped chains 0, flow lost 0
 ```
@@ -147,7 +147,7 @@ the national files `atlas-v2-{national,national-trains,national-entries}.json.br
 (fetched only in national mode; shipped since 2026-10-25) and
 `china-outline.json.br`, plus `atlas-v2-timetable.bin.br`, `atlas-v2-{out,in}-tables-2.safetensors.br`,
 `atlas-v2-shared.safetensors.br`, `atlas-v2-{out-map,in-map}.bin.br` and the starter files
-`atlas-v2-starter-*.json.br`. Copy just those.
+`atlas-v2-starter-*.safetensors.br`. Copy just those.
 The client loads the timetable, the tables, the shared file and the flow maps from these twins
 (layouts in `docs/PACK_FORMAT.md`); `atlas-v2-{out-tables,in-tables,shared,out-map,in-map,schedules}.json.br`
 stay in the directory for `audit`, the tests and the tools, and `bundle.mjs` leaves them out of

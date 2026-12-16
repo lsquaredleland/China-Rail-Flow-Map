@@ -1,7 +1,6 @@
 //! The starter files (docs/PACK_FORMAT.md "Starter files"): one per city in
-//! `Country::starter_cities`, none for any other city, each byte-equal (as
-//! JSON text) to what the `starters` program derives from this pack's shared
-//! and out-map files, and each, on its own terms, the matching part of the
+//! `Country::starter_cities`, none for any other city, each byte-equal to what the `starters` program derives from this pack's
+//! shared and out-map files, and each, on its own terms, the matching part of the
 //! full pack (`crfm_pack::starter::check`). A starter left behind by a pack
 //! change fails here. A listed city that is not an origin of this pack (the
 //! synthetic e2e fixture has no 广州) expects no file: it is reported, and a
@@ -40,8 +39,10 @@ pub fn check_starters(dir: &Path, shared: &Value, out_map: &Value, country: &dyn
         match got {
             Err(e) => bad.push(format!("{name}: {e}")),
             Ok(bytes) => {
-                if bytes != starter::encode(&want) {
-                    bad.push(format!("{name}: stale (rerun `just starters`)"));
+                match starter::encode(&want) {
+                    Ok(b) if b == bytes => {}
+                    Ok(_) => bad.push(format!("{name}: stale (rerun `just starters`)")),
+                    Err(e) => bad.push(format!("{name}: {e}")),
                 }
                 if let Err(e) =
                     starter::decode(&bytes).and_then(|s| starter::check(&s, shared, out_map))

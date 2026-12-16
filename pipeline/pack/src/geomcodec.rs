@@ -1163,33 +1163,15 @@ pub fn encode_shared(shared: &Value) -> Res<Vec<u8>> {
     let s = encode(&g)?;
     let json_bytes = serde_json::to_vec(&rest).map_err(|e| e.to_string())?;
     let fmt = shared["fmt"].to_string();
-    let mut header = Map::new();
-    header.insert(
-        "__metadata__".into(),
+    let out = write_container(
         json!({ "format": FORMAT, "pack": "shared", "fmt": fmt, "doc": "docs/PACK_FORMAT.md" }),
-    );
-    let mut body = Vec::new();
-    for (name, bytes) in [
-        ("json", &json_bytes),
-        ("sec", &s.sec),
-        ("in", &s.inb),
-        ("net", &s.net),
-    ] {
-        let begin = body.len();
-        body.extend_from_slice(bytes);
-        header.insert(
-            name.into(),
-            json!({ "dtype": "U8", "shape": [bytes.len()], "data_offsets": [begin, body.len()] }),
-        );
-    }
-    let mut h = serde_json::to_vec(&Value::Object(header)).map_err(|e| e.to_string())?;
-    while !(8 + h.len()).is_multiple_of(8) {
-        h.push(b' ');
-    }
-    let mut out = Vec::with_capacity(8 + h.len() + body.len());
-    out.extend((h.len() as u64).to_le_bytes());
-    out.extend(&h);
-    out.extend(body);
+        &[
+            ("json", &json_bytes),
+            ("sec", &s.sec),
+            ("in", &s.inb),
+            ("net", &s.net),
+        ],
+    )?;
     let back = decode_shared(&out)?;
     let (a, b) = (
         serde_json::to_string(&back).map_err(|e| e.to_string())?,
@@ -1201,25 +1183,55 @@ pub fn encode_shared(shared: &Value) -> Res<Vec<u8>> {
     Ok(out)
 }
 
-/// The named `U8` tensors and the metadata of a shared file.
-fn read_container(bytes: &[u8]) -> Res<(Value, HashMap<String, &[u8]>)> {
+/// A safetensors file of `U8` tensors, in the given order, with `meta` as
+/// its `__metadata__` (the shared file's container; the starter files use it
+/// too, `crate::starter`).
+pub fn write_container(meta: Value, tensors: &[(&str, &[u8])]) -> Res<Vec<u8>> {
+    let mut header = Map::new();
+    header.insert("__metadata__".into(), meta);
+    let mut body = Vec::new();
+    for (name, bytes) in tensors {
+        let begin = body.len();
+        body.extend_from_slice(bytes);
+        header.insert(
+            (*name).into(),
+            json!({ "dtype": "U8", "shape": [bytes.len()], "data_offsets": [begin, body.len()] }),
+        );
+    }
+    let mut h = serde_json::to_vec(&Value::Object(header)).map_err(|e| e.to_string())?;
+    while !(8 + h.len()).is_multiple_of(8) {
+        h.push(b' ');
+    }
+    let mut out = Vec::with_capacity(8 + h.len() + body.len());
+    out.extend((h.len() as u64).to_le_bytes());
+    out.extend(&h);
+    out.extend(body);
+    Ok(out)
+}
+
+/// The named `U8` tensors and the metadata of a [`write_container`] file
+/// whose `__metadata__.format` is `format`.
+pub fn read_container<'a>(
+    bytes: &'a [u8],
+    format: &str,
+) -> Res<(Value, HashMap<String, &'a [u8]>)> {
     let hl = bytes
         .get(..8)
         .map(|b| u64::from_le_bytes(b.try_into().unwrap_or([0; 8])))
-        .ok_or_else(|| format!("{FORMAT}: too short"))?;
+        .ok_or_else(|| format!("{format}: too short"))?;
     let hl = usize::try_from(hl).or_else(|_| bad("header too long"))?;
     let end = hl
         .checked_add(8)
-        .ok_or_else(|| format!("{FORMAT}: header too long"))?;
+        .ok_or_else(|| format!("{format}: header too long"))?;
     let header: Value = serde_json::from_slice(
         bytes
             .get(8..end)
-            .ok_or_else(|| format!("{FORMAT}: truncated header"))?,
+            .ok_or_else(|| format!("{format}: truncated header"))?,
     )
-    .map_err(|e| format!("{FORMAT}: header: {e}"))?;
+    .map_err(|e| format!("{format}: header: {e}"))?;
     let obj = header
         .as_object()
-        .ok_or_else(|| format!("{FORMAT}: header is not an object"))?;
+        .ok_or_else(|| format!("{format}: header is not an object"))?;
     let mut tensors = HashMap::new();
     for (name, t) in obj {
         if name == "__metadata__" {
@@ -1239,12 +1251,12 @@ fn read_container(bytes: &[u8]) -> Res<(Value, HashMap<String, &[u8]>)> {
         };
         let data = bytes
             .get(b..e)
-            .ok_or_else(|| format!("{FORMAT}: truncated tensor"))?;
+            .ok_or_else(|| format!("{format}: truncated tensor"))?;
         tensors.insert(name.clone(), data);
     }
     let md = obj.get("__metadata__").cloned().unwrap_or(Value::Null);
-    if md["format"] != FORMAT {
-        return bad("not a crfm-geom-1 file");
+    if md["format"] != format {
+        return Err(format!("not a {format} file"));
     }
     Ok((md, tensors))
 }
@@ -1252,7 +1264,7 @@ fn read_container(bytes: &[u8]) -> Res<(Value, HashMap<String, &[u8]>)> {
 /// The shared JSON value a shared file was encoded from (each section's `g`
 /// first among its keys, as `atlaspack` writes them).
 pub fn decode_shared(bytes: &[u8]) -> Res<Value> {
-    let (_, t) = read_container(bytes)?;
+    let (_, t) = read_container(bytes, FORMAT)?;
     let get = |k: &str| {
         t.get(k)
             .copied()
@@ -1557,7 +1569,7 @@ mod tests {
                 file
             );
         }
-        let (_, t) = read_container(&file).unwrap();
+        let (_, t) = read_container(&file, FORMAT).unwrap();
         for k in ["json", "sec", "in", "net"] {
             eprintln!("{k}: {} bytes", t[k].len());
         }

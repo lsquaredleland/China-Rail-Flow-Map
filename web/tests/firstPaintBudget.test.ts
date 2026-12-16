@@ -11,8 +11,9 @@ import { IN_MAP_URL, OUT_MAP_URL, OUTLINE_URL, SHARED_URL } from "../src/data";
 // M16 in docs/THIN_CLIENT.md. The one place the budget is defined.
 // 2026-12-16: 1140 -> 850 with the compact flow maps and shared geometry (790.9 KB).
 const FIRST_PAINT_BUDGET_KB = 850;
-// A visit that starts from a starter file: 376.5 KB for 广州.
-const STARTER_BUDGET_KB = 420;
+// A visit that starts from a starter file: 257.8 KB for 广州 (2026-12-16:
+// 420 -> 290 with the starter in the compact formats, from 376.5 KB).
+const STARTER_BUDGET_KB = 290;
 
 const kb = (n: number) => (n / 1024).toFixed(1) + " KB";
 const brSize = (url: string) => statSync(fileURLToPath(new URL(`../public/${url}.br`, import.meta.url))).size;
@@ -46,7 +47,7 @@ test("first paint (phase 1: shared + out-map + outline) is within the M16 budget
 
 test("first paint from each starter file (starter + outline) is within its budget", () => {
   const dir = fileURLToPath(new URL("../public/assets", import.meta.url));
-  const starters = readdirSync(dir).filter((f) => /^atlas-v2-starter-.*\.json\.br$/.test(f));
+  const starters = readdirSync(dir).filter((f) => /^atlas-v2-starter-.*\.br$/.test(f));
   expect(starters.length).toBeGreaterThan(0);
   for (const f of starters) {
     const total = report(`first paint with ${f}`, [`assets/${f.slice(0, -3)}`, OUTLINE_URL]);
