@@ -18,6 +18,8 @@ export interface WaitInput {
   nationalFlowsFailed: boolean;
   nationalTrainsLoaded: boolean;
   nationalTrainsFailed: boolean;
+  /** A starter atlas is drawn and the full data is on its way (atlasLoader). */
+  fullPending?: boolean | undefined;
 }
 
 /** The animation's trains are asked for and not here yet. The origin view
@@ -31,8 +33,11 @@ export function timelineWaiting(i: WaitInput): boolean {
 }
 
 /** The map's loading note, or null when nothing it was asked to draw is
-    waiting: the animation's or an isolated train's trains, national flows. */
+    waiting: the full data behind a starter map, the animation's or an
+    isolated train's trains, national flows. */
 export function mapWaitNote(i: WaitInput): string | null {
+  // Behind a starter map everything but that city's opening map waits.
+  if (i.fullPending && !i.national) return "Loading every city…";
   if (!i.national) {
     const wantsTrains = i.timelineOpen || i.isolated;
     return wantsTrains && i.direction === "out" && !i.outTablesReady ? "Loading the trains…" : null;

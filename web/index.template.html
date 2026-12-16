@@ -58,6 +58,32 @@
         document.documentElement.setAttribute("data-theme", d ? "dark" : "light");
         if (fx) document.documentElement.setAttribute("data-fx", fx);
         if (SKINS[k][2]) document.write('<link rel="stylesheet" href="' + SKINS[k][2] + '" />');
+        // The data this visit draws first, preloaded beside the page. Mirrors
+        // src/starter.ts pickStarter (and its matchesCity): an origin-view
+        // visit that starts outbound on the real geometry, on the default
+        // city or on a ?city= with a starter file, preloads that starter
+        // (plus the full phase-1 files when FULL_WITH_STARTER); any other
+        // visit preloads the full phase-1 files. bundle.mjs writes the tables.
+        /*__STARTER_TABLES__*/
+        try {
+          var dq = new URLSearchParams(window.location.search), dir = null, st = null;
+          try { dir = localStorage.getItem("crfa-direction"); } catch (e) {}
+          if (dq.get("national") !== "1" && dq.get("geom") !== "octi" && dir !== "in") {
+            var c = dq.get("city"), ck = c ? c.trim().toLowerCase().replace(/[\s\-_'’]+/g, "") : "";
+            for (var i = 0; i < STARTERS.length && !st; i++) {
+              if (c ? (STARTERS[i].zh === c.trim() || STARTERS[i].keys.indexOf(ck) >= 0) : STARTERS[i].zh === DEFAULT_CITY) st = STARTERS[i];
+            }
+          }
+          var hrefs = st ? [st.href].concat(FULL_WITH_STARTER ? FULL : []) : FULL;
+          for (var j = 0; j < hrefs.length; j++) {
+            var l = document.createElement("link");
+            l.rel = "preload";
+            l.as = "fetch";
+            l.crossOrigin = "anonymous";
+            l.href = hrefs[j];
+            document.head.appendChild(l);
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

@@ -70,6 +70,11 @@ shots-cmp a b *args:
 pack-rebuild out:
     scripts/rebuild_pack.sh {{out}} --audit
 
+# Rewrite the starter files (a city's opening map, drawn before the full data) from the committed
+# pack, for the cities in crfm_cn::STARTER_CITIES (docs/PACK_FORMAT.md "Starter files").
+starters:
+    cd pipeline && cargo run --locked --release -q -p analyze-rs --bin starters -- --pack ../web/public/assets
+
 # Byte-compare the committed pack with a rebuilt one (prints "PASS: pack identical").
 pack-cmp out:
     node scripts/cmp_pack.mjs web/public/assets {{out}}

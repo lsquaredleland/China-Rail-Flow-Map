@@ -225,12 +225,13 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
   }, [M]);
 
   // A new origin: reset the camera to the national fit and fade in.
-  // A rebuild of the SAME origin (the inbound half merging in) only
-  // redraws: the camera, hover and fade belong to origin switches.
+  // A rebuild of the SAME origin (the inbound half merging in, or the full
+  // atlas replacing a starter's, whose origin is a new object for the same
+  // city) only redraws: the camera, hover and fade belong to origin switches.
   const curRef = useRef<OriginVM | null>(null);
   useEffect(() => {
     if (!props.cur || props.cur === curRef.current) return;
-    if (curRef.current && props.cur.o === curRef.current.o) {
+    if (curRef.current && props.cur.o.zh === curRef.current.o.zh) {
       curRef.current = props.cur;
       M.render();
       notifyAnimListeners(M);

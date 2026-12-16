@@ -1,15 +1,18 @@
 // First-paint transfer budget (docs/THIN_CLIENT.md, M16): the phase-1 data files
-// (see the load phases at the top of src/data.ts) must stay within 1.1 MB brotli.
+// (see the load phases at the top of src/data.ts) must stay within the budgets below (brotli).
 // The set comes from data.ts's URL constants, the sizes from the committed
 // web/public/assets/*.br files (what is transferred), so a field moved between
 // pack files is measured without editing this test.
 import { expect, test } from "bun:test";
-import { statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { IN_MAP_URL, OUT_MAP_URL, OUTLINE_URL, SHARED_URL } from "../src/data";
 
 // M16 in docs/THIN_CLIENT.md. The one place the budget is defined.
-const FIRST_PAINT_BUDGET_KB = 1140;
+// 2026-12-16: 1140 -> 850 with the compact flow maps and shared geometry (790.9 KB).
+const FIRST_PAINT_BUDGET_KB = 850;
+// A visit that starts from a starter file: 376.5 KB for 广州.
+const STARTER_BUDGET_KB = 420;
 
 const kb = (n: number) => (n / 1024).toFixed(1) + " KB";
 const brSize = (url: string) => statSync(fileURLToPath(new URL(`../public/${url}.br`, import.meta.url))).size;
@@ -22,6 +25,11 @@ function report(label: string, urls: string[]): number {
   return total;
 }
 
+// Since the starter files (2026-12-16, docs/PACK_FORMAT.md "Starter files") a
+// visit on a city with a starter paints from that file and the outline, and
+// fetches shared + out-map after it; every other visit (another ?city=, an
+// inbound, national or schematic start) still paints from the full phase 1,
+// so both are gated.
 test("first paint (phase 1: shared + out-map + outline) is within the M16 budget", () => {
   const total = report("first-paint brotli total", [SHARED_URL, OUT_MAP_URL, OUTLINE_URL]);
   // Informational: the persisted-inbound worst case loads the in-map as well.
@@ -34,4 +42,14 @@ test("first paint (phase 1: shared + out-map + outline) is within the M16 budget
     );
   }
   expect(total).toBeLessThanOrEqual(budget);
+});
+
+test("first paint from each starter file (starter + outline) is within its budget", () => {
+  const dir = fileURLToPath(new URL("../public/assets", import.meta.url));
+  const starters = readdirSync(dir).filter((f) => /^atlas-v2-starter-.*\.json\.br$/.test(f));
+  expect(starters.length).toBeGreaterThan(0);
+  for (const f of starters) {
+    const total = report(`first paint with ${f}`, [`assets/${f.slice(0, -3)}`, OUTLINE_URL]);
+    expect(total).toBeLessThanOrEqual(STARTER_BUDGET_KB * 1024);
+  }
 });

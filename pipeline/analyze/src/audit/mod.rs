@@ -19,6 +19,7 @@
 //!   bracketed by stop times.
 //! - `national_cities`: the per-city counts, the per-train index and its
 //!   event minutes.
+//! - `starters`: the per-city starter files against the pack they come from.
 //! - `goldens`: the Chengdu counters and the goldens gate itself.
 //! - `json`: the readers the pack checks share.
 //!
@@ -61,4 +62,5 @@ pub mod pack_pass;
 pub mod paths;
 pub mod recount;
 pub mod schedules;
+pub mod starters;
 pub mod tables;

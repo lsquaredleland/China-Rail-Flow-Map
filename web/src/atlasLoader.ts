@@ -8,13 +8,11 @@ import type {
   NationalEntriesPack,
   NationalFlowsPack,
   NationalIndexPack,
-  OutMapData,
   OutTablesData,
   NationalTrainsData,
   NationalTrainsPack,
   OutlineData,
   SchedulesData,
-  SharedData,
 } from "./types";
 import {
   applyLengths,
@@ -31,7 +29,6 @@ import {
   requireNationalTrains,
   requireOutTables,
   requirePackHeader,
-  requireShared,
 } from "./lib";
 import {
   aboutText,
@@ -44,17 +41,19 @@ import {
   OUTLINE_URL,
   OUT_TABLES_URL,
   SCHEDULES_URL,
-  SHARED_URL,
   fetchData,
   fetchInMap,
   fetchColumns,
   fetchLengths,
   fetchOutMap,
   fetchShared,
+  fetchStarter,
   loadGeom,
 } from "./data";
+import type { AtlasFiles } from "./data";
 import { createResource } from "./resource";
-import { matchesCity } from "./hooks/useUrlState";
+import { DEFAULT_CITY, matchesCity } from "./starter";
+import type { StarterEntry } from "./starter";
 import type { GeomAdapter } from "./lib/geom";
 
 /** What the loader has: the atlas, the files merged into it, and the load notices. */
@@ -79,6 +78,13 @@ export interface AtlasState {
   // The per-train index (hour / distance / duration / code filters): optional.
   nationalIndex: NationalIndexPack | null;
   nationalIndexFailed: boolean;
+  /** A starter atlas is drawn and the full one has not replaced it yet:
+      everything that needs the full data (other cities, inbound, national,
+      the tables, the animation) waits. */
+  fullPending: boolean;
+  /** The full phase-1 files failed to load behind a starter: the starter map
+      stays, with a notice and Retry (retryFull). */
+  fullFailed: boolean;
   /** Bumped each time a staged file first merges into the origins in place
       (object identity is kept, so this is what tells the view-model to rebuild). */
   dataRev: number;
@@ -99,6 +105,8 @@ export const INITIAL_ATLAS_STATE: AtlasState = {
   nationalTrainsFailed: false,
   nationalIndex: null,
   nationalIndexFailed: false,
+  fullPending: false,
+  fullFailed: false,
   dataRev: 0,
 };
 
@@ -114,8 +122,12 @@ export interface StartOptions {
   persistedIn: boolean;
   /** The ?city= parameter, read once the atlas is built. */
   cityParam: () => string | null;
-  /** The atlas is built; `defaultIdx` is the origin to start on. */
+  /** The first atlas is built (the starter's, else the full one);
+      `defaultIdx` is the origin to start on. Called once. */
   onReady: (defaultIdx: number) => void;
+  /** The starter file to draw first (pickStarter), or null to build the
+      atlas from the full files directly. */
+  starter?: StarterEntry | null;
 }
 
 /* Staged data loading (see the phase notes in ./data.ts). Each staged file
@@ -149,7 +161,18 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   const failOnFmt = (err: Error) => {
     if (err.name === "FmtError") failLoad(err.message);
   };
-  const atlas = () => atlasRef.current;
+  // The full atlas: what every staged file merges into. A starter atlas is
+  // drawn (atlasRef) but never merged into; a file that lands while it is up
+  // waits, and merges when the full atlas replaces it (mergeEarly).
+  let full: DecodedAtlas | null = null;
+  const atlas = () => full;
+  // The schedules time the tables and the national table, both keyed by the
+  // full train table: they are handed out only once the full atlas is in.
+  let schedPending: SchedulesData | null = null;
+  const publishSchedules = (d: SchedulesData) => {
+    if (full) set({ schedulesData: d });
+    else schedPending = d;
+  };
   // dataRev moves on a file's first merge only: a re-apply merges the same data.
   const rev = (merged: boolean) => (merged ? state.dataRev : state.dataRev + 1);
 
@@ -199,7 +222,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
       Promise.all([fetchColumns(OUT_TABLES_URL), loadSchedules(), loadLengths()]).then(([d, sched]) => {
         requireOutTables(d, OUT_TABLES_URL);
         schedData = sched;
-        if (sched) set({ schedulesData: sched });
+        if (sched) publishSchedules(sched);
         return expandOutColumns(d);
       }),
     context: atlas,
@@ -318,7 +341,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
           requirePackHeader<NationalTrainsPack>(raw, NATIONAL_TRAINS_URL);
           const d = geom.trains(raw);
           if (!sched) throw new Error(SCHEDULES_URL + ": not loaded");
-          set({ schedulesData: sched });
+          publishSchedules(sched);
           return { trains: d, schedules: sched.schedules };
         },
       ),
@@ -367,9 +390,16 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   };
 
   /* ---------- load (phase 1) ----------
+     One path builds an atlas from a set of files (buildAtlas). A visit with
+     a starter runs it twice: the starter file first (one city's opening
+     map, drawn at once), then the full shared + out-map files, whose atlas
+     replaces the starter's whole; nothing merges into a starter atlas.
+     Without a starter it runs once, on the full files.
      Returns a cancel function: a cancelled start applies nothing. */
-  const start = ({ persistedIn, cityParam, onReady }: StartOptions) => {
+  let restartFull: (() => void) | null = null;
+  const start = ({ persistedIn, cityParam, onReady, starter = null }: StartOptions) => {
     let cancelled = false;
+    let readyIdx = -1;
     // Pack boundary: the outline has no fmt header; prepOutline decodes what it reads.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     Promise.all([fetchData(OUTLINE_URL) as Promise<OutlineData>, loadGeom()])
@@ -377,62 +407,93 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
         if (!cancelled) set({ outline: geom.outline(prepOutline(d)) });
       })
       .catch(() => {});
-    // A persisted inbound direction paints its map in phase 1 too, so
-    // in-map joins the parallel fetch; identity fields still come from
-    // out-map, which always loads.
-    const phase1: [Promise<SharedData>, Promise<OutMapData>, Promise<InMapData | null>, Promise<GeomAdapter>] = [
-      // The session's geometry swaps the shared geometry before decoding.
-      Promise.all([fetchShared(), loadGeom()]).then(([d, geom]) => {
-        requireShared(d, SHARED_URL);
-        return geom.shared(d);
-      }),
-      fetchOutMap(),
-      // A failed in-map fetch must not sink phase 1: it resolves to
-      // null here and the staged loader retries it below.
-      persistedIn ? fetchInMap().catch(() => null) : Promise.resolve(null),
-      loadGeom(),
-    ];
-    Promise.all(phase1)
-      .then(([shared, outMap, early, geom]) => {
-        if (cancelled) return;
-        // The origins' own points follow the geometry too.
-        geom.origins(outMap.origins, shared);
-        const data: AtlasData = {
-          ...shared,
-          throats: [], // the lengths file's, merged with it
-          about: aboutText(shared),
-          origins: outMap.origins,
-        };
-        const decoded = prepAtlas(data);
-        atlasRef.current = decoded;
-        let def = 0;
-        const city = cityParam();
-        if (city) {
-          const match = data.origins.findIndex((o) => matchesCity(o, city));
-          if (match >= 0) def = match;
-        } else {
-          for (let j = 0; j < data.origins.length; j++) {
-            if (data.origins[j].zh === "广州") {
-              def = j;
-              break;
-            }
-          }
-        }
-        // Any staged file that beat the atlas here merges in now.
-        mergeEarly(early);
-        set({ atlas: decoded });
-        onReady(def);
-        // Phase 2: the active direction's tables go out immediately
-        // behind phase 1, no user action needed. (A persisted-inbound
-        // session's tables were already chained by the in-map merge above;
-        // only a failed phase-1 in-map fetch retries, the staged way.)
-        if (persistedIn) {
-          if (!early && !inMap.has()) ensureInMap();
-        } else outTables.ensure();
-      })
-      .catch((err: Error) => {
-        if (!cancelled) failLoad(err.message);
-      });
+
+    /** Build an atlas from a set of files (the starter's or the full ones). */
+    const buildAtlas = ({ shared, outMap }: AtlasFiles, geom: GeomAdapter): DecodedAtlas => {
+      // The origins' own points follow the geometry too.
+      geom.origins(outMap.origins, shared);
+      const data: AtlasData = {
+        ...shared,
+        throats: [], // the lengths file's, merged with it
+        about: aboutText(shared),
+        origins: outMap.origins,
+      };
+      return prepAtlas(data);
+    };
+    /** The origin to start on: ?city= when it names an origin, else the default city. */
+    const defaultOrigin = (at: DecodedAtlas): number => {
+      const origins = at.data.origins;
+      const city = cityParam();
+      const i = city ? origins.findIndex((o) => matchesCity(o, city)) : origins.findIndex((o) => o.zh === DEFAULT_CITY);
+      return Math.max(0, i);
+    };
+    /** Draw `at`; the first atlas drawn picks the origin (onReady). */
+    const show = (at: DecodedAtlas, patch: Partial<AtlasState>) => {
+      atlasRef.current = at;
+      const first = readyIdx < 0;
+      if (first) readyIdx = defaultOrigin(at);
+      set({ atlas: at, ...patch });
+      if (first) onReady(readyIdx);
+    };
+
+    // The full phase-1 files. A persisted inbound direction paints its map
+    // in phase 1 too, so in-map joins the parallel fetch; identity fields
+    // still come from out-map, which always loads.
+    let starterShown = false;
+    const loadFull = () => {
+      const phase1: [Promise<AtlasFiles>, Promise<InMapData | null>, Promise<GeomAdapter>] = [
+        Promise.all([fetchShared(), fetchOutMap()]).then(([shared, outMap]) => ({ shared, outMap })),
+        // A failed in-map fetch must not sink phase 1: it resolves to
+        // null here and the staged loader retries it below.
+        persistedIn ? fetchInMap().catch(() => null) : Promise.resolve(null),
+        loadGeom(),
+      ];
+      Promise.all(phase1)
+        .then(([files, early, geom]) => {
+          if (cancelled) return;
+          full = buildAtlas(files, geom);
+          // Any staged file that beat the atlas (or arrived while the
+          // starter was up) merges in now, before anything draws it.
+          mergeEarly(early);
+          if (schedPending) set({ schedulesData: schedPending });
+          show(full, { fullPending: false, fullFailed: false });
+          restartFull = null;
+          // Phase 2: the active direction's tables go out immediately
+          // behind phase 1, no user action needed. (A persisted-inbound
+          // session's tables were already chained by the in-map merge above;
+          // only a failed phase-1 in-map fetch retries, the staged way.)
+          if (persistedIn) {
+            if (!early && !inMap.has()) ensureInMap();
+          } else outTables.ensure();
+        })
+        .catch((err: Error) => {
+          if (cancelled) return;
+          // Behind a starter the city's map stays usable: a notice and Retry.
+          if (starterShown) {
+            console.error(err.message);
+            set({ fullFailed: true });
+          } else failLoad(err.message);
+        });
+    };
+    restartFull = () => {
+      set({ fullFailed: false });
+      loadFull();
+    };
+
+    if (starter) {
+      // The starter first; the full files go out once it has landed (or
+      // failed: then the visit goes on as one without a starter).
+      Promise.all([fetchStarter(starter.url), loadGeom()])
+        .then(([files, geom]) => {
+          if (cancelled || full) return;
+          starterShown = true;
+          show(buildAtlas(files, geom), { fullPending: true });
+        })
+        .catch((err: unknown) => console.warn("Starter file failed; loading the full files:", err))
+        .finally(() => {
+          if (!cancelled) loadFull();
+        });
+    } else loadFull();
     return () => {
       cancelled = true;
     };
@@ -441,12 +502,14 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
   return {
     get: () => state,
     start,
+    /** Fetch the full phase-1 files again after they failed behind a starter. */
+    retryFull: () => restartFull?.(),
     loadSchedules,
     /** Load the schedules asset into the state; `live` false drops a late answer. */
     ensureSchedules: (live: () => boolean = () => true) => {
       // Fire and forget: loadSchedules never rejects (a failed fetch resolves null).
       void loadSchedules().then((d) => {
-        if (live() && d) set({ schedulesData: d });
+        if (live() && d) publishSchedules(d);
       });
     },
     ensureOutTables: outTables.ensure,

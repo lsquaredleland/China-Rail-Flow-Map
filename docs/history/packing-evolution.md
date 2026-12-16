@@ -1,0 +1,123 @@
+# How the data pack got smaller
+
+**Status:** draft for discussion, 2026-12-16. Steps 1 to 4 are live. Step 5 is built and not merged. Step 6 is being built, so its sizes come from research prototypes. The exact layouts are in [`PACK_FORMAT.md`](../PACK_FORMAT.md).
+
+## The short version
+
+The site has no server that answers questions. The browser downloads files holding every answer and looks things up, so loading time is mostly the size and order of those files.
+
+We made three kinds of change:
+
+1. **Order:** send what the first map needs, then the rest.
+2. **Repetition:** store each fact once and point to it.
+3. **Prediction:** where a value can be guessed from its neighbours, store only how far off the guess is.
+
+Brotli, the compression built into every browser, runs last on every file. It is good at spotting repeated text, but it does not know that a train's distance and its travel time are related. Most of the recent savings come from rewriting the data so that those relationships turn into repetition Brotli can see.
+
+## What is in the pack
+
+| File | What it holds | Needed for |
+|---|---|---|
+| Shared | Track shapes, cities, stations, train names | First map |
+| Flow map (one per direction) | Trains per track section, for each of 102 cities | First map |
+| Train tables (one per direction) | Every departure, its stops and its route | Departures, animation |
+| Timetable | Every train's stops and times | Departures, animation |
+| Track lengths | Distance along each track | Animation |
+
+## The sizes over time
+
+KB are thousands of bytes, after Brotli. "One visit" is all the data an outbound visit loads, without the page, fonts and code.
+
+| Date | Change | Before first map | One visit |
+|---|---|---|---|
+| 24 Oct | Before the first redesign | 2,072 | 3,934 |
+| 24 Oct | Step 1: renumber, store differences, share routes | 1,102 | 3,078 |
+| 25 Oct | Full timetable export: about 11,000 trains | 1,214 | 3,676 |
+| 27 Oct | Step 2: tables as columns | 1,215 | 3,430 |
+| 13 Dec | Step 3: lengths computed in the pipeline | 2,004 | 4,302 |
+| 15 Dec | Step 4: first map split from the animation | 1,166 | 4,309 |
+| 16 Dec | Step 5: smaller flow maps and track shapes | 810 | 3,953 |
+| 16 Dec | Step 5: plus the starter file for 广州 | **385** | 4,306 |
+| Next | Step 6: smaller timetable and tables | **385** | **about 2,970** |
+
+The pack did not only shrink. It grew when we added trains, and again when we moved calculations out of the browser. Those were choices about correctness, and each was followed by work to win the space back.
+
+## Step 1: stop repeating yourself (October)
+
+The first version was plain JSON: easy to read, with a lot of repetition. Three changes cut the first map's data almost in half.
+
+- **Renumbered track sections.** Sections along a line got consecutive numbers, so a route reads 500, 501, 502 rather than scattered ids.
+- **Stored differences.** 500, 501, 502 becomes 500, +1, +1. Long runs of +1 compress to almost nothing.
+- **One route per train.** A train that calls at ten cities had its route stored for each of them. Now the route is stored once, and each city records where it joins.
+
+The timetable also moved out of the first load.
+
+## Step 2: columns instead of rows (27 October)
+
+The reason was memory: mobile tabs were crashing while turning the tables into millions of small objects.
+
+The tables moved from rows (`train, time, distance`, then the next train) to columns (all trains, all times, all distances). The browser uses the columns as they arrive. Similar values also sit side by side, so the outbound table shrank by 13%.
+
+## Step 3: a deliberate step back (13 December)
+
+The browser was still working out some facts, such as track lengths. We moved them into the pipeline so there is one source of truth. That added about 750 KB to the shared file. It was right for correctness and bad for loading, which led to step 4.
+
+## Step 4: order (15 December)
+
+Only the animation needs track lengths, so they moved to their own file that loads after the map. No data was removed, but the first map needed 42% less.
+
+## Step 5: smaller data for the first map (16 December)
+
+**Flow maps, 36% smaller.** Three ideas:
+
+- **Runs.** Neighbouring sections usually carry the same trains. Instead of repeating the counts for each, store "the next 12 sections are the same".
+- **Guess the time from the distance.** Both sides use the same simple rule, and the file holds only the error.
+- **Drop what adds up.** The total is the sum of the train types, so it is not stored.
+
+**Track shapes, 27% off the shared file.** This one replaces Brotli for the shapes with our own coder:
+
+- **Track tends to carry straight on.** The next point is guessed from the last direction, and the file stores the correction.
+- **Lines meet.** The end of a line is often the end of another, so it is stored as "the third nearest known end point".
+- **Shared stretches.** Where several lines of the grey background network use the same track, the shape is stored once.
+
+**A starter file for 广州.** A 353 KB file holds only what the opening map draws. When the full data arrives, it replaces the starter whole. We chose replacing over merging because merging adds many more states that can go wrong.
+
+Measured on slow 4G with a slowed processor, step 5 moves the live map from 9.7 s to 5.3 s, for the same total download.
+
+## Step 6: smaller timetable and tables (being built)
+
+**Timetable, 625 to about 176 KB.** Whole trains rarely repeat: 84% have a unique set of stops. The legs between stations do. So the distance comes from the last train on that leg, the running time from the last similar train, and the speed from distance and time. Only the corrections are stored.
+
+**Tables, 1,672 to about 787 KB.** Two ideas:
+
+- **Point to the timetable.** Departure and arrival times were stored in both files. The tables now refer to the stop in the timetable.
+- **Routes as station-to-station legs.** Trains between the same two stations nearly always use the same track. Each leg is stored once, and a route is a list of legs.
+
+The price is an order: the tables cannot be read until the timetable is in.
+
+## What we tried and left out
+
+| Idea | Result | Why not |
+|---|---|---|
+| Predict each train's next track section | 185 KB smaller | About 2.2 s to unpack on a slow phone |
+| Build the inbound tables from the outbound ones | 347 KB smaller | Helps only visitors who switch direction |
+| Slightly less precise track shapes | about 36 KB smaller | Too little for the trouble |
+| Grammar compression of routes (Re-Pair) | 98 KB **bigger** | Brotli already does better |
+| Stronger general compressors | Not tested | The browser would need our own unpacker |
+| Sending cities one by one and merging | Not built | Too complicated |
+
+## What we learned
+
+- **Knowing the data beats a stronger compressor.** Tuning Brotli gained 0.1%. Pointing to the timetable and reusing legs halved the tables.
+- **Small is not the same as fast.** The best route compressor lost to one that unpacks about 40 times faster.
+- **Order can matter more than size.** Step 4 removed nothing and still cut the wait.
+- **Custom formats need proof.** Every build decodes each file and compares it with the plain JSON, and refuses to write a file that differs.
+
+## Is this optimal?
+
+No, but it is close to where the effort stops paying for itself. We have not measured the theoretical limit. Points to discuss:
+
+1. **Track lengths (846 KB)** will be the largest file after step 6. Tighter storage gives about 653 KB with nothing lost. Rounding to 1 cm gives about 210 KB. Computing them in the browser gives about 41 KB, but undoes step 3.
+2. **Is the track shape format worth its complexity?** It is the hardest one to maintain, and it takes about 0.3 s to unpack on a slow phone. It saves 155 KB.
+3. **The starter file is still JSON.** Moving it to the step 5 formats should make the first map faster again.
+4. **Which cities deserve a starter file?** Each adds a file to the pack but costs other visitors nothing.

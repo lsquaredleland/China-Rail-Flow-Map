@@ -94,6 +94,7 @@ export {
   requireOutTables,
   requirePackHeader,
   requireShared,
+  requireStarter,
 } from "./pack/guards";
 export { decodeFlowMap, isFlowMap } from "./pack/flows";
 export { haversineKm } from "./geo";

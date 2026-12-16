@@ -26,6 +26,8 @@ pub trait Country: Sync {
     fn class_buckets(&self) -> &'static [&'static str];
     /// Cities always offered as origins: (name, English name).
     fn featured_origins(&self) -> &'static [(&'static str, &'static str)];
+    /// The origins (zh) that get a starter file, in order.
+    fn starter_cities(&self) -> &'static [&'static str];
     /// The train ferry crossing whose water leg the pack flags.
     fn ferry(&self) -> Crossing;
     /// Who publishes the timetables, as `shared.about` names them.
@@ -57,6 +59,9 @@ impl Country for China {
     }
     fn featured_origins(&self) -> &'static [(&'static str, &'static str)] {
         &crfm_cn::FEATURED_ORIGINS
+    }
+    fn starter_cities(&self) -> &'static [&'static str] {
+        &crfm_cn::STARTER_CITIES
     }
     fn ferry(&self) -> Crossing {
         crfm_cn::ferry::QIONGZHOU

@@ -8,7 +8,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 |---|---|
 | `web/` | The site: React + deck.gl, bundled by `web/bundle.mjs` (esbuild), tested with `bun test`. |
 | `web/public/assets/` | The committed data pack (`atlas-v2-*.br`). **Generated**: never edit by hand. |
-| `pipeline/` | Rust workspace that builds the pack: `core` (shared helpers: polyline codec, coordinate types), `router` (OSM corridor routing), `schedule` (the schedule loaders the router and analyze share), `pack` (the pack format: readers, table columns, provenance, geometry facts, the pack diff, the compact geometry codec; bins `secdiff`, `geompack`), `cn` (China's country data: gazetteer, English names, train classes, ferry), `analyze` (atlas, atlaspack, audit, and the `Country` seam they reach `cn` through; the older analyzer is retired, [`docs/history/older-analyzer.md`](docs/history/older-analyzer.md)), `filter`, `outline`. |
+| `pipeline/` | Rust workspace that builds the pack: `core` (shared helpers: polyline codec, coordinate types), `router` (OSM corridor routing), `schedule` (the schedule loaders the router and analyze share), `pack` (the pack format: readers, table columns, provenance, geometry facts, the pack diff, the compact flow map and geometry codecs, the starter files; bins `secdiff`, `geompack`), `cn` (China's country data: gazetteer, English names, train classes, ferry, the starter cities), `analyze` (atlas, atlaspack, starters, audit, and the `Country` seam they reach `cn` through; the older analyzer is retired, [`docs/history/older-analyzer.md`](docs/history/older-analyzer.md)), `filter`, `outline`. |
 | `scripts/` | `rebuild_pack.sh` (rebuild and audit the pack), `cmp_pack.mjs` (byte compare), `octi/` (offline schematic build). |
 | `data/` | Committed inputs: gazetteers, station coordinates, overrides (curated; the older analyzer's outputs are frozen, nothing regenerates them), the frozen router baseline (`baseline/`), the timetable export (`timetables/`, as `.br`); `INPUTS.sha256` pins the OSM extract, the one input not in git. |
 | `docs/` | Reference docs, decisions, history. |
@@ -21,6 +21,7 @@ For people and coding agents alike. `CLAUDE.md` points here. What the project is
 |---|---|
 | `just check` | Everything CI's fast jobs run (no em dashes; scripts lint; Rust fmt, clippy, tests; web format, typecheck, lint, dead code, build, tests). **Run it before every push.** |
 | `just serve` | Build and serve the site on http://localhost:8766 with the production headers. |
+| `just starters` | Rewrite the starter files (a city's opening map, drawn before the full data) from the committed pack; run after a pack change or a change to `STARTER_CITIES` ([`docs/PACK_FORMAT.md`](docs/PACK_FORMAT.md) "Starter files"). |
 | `just pack-rebuild <dir>` then `just pack-cmp <dir>` | Rebuild the pack (router included) from the committed inputs plus the OSM extract, and prove it byte-identical to the committed one. |
 | `just shots` / `just shots-cmp a b` | Screenshot scenarios and pixel-compare them (the visual gate). |
 

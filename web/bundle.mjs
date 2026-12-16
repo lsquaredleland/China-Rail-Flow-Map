@@ -33,7 +33,30 @@ for (const f of readdirSync("public/assets")) {
   assetManifest[`assets/${f.slice(0, -3)}`] = `assets/${hashed}`;
   hashedAssets.push([f, hashed, bytes]);
 }
-const manifestDefine = { __ASSET_MANIFEST__: JSON.stringify(JSON.stringify(assetManifest)) };
+// The starter files (src/starter.ts, docs/PACK_FORMAT.md "Starter files"):
+// each names its origin in its own header. Their list is baked into the
+// bundle (the loader picks one) and into the pre-paint script (which
+// preloads it), so adding a city needs no client change.
+const { brotliDecompressSync } = await import("node:zlib");
+const starters = readdirSync("public/assets")
+  .filter((f) => /^atlas-v2-starter-.*\.json\.br$/.test(f))
+  .sort()
+  .map((f) => {
+    const { starter } = JSON.parse(brotliDecompressSync(readFileSync(`public/assets/${f}`)).toString("utf8"));
+    if (!starter || typeof starter.zh !== "string" || typeof starter.en !== "string") {
+      console.error(`${f}: no starter header; rerun \`just starters\``);
+      process.exit(1);
+    }
+    return { zh: starter.zh, en: starter.en, url: `assets/${f.slice(0, -3)}` };
+  });
+const manifestDefine = {
+  __ASSET_MANIFEST__: JSON.stringify(JSON.stringify(assetManifest)),
+  __STARTERS__: JSON.stringify(JSON.stringify(starters)),
+};
+// Whether a visit with a starter also preloads the full phase-1 files beside
+// it (true) or fetches them once the starter has landed (false). Chosen by
+// measurement: docs/DECISIONS.md, 2026-12-16 "starter preload".
+const FULL_WITH_STARTER = false;
 
 // Two esbuild passes so the inlined entry never statically imports a shared
 // chunk (esbuild would hoist runtime helpers used by both into one, and every
@@ -181,15 +204,21 @@ const skinMod = await esbuild.build({
 const { SKIN_MANIFEST, fillSkinTables } = await import(
   "data:text/javascript;base64," + Buffer.from(skinMod.outputFiles[0].text).toString("base64")
 );
-// The phase-1 data files (src/phase1.ts), for the preload hints.
+// The phase-1 data files (src/phase1.ts) and the starter tables writer
+// (src/starter.ts), for the preload hints.
 const phase1Mod = await esbuild.build({
-  stdin: { contents: 'export { PHASE1_URLS } from "./phase1";', resolveDir: "src", loader: "ts" },
+  stdin: {
+    contents:
+      'export { ALWAYS_PRELOAD_URLS, FULL_PHASE1_URLS } from "./phase1"; export { fillStarterTables } from "./starter";',
+    resolveDir: "src",
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
   write: false,
 });
-const { PHASE1_URLS } = await import(
+const { ALWAYS_PRELOAD_URLS, FULL_PHASE1_URLS, fillStarterTables } = await import(
   "data:text/javascript;base64," + Buffer.from(phase1Mod.outputFiles[0].text).toString("base64")
 );
 const cssOnDisk = readdirSync("src/styles").filter((f) => f.endsWith(".css"));
@@ -260,14 +289,38 @@ for (const { name, text } of Object.values(skinCss)) writeFileSync(`dist/${name}
 // untouched. as=fetch + crossorigin=anonymous matches the app's plain
 // same-origin fetch(url) (credentials same-origin), so the browser reuses
 // the preloaded response.
-const preloads = PHASE1_URLS.map((u) => {
+const hashedHref = (u) => {
   if (!assetManifest[u]) {
-    console.error(`phase-1 file ${u} is not in the asset manifest`);
+    console.error(`data file ${u} is not in the asset manifest`);
     process.exit(1);
   }
-  return `<link rel="preload" as="fetch" crossorigin="anonymous" href="${assetManifest[u]}" />`;
-}).join("\n    ");
-let html = fillSkinTables(tpl, (id) => skinCss[id].name)
+  return assetManifest[u];
+};
+// The renderer: the deck chunk and every chunk it imports statically, so the
+// browser fetches them beside the page instead of one import level at a time.
+const deckOut = Object.keys(lazy.metafile.outputs).find((k) => relOf({ path: k }) === deckChunks[0].rel);
+const rendererChunks = [deckChunks[0].rel];
+for (let i = 0; i < rendererChunks.length; i++) {
+  const out = Object.entries(lazy.metafile.outputs).find(([k]) => relOf({ path: k }) === rendererChunks[i]);
+  for (const imp of out?.[1].imports ?? []) {
+    const rel = relOf({ path: imp.path });
+    if (imp.kind === "import-statement" && !rendererChunks.includes(rel)) rendererChunks.push(rel);
+  }
+}
+if (!deckOut) {
+  console.error("the deck chunk is missing from the lazy metafile");
+  process.exit(1);
+}
+const preloads = [
+  ...ALWAYS_PRELOAD_URLS.map(
+    (u) => `<link rel="preload" as="fetch" crossorigin="anonymous" href="${hashedHref(u)}" />`,
+  ),
+  ...rendererChunks.map((r) => `<link rel="modulepreload" href="./${r}" />`),
+].join("\n    ");
+// The data preloads that depend on the visit (the starter for its city, else
+// the full phase-1 files) are written by the pre-paint script from these tables.
+let html = fillSkinTables(tpl, (id) => skinCss[id].name);
+html = fillStarterTables(html, starters, hashedHref, FULL_PHASE1_URLS, FULL_WITH_STARTER)
   .replace("<!--__PRELOADS__-->", () => preloads)
   .replace("/*__CSS__*/", () => css)
   .replace("/*__BUNDLE__*/", () => js);

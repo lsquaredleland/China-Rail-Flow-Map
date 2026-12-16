@@ -4,7 +4,14 @@ import { buildOrigin, legendTitle, stationName } from "./lib";
 import type { NatFilter } from "./lib";
 import { useAtlasData } from "./hooks/useAtlasData";
 import { initialNational, usePrefs, useUrlSync, writeNationalParam } from "./hooks/useUrlState";
-import { clearOriginSelection, useFilters, useCityPanel, useTrainSelection } from "./hooks/useSelection";
+import {
+  clearOriginSelection,
+  useDeferredOriginRun,
+  useFilters,
+  useCityPanel,
+  useOriginDeferral,
+  useTrainSelection,
+} from "./hooks/useSelection";
 import { useAnimationClock } from "./hooks/useAnimationClock";
 import { useNationalMode, useNationalView } from "./hooks/useNationalMode";
 import MapHost, { type MapApi } from "./components/MapHost";
@@ -56,11 +63,14 @@ export default function App() {
     }
   };
 
+  // Behind a starter map an origin switch waits for the full data.
+  const deferral = useOriginDeferral();
   const { initialCamera, syncUrl, handleViewChange } = useUrlSync({
     atlasRef,
     mapRef,
     originIdx,
     onCityFromUrl: (idx) => {
+      if (deferral.defer(idx)) return;
       setPanelCity(null);
       setOriginIdx(idx);
     },
@@ -89,6 +99,9 @@ export default function App() {
     ensureSchedules,
     ensureNationalFlows,
     ensureNationalEntries,
+    fullPending,
+    fullFailed,
+    retryFull,
   } = useAtlasData({
     atlasRef,
     selectedTrainCode,
@@ -213,6 +226,7 @@ export default function App() {
 
   /* ---------- actions ---------- */
   const selectOrigin = (idx: number) => {
+    if (deferral.defer(idx)) return;
     setPanelCity(null);
     dispatchFilters({ type: "clearAll" });
     setOriginIdx(idx);
@@ -220,6 +234,8 @@ export default function App() {
     const o = atlas?.data.origins[idx];
     if (o) track("origin_select", { city: o.en || o.zh });
   };
+
+  useDeferredOriginRun(deferral, fullPending, originIdx, selectOrigin);
 
   // Debug / test handles on window (web/tools drive the app through them). Set
   // once; each handle reads the latest render's values through a ref.
@@ -244,6 +260,8 @@ export default function App() {
     if (panelCity && panelCity.idx === d.idx) {
       const origins = atlas?.data.origins || [];
       const nextIdx = origins.findIndex((o) => o.zh === d.zh);
+      // Behind a starter map the other origins have not loaded: the pin stays.
+      if (fullPending) return;
       if (nextIdx >= 0) {
         selectOrigin(nextIdx);
         dispatchFilters({ type: "setClasses", classes: [] });
@@ -297,6 +315,7 @@ export default function App() {
     nationalFlowsFailed,
     nationalTrainsLoaded: nationalTrains !== null,
     nationalTrainsFailed,
+    fullPending,
   };
   const mapWait = mapWaitNote(wait);
   const timelineRef = useRef<HTMLDivElement | null>(null);
@@ -339,6 +358,7 @@ export default function App() {
 
         <Toolbar
           origins={origins}
+          originsWaiting={fullPending}
           originIdx={originIdx}
           onSelectOrigin={selectOrigin}
           direction={direction}
@@ -410,11 +430,20 @@ export default function App() {
           onViewChange={handleViewChange}
         >
           <MapCardSlot />
-          {mapWait && (
-            <div className="map-loading" role="status">
-              <LoadingIcon />
-              {mapWait}
+          {fullFailed ? (
+            <div className="map-loading is-error" role="alert">
+              The other cities could not be loaded.{" "}
+              <button type="button" className="mc-btn" onClick={retryFull}>
+                Retry
+              </button>
             </div>
+          ) : (
+            mapWait && (
+              <div className="map-loading" role="status">
+                <LoadingIcon />
+                {mapWait}
+              </div>
+            )
           )}
           {(direction === "out" || national) && isolatedTrainCode && isolatedTrainCode !== selectedTrainCode && (
             <IsolationChip

@@ -1,12 +1,15 @@
 import type { InMapData, LengthsData, OutMapData, SharedData } from "./types";
 import {
   decodeFlowMap,
+  decodeFlows,
   isFlowMap,
   isSafetensors,
   readSafetensors,
   requireInMap,
   requireLengths,
   requireOutMap,
+  requireShared,
+  requireStarter,
 } from "./lib";
 import type { Columns } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
@@ -21,6 +24,10 @@ import { OUT_MAP_URL, SHARED_URL } from "./phase1";
 // (throats and track lengths), and per direction a map file (identity,
 // aggregates, flows) and a tables file (the per-train rows). Loading is
 // staged so the map paints before the table data arrives:
+//   phase 0 (a visit on a city with a starter file, src/starter.ts): the
+//     starter (one city's opening map) and the outline; the map draws, and
+//     what needs the other cities waits; the full atlas of phase 1 then
+//     replaces the starter's whole (nothing merges into it);
 //   phase 1: shared + out-map + outline in parallel (plus in-map when the
 //     persisted direction is inbound): the map renders and is fully
 //     interactive on this data alone;
@@ -42,6 +49,22 @@ export const IN_TABLES_URL = "assets/atlas-v2-in-tables.safetensors";
 // Every data file carries the pack format (fmt 6: renumbered sections,
 // delta-coded map flows, per-train paths with station throats); older packs would draw wrong,
 // so each file is checked on load and refused otherwise.
+/** What an atlas is built from: the shared file and the out-map, full or a starter's. */
+export interface AtlasFiles {
+  shared: SharedData;
+  outMap: OutMapData;
+}
+
+/* A starter file (src/starter.ts, docs/PACK_FORMAT.md "Starter files"): one
+   city's opening map in the shapes of the shared and out-map files, checked
+   by their guards and decoded the same way. The one reader of the format. */
+export async function fetchStarter(url: string): Promise<AtlasFiles> {
+  const [d, geom] = await Promise.all([fetchData(url), loadGeom()]);
+  const { shared, outMap } = requireStarter(d, url);
+  for (const o of outMap.origins) decodeFlows(o.flows);
+  return { shared: geom.shared(shared), outMap };
+}
+
 // Fetch the out/in map files (compact flow maps, docs/PACK_FORMAT.md "Flow
 // maps"), decoded with absolute flow section ids and format checked.
 export async function fetchOutMap(): Promise<OutMapData> {
@@ -175,17 +198,21 @@ async function fetchBytes(url: string, isFile: (u8: Uint8Array) => boolean): Pro
 }
 
 /* Fetch the shared file (atlas-v2-shared.safetensors: the shared JSON with
-   its geometry as compact streams, docs/PACK_FORMAT.md) and decode it to the
-   shared JSON, unchecked (requireShared narrows it). A file that does not
-   decode throws a FmtError naming it ("rebuild the data pack"). */
-export async function fetchShared(): Promise<unknown> {
-  const u8 = await fetchBytes(SHARED_URL, isSafetensors);
+   its geometry as compact streams, docs/PACK_FORMAT.md): decoded, format
+   checked, in the session's geometry (lib/geom swaps the shared geometry
+   before anything reads it). A file that does not decode throws a FmtError
+   naming it ("rebuild the data pack"). */
+export async function fetchShared(): Promise<SharedData> {
+  const [u8, geom] = await Promise.all([fetchBytes(SHARED_URL, isSafetensors), loadGeom()]);
+  let d: unknown;
   try {
-    return await decodeSharedFile(u8);
+    d = await decodeSharedFile(u8);
   } catch (e) {
     if (e instanceof Error) e.message = `${SHARED_URL}: ${e.message}`;
     throw e;
   }
+  requireShared(d, SHARED_URL);
+  return geom.shared(d);
 }
 
 /* Fetch one dataset file, preferring its Brotli twin (the .br asset).

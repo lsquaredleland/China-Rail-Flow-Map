@@ -133,3 +133,13 @@
   font-size: 13px;
   white-space: nowrap;
 }
+/* The full data failed behind a starter map: the note takes its Retry click. */
+.map-loading.is-error {
+  pointer-events: auto;
+}
+.map-loading.is-error .mc-btn {
+  margin-left: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
