@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { createAtlasLoader, type AtlasLoader } from "../src/atlasLoader";
+import { createAtlasLoader, type AtlasLoader, type AtlasState } from "../src/atlasLoader";
 import type { DecodedAtlas } from "../src/types";
 import { ASSETS } from "./fixture";
-import { PHASE1_URLS } from "../src/phase1";
+import { ALWAYS_PRELOAD_URLS, FULL_PHASE1_URLS, PHASE1_URLS } from "../src/phase1";
 
 const quiet = { error: console.error, warn: console.warn };
 beforeEach(() => {
@@ -44,15 +44,26 @@ const respond = (bytes: Uint8Array | null, status = 200) =>
 
 /** A fetch over the committed pack. Each request's file is logged once per
     load (the .br twin and its plain fallback count once); `fail` names files
-    whose next request is refused, `override` files served from given bytes. */
+    whose next request is refused, `override` files served from given bytes,
+    `hold(name)` holds that file's answers until the returned release runs. */
 function stubFetch() {
   const log: string[] = [];
   const fail = new Set<string>();
   const override = new Map<string, Uint8Array>();
+  const held = new Map<string, Promise<void>>();
+  const hold = (name: string) => {
+    let release = () => {};
+    held.set(name, new Promise<void>((r) => (release = r)));
+    return () => {
+      held.delete(name);
+      release();
+    };
+  };
   const orig = globalThis.fetch;
-  globalThis.fetch = ((input: string) => {
+  globalThis.fetch = (async (input: string) => {
     const name = fileOf(input);
     if (input.endsWith(".br")) log.push(name);
+    await held.get(name);
     if (fail.has(name)) {
       // Both the .br and the plain twin fail, then the file serves again.
       if (!input.endsWith(".br")) fail.delete(name);
@@ -60,7 +71,7 @@ function stubFetch() {
     }
     return Promise.resolve(respond(override.get(name) ?? asset(name)));
   }) as unknown as typeof fetch;
-  return { log, fail, override, restore: () => (globalThis.fetch = orig) };
+  return { log, fail, override, hold, restore: () => (globalThis.fetch = orig) };
 }
 
 async function until(cond: () => boolean, what: string, ms = 20000) {
@@ -75,8 +86,16 @@ const settle = () => new Promise((r) => setTimeout(r, 30));
 function newLoader() {
   const atlasRef: { current: DecodedAtlas | null } = { current: null };
   let changes = 0;
-  const loader: AtlasLoader = createAtlasLoader({ atlasRef, onChange: () => changes++ });
-  return { loader, atlasRef, changes: () => changes };
+  // Every state the loader published, in order.
+  const states: AtlasState[] = [];
+  const loader: AtlasLoader = createAtlasLoader({
+    atlasRef,
+    onChange: (st) => {
+      changes++;
+      states.push(st);
+    },
+  });
+  return { loader, atlasRef, changes: () => changes, states };
 }
 
 /** A tables file whose header names an unsupported format. */
@@ -124,8 +143,11 @@ describe("atlas loader: staged load order", () => {
     const phase1 = ["atlas-v2-out-map.bin", "atlas-v2-shared.safetensors", "china-outline.json"];
     const phase2 = ["atlas-v2-lengths.json", "atlas-v2-out-tables.safetensors", "atlas-v2-schedules.json"];
     expect(net.log.slice(0, 3).sort()).toEqual(phase1);
-    // The page's preload hints (bundle.mjs) name exactly these files.
+    // The page's preload hints for a visit without a starter (bundle.mjs: the
+    // outline statically, shared + out-map from the pre-paint script) name
+    // exactly these files. A starter visit's order is tested below.
     expect([...PHASE1_URLS].map(fileOf).sort()).toEqual(phase1);
+    expect([...FULL_PHASE1_URLS, ...ALWAYS_PRELOAD_URLS].map(fileOf).sort()).toEqual(phase1);
     expect(net.log.slice(3).sort()).toEqual(phase2);
     await until(() => loader.get().outline !== null, "outline");
     // The throats and track lengths merged with the out tables.
@@ -271,5 +293,136 @@ describe("atlas loader: retry and failures", () => {
     loader.ensureNationalFlows();
     await until(() => loader.get().nationalFlows !== null, "flows");
     expect(loader.get().nationalFlowsFailed).toBe(false);
+  });
+});
+
+/* ---------- starter files (src/starter.ts) ---------- */
+
+const GZ_STARTER = { zh: "广州", en: "Guangzhou", url: "assets/atlas-v2-starter-guangzhou.json" };
+const STARTER_FILE = "atlas-v2-starter-guangzhou.json";
+const FULL = ["atlas-v2-out-map.bin", "atlas-v2-shared.safetensors"];
+
+/** A second city's starter, as a fixture (no second city ships): the full
+    files in the starter's shape, every other origin without its map lists. */
+function beijingStarter(): Uint8Array {
+  const dec = (n: string) => JSON.parse(new TextDecoder().decode(asset(n)!));
+  const shared = dec("atlas-v2-shared.json");
+  const outMap = dec("atlas-v2-out-map.json");
+  const i = outMap.origins.findIndex((o: { zh: string }) => o.zh === "北京");
+  outMap.origins = outMap.origins.map((o: Record<string, unknown>, j: number) =>
+    j === i ? o : { ...o, dests: [], flows: [], chords: [], crow_km: [] },
+  );
+  const s = { fmt: shared.fmt, starter: { origin: i, zh: "北京", en: "Beijing" }, shared, out_map: outMap };
+  return new TextEncoder().encode(JSON.stringify(s));
+}
+
+describe("atlas loader: starter first, then the full files swapped in whole", () => {
+  test("load order: starter (+ outline), then shared + out-map, then phase 2; one onReady", async () => {
+    const { loader, atlasRef, states } = newLoader();
+    const ready: number[] = [];
+    const release = net.hold("atlas-v2-shared.safetensors");
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: (i) => ready.push(i), starter: GZ_STARTER });
+    await until(() => loader.get().fullPending, "starter atlas");
+    const starter = loader.get().atlas!;
+    expect(atlasRef.current).toBe(starter);
+    release();
+    expect(ready).toEqual([starter.data.origins.findIndex((o) => o.zh === "广州")]);
+    // Header figures: the same as the full files give.
+    expect(starter.data.train_table.length).toBeGreaterThan(10000);
+    await until(() => loader.get().outTablesReady, "out tables");
+    const s = loader.get();
+    expect(s.fullPending).toBe(false);
+    expect(s.atlas).not.toBe(starter);
+    expect(s.atlas!.data.train_table.length).toBe(starter.data.train_table.length);
+    expect(s.atlas!.data.origins[ready[0]].outbound).toBe(starter.data.origins[ready[0]].outbound);
+    expect(ready.length).toBe(1);
+    // Published atlases: the starter's (pending), then the full one, never back.
+    const atlases = states.filter((x, i) => x.atlas && x.atlas !== states[i - 1]?.atlas);
+    expect(atlases.map((x) => [x.atlas === starter, x.fullPending])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    // The starter (and the outline beside it), then the full files, then phase 2.
+    expect(net.log.slice(0, 2).sort()).toEqual([STARTER_FILE, "china-outline.json"].sort());
+    expect(net.log.slice(2, 4).sort()).toEqual(FULL);
+    expect(net.log.slice(4).sort()).toEqual([
+      "atlas-v2-lengths.json",
+      "atlas-v2-out-tables.safetensors",
+      "atlas-v2-schedules.json",
+    ]);
+    // Nothing merged into the starter atlas: the tables went into the full one.
+    expect(starter.data.origins[ready[0]].deps).toBeUndefined();
+    expect(s.atlas!.data.origins[ready[0]].deps?.length).toBeGreaterThan(0);
+  });
+
+  test("a file asked for behind the starter waits and merges into the full atlas; schedules wait too", async () => {
+    const { loader } = newLoader();
+    const release = net.hold("atlas-v2-shared.safetensors");
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    await until(() => loader.get().fullPending, "starter atlas");
+    const starter = loader.get().atlas!;
+    loader.ensureInMap(); // an inbound flip behind the starter map
+    loader.ensureSchedules();
+    expect(loader.get().inMapLoading).toBe(true);
+    await until(() => net.log.includes("atlas-v2-in-map.bin"), "in-map fetch");
+    await settle();
+    await settle();
+    // Landed, but held for the full atlas: nothing reads the starter's placeholders.
+    expect(loader.get().fullPending).toBe(true);
+    expect(loader.get().schedulesData).toBeNull();
+    expect(loader.get().inMapLoading).toBe(true);
+    release();
+    await until(() => loader.get().inTablesReady, "in tables");
+    expect(loader.get().inMapLoading).toBe(false);
+    expect(loader.get().schedulesData).not.toBeNull();
+    expect(starter.data.origins[0].srcs).toBeUndefined();
+    expect(loader.get().atlas!.data.origins[0].srcs).toBeDefined();
+  });
+
+  test("a failed starter: the full files load as without one", async () => {
+    const { loader } = newLoader();
+    net.fail.add(STARTER_FILE);
+    const ready: number[] = [];
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: (i) => ready.push(i), starter: GZ_STARTER });
+    await until(() => loader.get().outTablesReady, "out tables");
+    expect(loader.get().fullPending).toBe(false);
+    expect(loader.get().fullFailed).toBe(false);
+    expect(loader.get().loadError).toBeNull();
+    expect(ready.length).toBe(1);
+    expect(loader.get().atlas!.data.origins[ready[0]].zh).toBe("广州");
+    expect(net.log).toContain("atlas-v2-shared.safetensors");
+  });
+
+  test("failed full files behind a starter: the starter map stays, with Retry", async () => {
+    const { loader } = newLoader();
+    net.fail.add("atlas-v2-shared.safetensors");
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    await until(() => loader.get().fullFailed, "full failure");
+    const s = loader.get();
+    expect(s.fullPending).toBe(true);
+    expect(s.loadError).toBeNull();
+    expect(s.atlas!.data.train_table[0].code).toBe(""); // still the starter
+    expect(net.log).not.toContain("atlas-v2-out-tables.safetensors");
+    loader.retryFull();
+    expect(loader.get().fullFailed).toBe(false);
+    await until(() => loader.get().outTablesReady, "out tables after retry");
+    expect(loader.get().fullPending).toBe(false);
+    expect(loader.get().atlas!.data.train_table[0].code).not.toBe("");
+  });
+
+  test("a second city: ?city= picks its starter, which draws that city first", async () => {
+    const { loader } = newLoader();
+    net.override.set("atlas-v2-starter-beijing.json", beijingStarter());
+    const release = net.hold("atlas-v2-shared.safetensors");
+    const ready: number[] = [];
+    const starter = { zh: "北京", en: "Beijing", url: "assets/atlas-v2-starter-beijing.json" };
+    loader.start({ persistedIn: false, cityParam: () => "Beijing", onReady: (i) => ready.push(i), starter });
+    await until(() => loader.get().fullPending, "starter atlas");
+    expect(loader.get().atlas!.data.origins[ready[0]].zh).toBe("北京");
+    expect(net.log.slice(0, 2)).toContain("atlas-v2-starter-beijing.json");
+    release();
+    await until(() => !loader.get().fullPending, "full atlas");
+    expect(ready.length).toBe(1);
+    expect(loader.get().atlas!.data.origins[ready[0]].zh).toBe("北京");
   });
 });

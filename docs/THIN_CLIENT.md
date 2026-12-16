@@ -412,7 +412,8 @@ means `main`, and only the "After G-MAIN" bullet still applies.)*
 **Budgets to hold (from `history/DECKGL_MIGRATION.md` §4/§11):** M1/M2 frame time unchanged (no layer
 changes); M4 GPU ≤ 64 MB (unchanged); M6 deck chunk ≤ 300 KB brotli (TA1 reader ≈ 2 KB; no
 Arrow JS); M7 first deck frame ≤ 1.0 s (parse drops, so it improves); new **M15 CPU heap after
-both directions loaded ≤ 60 MB** and **M16 first-paint transfer ≤ 1.1 MB brotli**.
+both directions loaded ≤ 60 MB** and **M16 first-paint transfer ≤ 850 KB brotli**
+(420 KB from a starter file; 1.1 MB, then 1,140 KB, before 2026-12-16).
 
 ---
 

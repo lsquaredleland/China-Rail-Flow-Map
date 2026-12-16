@@ -14,6 +14,7 @@ use super::national_entries::audit_national_entries;
 use super::national_trains::{audit_national_trains, NATIONAL_TRAINS};
 use super::paths::check_paths_and_cutoffs;
 use super::schedules::{check_dep_stop_pos, check_schedules};
+use super::starters::check_starters;
 use super::tables::*;
 use crate::country::Country;
 use crfm_pack::pack;
@@ -60,6 +61,7 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
     let mut ok = check_formats(&shared, &out_map, &in_map, &out_t, &in_t);
     ok &= check_shared_geometry(dir, &shared);
     ok &= check_split(&shared, &lengths);
+    ok &= check_starters(dir, &shared, &out_map, country);
     // The throats ship in the lengths file (first-paint split); the checks
     // below read them with the rest of the shared geometry.
     shared["throats"] = lengths["throats"].clone();

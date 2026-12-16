@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { DecodedAtlas } from "../types";
 import { INITIAL_ATLAS_STATE, createAtlasLoader } from "../atlasLoader";
-import { initialDirection } from "./useUrlState";
+import { initialDirection, initialNational } from "./useUrlState";
+import { pickStarter, starterList } from "../starter";
+import { pageSession } from "../session";
 
 /* The staged data loader (../atlasLoader.ts) as React state: the loader is
    built once per session and pushes each new state through setState. */
@@ -33,15 +35,23 @@ export function useAtlasData({
   }, [loader, selectedTrainCode]);
 
   /* ---------- load (phase 1) ---------- */
-  useEffect(
-    () =>
-      loader.start({
-        persistedIn: initialDirection() === "in",
-        cityParam: () => new URLSearchParams(window.location.search).get("city"),
-        onReady: (def) => onReadyRef.current(def),
-      }),
-    [loader],
-  );
+  useEffect(() => {
+    const persistedIn = initialDirection() === "in";
+    const city = () => new URLSearchParams(window.location.search).get("city");
+    // The pre-paint script (index.template.html) preloads the same starter.
+    const starter = pickStarter(starterList(), {
+      city: city(),
+      national: initialNational(),
+      octi: pageSession().geom === "octi",
+      inbound: persistedIn,
+    });
+    return loader.start({
+      persistedIn,
+      cityParam: city,
+      onReady: (def) => onReadyRef.current(def),
+      starter,
+    });
+  }, [loader]);
 
   return {
     ...state,
@@ -53,5 +63,6 @@ export function useAtlasData({
     ensureNationalFlows: loader.ensureNationalFlows,
     ensureNationalEntries: loader.ensureNationalEntries,
     ensureNationalTrains: loader.ensureNationalTrains,
+    retryFull: loader.retryFull,
   };
 }

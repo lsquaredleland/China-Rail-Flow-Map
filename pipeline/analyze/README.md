@@ -20,6 +20,7 @@ format is the `crfm-pack` crate (`pipeline/pack`), China's data the
 |---|---|
 | `atlas` | Sections, flows and per-train tables from the routed legs (v1 combined JSON) |
 | `atlaspack` | Packs v1 into the v2 files in `web/public/assets` (`.json` / `.json.br`) |
+| `starters` | The per-city starter files (`atlas-v2-starter-<city>.json.br`) from the pack's shared and out-map files alone; `just starters` |
 | `audit` | The gate: dropped chains 0, flow lost 0; `--pack-only` checks a committed pack (CI) |
 
 Run from `pipeline/`: `cargo run --release -p analyze-rs --bin <name>`.

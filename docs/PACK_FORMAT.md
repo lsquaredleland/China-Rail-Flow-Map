@@ -405,6 +405,65 @@ distinct neighbours over all lines, an arc known forwards or backwards is
 always reused, and `div` is the greatest common divisor of all network
 coordinates (10 today).
 
+## Starter files (2026-12-16)
+
+A starter is a small, self-contained file per configured city that holds only
+what that city's opening outbound map draws, so the site draws it before the
+full phase-1 files (shared + out-map) arrive. The client then builds the full
+atlas from the full files and replaces the starter's atlas whole; nothing is
+merged into a starter atlas (owner decision, `docs/DECISIONS.md` 2026-12-16).
+
+| | |
+|---|---|
+| File | `atlas-v2-starter-<city>.json.br`, `<city>` = the origin's `en` in lower case, other characters as `-` (`atlas-v2-starter-guangzhou.json.br`) |
+| Cities | `crfm_cn::STARTER_CITIES` (`pipeline/cn/src/lib.rs`), reached through `Country::starter_cities`: the one list |
+| Writer | `pipeline/pack/src/starter.rs` (`build`, `encode`), run by the `starters` program (`just starters`, and `scripts/rebuild_pack.sh` after `atlaspack`) |
+| Reader | `web/src/data.ts` `fetchStarter` (guard `requireStarter`); which visit uses which: `web/src/starter.ts` |
+| Check | `audit` (pack pass, so CI `pack-audit`): each listed city's file equals what `starters` derives from the pack, passes `starter::check`, and no unlisted starter file exists. `web/tests/starter.test.ts`: each file draws what the full files draw for its city |
+
+```text
+{"fmt": 6,
+ "starter": {"origin": 0, "zh": "广州", "en": "Guangzhou"},
+ "shared":  <atlas-v2-shared.json with the rows it does not need as placeholders>,
+ "out_map": <atlas-v2-out-map.json, other origins without their map lists>}
+```
+
+- **Same ids.** Every table keeps the full file's length and order, so an
+  origin, city, station, section, train or line index means the same in both
+  and the UI's state (selected city, pinned destination, hover) survives the
+  swap. The client runs the full files' guards (`requireShared`,
+  `requireOutMap`), `prepAtlas` and `buildOrigin` on it unchanged.
+- **Kept rows**, for origin `o`: the sections of `o`'s flow rows, the `lines`
+  they name and their ferry rows; the cities of `o`, its `dests` and
+  `crow_km`; the stations its chords join and the close-up stations of those
+  cities; the whole backdrop `network` (drawn on the opening map, and it sets
+  the fitted extent). `in_sections` and `train_table` keep no row. Every other
+  shared field (`fmt`, `build`, `calendar`, `about`, `class_buckets`)
+  verbatim. In `out_map`, `o`'s entry verbatim; every other origin keeps its
+  identity and counts with `dests`, `flows`, `chords`, `crow_km` empty.
+- **Placeholders**: section `{"g":""}`, line `["",""]`, station
+  `{"zh":"","en":""}`, train `{"code":"","class":"","ci":0}`, city
+  `{"zh":"","en":"","pt":<its own point>}` (the fitted extent counts every
+  city point). Nothing that reads a placeholder runs before the swap: the
+  other origins, the inbound view, national mode, the tables and the
+  animation wait for the full atlas.
+- **Header figures** (trains in the pack, the origin's trains, cities and
+  busiest flow) come out equal: `train_table` keeps its length, the origin's
+  entry is verbatim.
+
+Sizes (brotli, the 2026-12-16 pack), 广州: 353,017 bytes with the network,
+158,200 without it (decided by measurement: `docs/DECISIONS.md`). A visit on
+a starter city downloads 广州's map data twice (the starter, then the full
+files), so its total grows by the starter's size.
+
+**Adding a city.** Add its origin name to `STARTER_CITIES` in
+`pipeline/cn/src/lib.rs`, run `just starters`, and commit the new
+`web/public/assets/atlas-v2-starter-<city>.json.br`. The build finds the file
+and bakes it into the bundle and the page's pre-paint preload, so `?city=` for
+that city starts from it; no client change. Removing a city: drop it from the
+list and rerun `just starters` (it deletes the file). The audit fails on a
+missing, stale or unlisted file.
+
 ## Changing the layout
 
 1. Change `encode_tables` / `decode_tables` in `columns.rs` and the reader in

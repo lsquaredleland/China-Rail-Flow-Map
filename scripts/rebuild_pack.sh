@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage: scripts/rebuild_pack.sh <out_dir> [--audit | --audit-only]
 # Rebuilds the live pack into <out_dir> with the shipped recipe (docs/PIPELINE.md
-# step 5): corridor-router -> atlas -> atlaspack, then optionally the full audit
+# step 5): corridor-router -> atlas -> atlaspack -> starters, then optionally the full audit
 # with the goldens. --audit-only re-audits a pack already in <out_dir> (copy
 # *.br there first; it reads the router outputs in <out_dir>/router, or R=<dir>).
 # Inputs: the committed data/ (station tables, the frozen router baseline in
@@ -45,6 +45,8 @@ cd analyze
 if [ "$MODE" != "--audit-only" ]; then
   ATLAS_OUT=$OUT/china-flow-atlas-data.json ../target/release/atlas > "$OUT/atlas.log" 2>&1
   ../target/release/atlaspack --in "$OUT/china-flow-atlas-data.json" --out-dir "$OUT" > "$OUT/pack.log" 2>&1
+  # The starter files come from the pack files alone (docs/PACK_FORMAT.md "Starter files").
+  ../target/release/starters --pack "$OUT" > "$OUT/starters.log" 2>&1
 fi
 if [ "$MODE" = "--audit" ] || [ "$MODE" = "--audit-only" ]; then
   if AUDIT_PACK_DIR=$OUT ../target/release/audit --goldens "$ROOT/pipeline/goldens.json" > "$OUT/audit.log" 2>&1; then

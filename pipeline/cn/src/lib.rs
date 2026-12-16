@@ -20,6 +20,12 @@ pub use station_en::station_en;
 /// featured on the map.
 pub const FEATURED_ORIGINS: [(&str, &str); 2] = [("拉萨", "Lhasa"), ("香港", "Hong Kong")];
 
+/// The cities that get a starter file (docs/PACK_FORMAT.md "Starter files"):
+/// a small file with only that city's opening outbound map, which the site
+/// draws before the full data arrives. Origin names (zh). Adding a city is one
+/// entry here plus `just starters`.
+pub const STARTER_CITIES: [&str; 1] = ["广州"];
+
 /// Who publishes the timetables, as the pack's `shared.about` sentence names
 /// them (`crfm_pack::provenance::about_block`).
 pub const TIMETABLE_SOURCE: &str = "China Railway (12306)";

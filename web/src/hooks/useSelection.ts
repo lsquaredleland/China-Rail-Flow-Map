@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Dispatch, RefObject } from "react";
 import type { CityPointVM, Direction, DistUnit, OriginVM } from "../types";
 import { FLOW_CLASSES, asDest, asSrc, filterOrigin } from "../lib";
@@ -19,6 +19,45 @@ export function clearOriginSelection(s: {
   s.setSelectedTrainCode(null);
   s.setIsolatedTrainCode(null);
   s.setPanelCity(null);
+}
+
+/** An origin switch asked for while a starter map is up (one city's opening
+    map, atlasLoader): it waits for the full data. `defer(idx)` keeps the
+    last one asked for and says whether it had to wait; `waiting` is set
+    each render from the loader's `fullPending`. */
+export interface OriginDeferral {
+  waiting: { current: boolean };
+  next: { current: number | null };
+  defer: (idx: number) => boolean;
+}
+
+export function useOriginDeferral(): OriginDeferral {
+  const waiting = useRef(false);
+  const next = useRef<number | null>(null);
+  const defer = useCallback((idx: number) => {
+    if (!waiting.current) return false;
+    next.current = idx;
+    return true;
+  }, []);
+  return useMemo(() => ({ waiting, next, defer }), [defer]);
+}
+
+/** Runs the deferred origin switch once the full data is in (`fullPending` false). */
+export function useDeferredOriginRun(
+  d: OriginDeferral,
+  fullPending: boolean,
+  originIdx: number,
+  select: (idx: number) => void,
+): void {
+  d.waiting.current = fullPending;
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  useEffect(() => {
+    if (fullPending || d.next.current === null) return;
+    const idx = d.next.current;
+    d.next.current = null;
+    if (idx !== originIdx) selectRef.current(idx);
+  }, [d, fullPending, originIdx]);
 }
 
 export function useTrainSelection() {

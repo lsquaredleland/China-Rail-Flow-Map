@@ -134,6 +134,8 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 #   atlas-v2-shared.safetensors(.br)  (the shared file, geometry as compact streams)
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
 #   china-flow-atlas-data-v2.json(.br)  (original section numbering)
+./target/release/starters --pack <dir>  # the starter files, from the pack alone:
+#   atlas-v2-starter-<city>.json.br (docs/PACK_FORMAT.md "Starter files")
 ./target/release/audit        # the audit gate, must report:
                               # dropped chains 0, flow lost 0
 ```
@@ -143,7 +145,7 @@ the `.json.br` files the web app fetches: `atlas-v2-{shared,out-map,out-tables,i
 the national files `atlas-v2-{national,national-trains,national-entries}.json.br`
 (fetched only in national mode; shipped since 2026-10-25) and
 `china-outline.json.br`, plus `atlas-v2-{out-tables,in-tables,shared}.safetensors.br` and
-`atlas-v2-{out-map,in-map}.bin.br`. Copy just those.
+`atlas-v2-{out-map,in-map}.bin.br` and the starter files `atlas-v2-starter-*.json.br`. Copy just those.
 The client loads the tables, the shared file and the flow maps from these twins (integer
 columns; the shared file's geometry and the flow maps as compact streams,
 `docs/PACK_FORMAT.md`); `atlas-v2-{out-tables,in-tables,shared,out-map,in-map}.json.br` stay in the
@@ -179,7 +181,7 @@ any of them changes the tree hash.
 
 **One command:** `scripts/rebuild_pack.sh <out_dir> --audit` (`just
 pack-rebuild <out_dir>`) checks `data/INPUTS.sha256` (it stops on "missing or
-changed input: X"), then runs the corridor-router → atlas → atlaspack → audit
+changed input: X"), then runs the corridor-router → atlas → atlaspack → starters → audit
 block below on the committed inputs, the router into `<out_dir>/router`
 (`R=<dir>` reuses an earlier router run instead). `node scripts/cmp_pack.mjs web/public/assets <out_dir>` then checks
 the result byte for byte, ignoring the `build` provenance block. A refactor must
@@ -236,6 +238,7 @@ export ATLAS_LEG_PATHS=$R/leg_paths.json
 export ATLAS_PAIR_PATHS=$CRFM_DATA_DIR/pair_path_fixes.json,$R/pair_paths_canonical.json
 ATLAS_OUT=$O/china-flow-atlas-data.json ./target/release/atlas
 ./target/release/atlaspack --in $O/china-flow-atlas-data.json --out-dir $O
+./target/release/starters --pack $O                 # the starter files (PACK_FORMAT.md)
 AUDIT_PACK_DIR=$O ./target/release/audit          # full audit + pack gates + goldens
 # audit reads <name>.json.br when present, else <name>.json, so this audits the
 # committed pack too (what the CI `pack-audit` job does):
@@ -398,9 +401,9 @@ workspace, `pack` only on `core`, `cn` on `pack` (the ferry is a
 
 | Crate | Holds | Bins |
 |---|---|---|
-| `pipeline/pack` (`crfm-pack`) | The pack format: `pack` (`DATA_FMT`, the readers, flow-row and table expansion), `columns` (the safetensors table columns), `provenance` (hash, pipeline tree, `shared.about`), `facts` (the client-matching geometry facts), `packdiff` (secdiff's engine). No country data, nothing from the atlas build. | `secdiff` |
-| `pipeline/cn` (`crfm-cn`) | China: the city gazetteer and its corrections (`gazetteer`), English names (`station_en`), train-class letters (`classes`), the Qiongzhou Strait ferry (`ferry`), featured origins, the timetable source and the dated input file names (`files`). | none |
-| `pipeline/analyze` (`analyze-rs`) | The atlas build and the audit, and the `Country` seam (`country.rs`) through which both reach the country's data. | `atlas`, `atlaspack`, `audit` |
+| `pipeline/pack` (`crfm-pack`) | The pack format: `pack` (`DATA_FMT`, the readers, flow-row and table expansion), `columns` (the safetensors table columns), `flows` (the compact flow maps), `geomcodec` (the compact track geometry), `provenance` (hash, pipeline tree, `shared.about`), `facts` (the client-matching geometry facts), `packdiff` (secdiff's engine), `starter` (the per-city starter files and their check). No country data, nothing from the atlas build. | `secdiff`, `geompack` |
+| `pipeline/cn` (`crfm-cn`) | China: the city gazetteer and its corrections (`gazetteer`), English names (`station_en`), train-class letters (`classes`), the Qiongzhou Strait ferry (`ferry`), featured origins, the starter cities (`STARTER_CITIES`), the timetable source and the dated input file names (`files`). | none |
+| `pipeline/analyze` (`analyze-rs`) | The atlas build and the audit, and the `Country` seam (`country.rs`) through which both reach the country's data. | `atlas`, `atlaspack`, `starters`, `audit` |
 
 `atlaspack` stays in `analyze`: it fills the pack from the v1 atlas with the
 country's classes, ferry and timetable source and with `entries` (the motion

@@ -14,11 +14,13 @@ if (!a || !b) {
   console.error("usage: node scripts/cmp_pack.mjs <base_dir> <new_dir>");
   process.exit(2);
 }
-const PROV = new Set([
+// The starter files carry shared's build block too (docs/PACK_FORMAT.md "Starter files").
+const PROV_FILES = new Set([
   "atlas-v2-shared.json.br",
   "atlas-v2-shared.safetensors.br",
   "china-flow-atlas-data-v2.json.br",
 ]);
+const PROV = { has: (f) => PROV_FILES.has(f) || /^atlas-v2-starter-.*\.json\.br$/.test(f) };
 // Not in both by design: the combined v2 file is never shipped; the outline comes from
 // pipeline/outline and the octi schematic from scripts/octi/build.sh (web/tests/geom.test.ts
 // checks it matches), neither from rebuild_pack.sh.

@@ -9,6 +9,7 @@ import type { MapApi } from "./MapHost";
 
 export default function Toolbar({
   origins,
+  originsWaiting = false,
   originIdx,
   onSelectOrigin,
   direction,
@@ -39,6 +40,8 @@ export default function Toolbar({
   activeFilterCount,
 }: {
   origins: RawOrigin[];
+  /** The other origins are still loading (a starter map is up): the picker says so. */
+  originsWaiting?: boolean | undefined;
   originIdx: number;
   onSelectOrigin: (idx: number) => void;
   direction: Direction;
@@ -112,7 +115,7 @@ export default function Toolbar({
               <span className="lb-long">Origin city</span>
               <span className="lb-short">From</span>
             </label>
-            <CityPicker origins={origins} curIdx={originIdx} onSelect={onSelectOrigin} />
+            <CityPicker origins={origins} waiting={originsWaiting} curIdx={originIdx} onSelect={onSelectOrigin} />
           </div>
           <button
             id="dirToggle"

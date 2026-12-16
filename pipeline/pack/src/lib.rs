@@ -15,6 +15,8 @@
 //! - `geomcodec`: the compact track-geometry format of the shared file
 //!   (`crfm-geom-1`, range-coded streams; encoder and decoder).
 //! - `packdiff`: the diff of two packs that `secdiff --packs` prints.
+//! - `starter`: the per-city starter files (a city's opening map, drawn
+//!   before the full files arrive), derived from the pack files alone.
 
 pub mod columns;
 pub mod facts;
@@ -23,3 +25,4 @@ pub mod geomcodec;
 pub mod pack;
 pub mod packdiff;
 pub mod provenance;
+pub mod starter;

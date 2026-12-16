@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { RawOrigin } from "../types";
 import { enName } from "../lib";
+import { LoadingIcon } from "./LoadingIcon";
 
 interface Props {
   origins: RawOrigin[];
+  /** The other origins have not loaded yet (a starter map is up): the list says so instead. */
+  waiting?: boolean | undefined;
   curIdx: number;
   onSelect: (idx: number) => void;
 }
@@ -15,7 +18,7 @@ const narrow = () =>
   typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
 const display = (o: RawOrigin) => enName(o.en) + (narrow() ? " " : " · ") + o.zh;
 
-export default function CityPicker({ origins, curIdx, onSelect }: Props) {
+export default function CityPicker({ origins, waiting = false, curIdx, onSelect }: Props) {
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -43,9 +46,12 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
 
   // Keep the box showing the selected city whenever the origin changes
   // from outside (initial load, a pick from this list).
+  // Keyed on the name: the full data replacing a starter map (atlasLoader)
+  // brings a new object for the same city, which must not clear typed text.
+  const curName = cur ? display(cur) : null;
   useEffect(() => {
-    if (cur) setValue(display(cur));
-  }, [cur]);
+    if (curName !== null) setValue(curName);
+  }, [curName]);
 
   // Keep the active option scrolled into view, as the original did.
   useEffect(() => {
@@ -74,7 +80,7 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
   };
 
   const choose = (pos: number) => {
-    if (pos < 0 || pos >= items.length) return;
+    if (waiting || pos < 0 || pos >= items.length) return;
     onSelect(items[pos]);
     setOpen(false);
     if (inputRef.current) inputRef.current.blur();
@@ -142,7 +148,12 @@ export default function CityPicker({ origins, curIdx, onSelect }: Props) {
           choose(parseInt(opt.getAttribute("data-pos") || "0", 10));
         }}
       >
-        {items.length === 0 ? (
+        {waiting ? (
+          <div className="none" role="status">
+            <LoadingIcon />
+            Loading the other cities…
+          </div>
+        ) : items.length === 0 ? (
           <div className="none">No city matches that search.</div>
         ) : (
           items.map((originIdx, pos) => {

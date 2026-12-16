@@ -73,6 +73,20 @@ export function requireOutMap(d: unknown, url: string): asserts d is OutMapData 
   requireOrigins(header(d, url), ["dests", "flows", "chords", "crow_km"], url);
 }
 
+/** Throw a FmtError unless `d` is a starter file (docs/PACK_FORMAT.md
+    "Starter files"): its own header, a shared part and an out-map part that
+    pass their files' guards. Returns the two parts. */
+export function requireStarter(d: unknown, url: string): { shared: SharedData; outMap: OutMapData } {
+  const o = header(d, url);
+  const st = o["starter"];
+  if (!isObj(st) || typeof st["zh"] !== "string") fail(url, "starter file needs starter {origin, zh, en}");
+  const shared = o["shared"];
+  const outMap = o["out_map"];
+  requireShared(shared, url);
+  requireOutMap(outMap, url);
+  return { shared, outMap };
+}
+
 /** Throw a FmtError unless `d` is an atlas-v2-in-map.json. */
 export function requireInMap(d: unknown, url: string): asserts d is InMapData {
   requireOrigins(header(d, url), ["srcs", "in_flows", "in_crow_km"], url);

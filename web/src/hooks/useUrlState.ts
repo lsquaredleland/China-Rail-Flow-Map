@@ -5,6 +5,7 @@ import type { DecodedAtlas, Direction, DistUnit } from "../types";
 import { enName, mapStyle, requestedMode, resolveMode, skinHasModeToggle, skinOffersGeom } from "../lib";
 import type { MapStyle, Mode } from "../lib";
 import { pageSession } from "../session";
+import { matchesCity } from "../starter";
 import type { MapApi } from "../components/MapHost";
 
 /* URL and persisted state: the ?city/lat/lon/z/theme/skin/national query, and
@@ -113,20 +114,6 @@ function phoneDefaultCamera(): (Camera & { scale: number }) | null {
   } catch {
     return null;
   }
-}
-
-export function matchesCity(o: { zh: string; en: string }, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  const qClean = q.replace(/[\s\-_'’]+/g, "");
-  const enFixed = enName(o.en).toLowerCase();
-  const enRaw = o.en.toLowerCase();
-  return (
-    o.zh === query.trim() ||
-    enFixed === q ||
-    enRaw === q ||
-    enFixed.replace(/[\s\-_'’]+/g, "") === qClean ||
-    enRaw.replace(/[\s\-_'’]+/g, "") === qClean
-  );
 }
 
 /* Direction, distance unit, infrastructure overlay, day/night theme and skin:
