@@ -7,6 +7,7 @@ import { brotliDecompressSync } from "node:zlib";
 import { createAtlasLoader, type AtlasLoader } from "../src/atlasLoader";
 import type { DecodedAtlas } from "../src/types";
 import { ASSETS } from "./fixture";
+import { PHASE1_URLS } from "../src/phase1";
 
 const quiet = { error: console.error, warn: console.warn };
 beforeEach(() => {
@@ -123,6 +124,8 @@ describe("atlas loader: staged load order", () => {
     const phase1 = ["atlas-v2-out-map.json", "atlas-v2-shared.json", "china-outline.json"];
     const phase2 = ["atlas-v2-lengths.json", "atlas-v2-out-tables.safetensors", "atlas-v2-schedules.json"];
     expect(net.log.slice(0, 3).sort()).toEqual(phase1);
+    // The page's preload hints (bundle.mjs) name exactly these files.
+    expect([...PHASE1_URLS].map(fileOf).sort()).toEqual(phase1);
     expect(net.log.slice(3).sort()).toEqual(phase2);
     await until(() => loader.get().outline !== null, "outline");
     // The throats and track lengths merged with the out tables.

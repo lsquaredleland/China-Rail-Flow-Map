@@ -172,6 +172,17 @@ const skinMod = await esbuild.build({
 const { SKIN_MANIFEST, fillSkinTables } = await import(
   "data:text/javascript;base64," + Buffer.from(skinMod.outputFiles[0].text).toString("base64")
 );
+// The phase-1 data files (src/phase1.ts), for the preload hints.
+const phase1Mod = await esbuild.build({
+  stdin: { contents: 'export { PHASE1_URLS } from "./phase1";', resolveDir: "src", loader: "ts" },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+});
+const { PHASE1_URLS } = await import(
+  "data:text/javascript;base64," + Buffer.from(phase1Mod.outputFiles[0].text).toString("base64")
+);
 const cssOnDisk = readdirSync("src/styles").filter((f) => f.endsWith(".css"));
 const unlisted = cssOnDisk.filter((f) => !CSS_ORDER.includes(f));
 if (unlisted.length) {
@@ -235,7 +246,20 @@ for (const { name, text } of Object.values(skinCss)) writeFileSync(`dist/${name}
 // Google hosts are the ones GA4 documents. frame-ancestors only works as a
 // header, so it is in vercel.json.
 // The pre-paint skin tables first, while the template is still only itself.
+// Preload hints for the phase-1 data files, so they download beside the
+// bundle instead of after it. A link is not a script, so the CSP hashes are
+// untouched. as=fetch + crossorigin=anonymous matches the app's plain
+// same-origin fetch(url) (credentials same-origin), so the browser reuses
+// the preloaded response.
+const preloads = PHASE1_URLS.map((u) => {
+  if (!assetManifest[u]) {
+    console.error(`phase-1 file ${u} is not in the asset manifest`);
+    process.exit(1);
+  }
+  return `<link rel="preload" as="fetch" crossorigin="anonymous" href="${assetManifest[u]}" />`;
+}).join("\n    ");
 let html = fillSkinTables(tpl, (id) => skinCss[id].name)
+  .replace("<!--__PRELOADS__-->", () => preloads)
   .replace("/*__CSS__*/", () => css)
   .replace("/*__BUNDLE__*/", () => js);
 const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
