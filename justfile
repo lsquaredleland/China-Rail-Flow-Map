@@ -81,3 +81,8 @@ pack-audit:
 # Rebuild the octi schematic asset (macOS, about 6 minutes; docs/OCTI.md).
 octi:
     scripts/octi/build.sh
+
+# Rebuild the self-hosted web fonts (subset woff2 + web/src/styles/fonts.css) from the pinned
+# upstream fonts, the pack and the UI source. Rerun after the pack or UI copy gains characters.
+fonts:
+    uv run -q --with fonttools==4.60.2 --with brotli==1.1.0 python3 -I scripts/fonts/build_fonts.py

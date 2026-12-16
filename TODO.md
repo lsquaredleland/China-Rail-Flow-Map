@@ -64,11 +64,10 @@ the step toward a second country. Design and PR sequence:
 - Budgets to hold: M15 JS heap after both directions at most 60 MB (owner
   question 9: confirm on a real phone), M16 first paint at most 1.1 MB, deck
   chunk at most 300 KB (240.8 KB now).
-- **Web fonts are the next big first-visit cost: about 768 KB** (Google Fonts CSS 92 KB,
-  Inter 47 KB, 11 Noto Sans SC slices about 630 KB across weights 400/500/700). Options,
-  each changing how CJK text renders (owner call): fewer weights; the device's own CJK
-  font with Noto as fallback; or a self-hosted subset of only the characters the pack
-  uses (likely 100 to 200 KB, identical everywhere, no Google request).
+- Done (2026-12-16, owner decision): web fonts are self-hosted subsets (`just fonts`,
+  `scripts/fonts/build_fonts.py`). Font bytes about 652 KB to 327 KB (77 KB before the map,
+  was about 365 KB); Slow 4G, CPU 4x, cold, 5-run medians: first paint 3,448 to 2,020 ms,
+  live map 11,245 to 9,629 ms, before the map 1,874 to 1,587 KB, total 5,232 to 4,907 KB.
 - **CI stall on SwiftShader:** selecting a destination issues about 5 synchronous deck
   redraws within 40 ms; on CI's software GPU each frame costs seconds and the label
   canvas blocks on GPU backpressure, so the cards-layout check is slow and flaky.

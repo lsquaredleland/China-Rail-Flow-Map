@@ -9,8 +9,8 @@
    TERMINAL_CSS) into one stylesheet that loads only for this skin, after
    paper's. Every rule is scoped to :root[data-skin="terminal"], so paper
    never matches one (a test checks). Share Tech Mono is declared in the
-   page's Google Fonts link: a browser fetches a face only when text uses it,
-   so paper never downloads it. */
+   page's self-hosted @font-face rules (src/styles/fonts.css): a browser
+   fetches a face only when text uses it, so paper never downloads it. */
 :root[data-skin="terminal"] {
   color-scheme: dark;
   --t-ground: #04060c;

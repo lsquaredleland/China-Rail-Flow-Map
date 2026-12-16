@@ -1,5 +1,5 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 120,
-  "ignorePatterns": ["dist/**", "public/**", "shots-out/**"]
+  "ignorePatterns": ["dist/**", "public/**", "shots-out/**", "src/styles/fonts.css"]
 }
