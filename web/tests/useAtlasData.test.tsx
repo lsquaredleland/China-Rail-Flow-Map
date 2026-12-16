@@ -288,6 +288,23 @@ describe("atlas loader: retry and failures", () => {
     expect(loader.get().loadError).toBeNull();
   });
 
+  test("national flow entries that failed are fetched again, and their notice clears", async () => {
+    const { loader } = newLoader();
+    const ENTRIES = "atlas-v2-national-entries.bin";
+    net.fail.add(ENTRIES);
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {} });
+    loader.ensureNationalIndex();
+    loader.ensureNationalFlows();
+    loader.ensureNationalEntries();
+    await until(() => loader.get().nationalFlowsFailed && loader.get().nationalFlows !== null, "entries failure");
+    // What Retry asks for (useNationalMode retryNatLoad): the totals are in already.
+    loader.ensureNationalFlows();
+    expect(loader.get().nationalFlowsFailed).toBe(true);
+    loader.ensureNationalEntries();
+    await until(() => loader.get().nationalEntries !== null, "entries");
+    expect(loader.get().nationalFlowsFailed).toBe(false);
+  });
+
   test("a wrong data format in a staged tables file is the map's load error", async () => {
     const { loader } = newLoader();
     net.override.set(OUT_T, fmt999Tables());

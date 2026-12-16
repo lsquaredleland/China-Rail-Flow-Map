@@ -93,8 +93,11 @@ export function useNationalMode(i: NationalModeInput) {
 
   const retryNatLoad = () => {
     if (i.nationalIndexFailed) i.ensureNationalIndex();
-    else if (i.nationalFlowsFailed && natFlowsOn) i.ensureNationalFlows();
-    else if (i.nationalTrainsFailed && natTrainsOn) i.ensureNationalTrains();
+    else if (i.nationalFlowsFailed && natFlowsOn) {
+      // Either flows file may be the one that failed.
+      i.ensureNationalFlows();
+      if (natTrainsOn) i.ensureNationalEntries();
+    } else if (i.nationalTrainsFailed && natTrainsOn) i.ensureNationalTrains();
   };
 
   return {

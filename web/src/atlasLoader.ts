@@ -402,6 +402,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
     onApply: (b) => {
       if (entriesDecoded?.src === b) set({ nationalEntries: entriesDecoded.d });
     },
+    onStart: () => set({ nationalFlowsFailed: false }),
     onError: (err) => {
       console.warn("Failed to load national flow entries:", err);
       set({ nationalFlowsFailed: true });

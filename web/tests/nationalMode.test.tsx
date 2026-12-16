@@ -55,14 +55,14 @@ describe("useNationalMode load failure notices and retry wiring", () => {
     expect(calls.slice(callsBefore)).toEqual(["index"]);
   });
 
-  test("nationalFlowsFailed wires to national flow notice and retries via ensureNationalFlows", () => {
+  test("nationalFlowsFailed wires to national flow notice and retries both flows files", () => {
     const { input, calls } = makeInput({ nationalFlowsFailed: true });
     const res = renderNationalHook(input);
     expect(res.natLoadError).toBe("The national flow data could not be loaded.");
 
     const callsBefore = calls.length;
     res.retryNatLoad();
-    expect(calls.slice(callsBefore)).toEqual(["flows"]);
+    expect(calls.slice(callsBefore)).toEqual(["flows", "entries"]);
   });
 
   test("nationalTrainsFailed wires to national train notice and retries via ensureNationalTrains", () => {
