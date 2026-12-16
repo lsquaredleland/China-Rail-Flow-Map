@@ -12,6 +12,7 @@ import { loadDeck } from "./map/deck/load";
 import type { DeckHandle } from "./map/deck/DeckHost";
 import { RELOAD_NOTICE, onStaleReload } from "../staleReload";
 import { LoadingIcon } from "./LoadingIcon";
+import { loadAnalytics } from "../lib/analytics";
 
 export type { AnimListener, AnimState, MapApi } from "./map/context";
 
@@ -168,6 +169,11 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
       h?.destroy();
     };
   }, [M]);
+  // Analytics waits for the first map; a map that cannot open must not hold it back.
+  const opening = deckState === "loading" || (deckState === "ready" && !props.cur && !props.loadError);
+  useEffect(() => {
+    if (!opening) loadAnalytics();
+  }, [opening]);
   // The deck canvas fades with the overlay canvas on an origin switch.
   useEffect(() => {
     document.getElementById("deckcv")?.classList.toggle("switching", switching);

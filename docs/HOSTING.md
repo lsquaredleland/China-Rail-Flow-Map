@@ -153,7 +153,8 @@ the default skin.** Not a second branch or a second Vercel project.
 Every zone setting above already applies: it is one zone and the same page
 with the same CSP hashes. Analytics: both hosts load GA (`PROD_HOSTS` in
 `web/src/lib/analytics.ts`, one stream; GA records the hostname with each page
-view).
+view). The script is fetched once the map is up or has failed to open; commands
+queue until then.
 
 Cost: each hostname has its own browser cache, so someone who visits both
 downloads the pack twice. Cloudflare's edge cache serves both, so the Vercel
