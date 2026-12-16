@@ -1,4 +1,4 @@
-# Pack format: the per-train tables files and the geometry facts
+# Pack format: the per-train tables files, the flow maps and the geometry facts
 
 **Status:** current. Layout `crfm-tables-1` on pack `fmt` 6; the client has loaded the tables from these files since PR #140.
 
@@ -176,10 +176,90 @@ client's `requireShared` fails on the missing `throats` / `sec_cum`, and this
 client's refuses a shared file that still carries them, before the map
 draws. `DATA_FMT` stays 6.
 
+## Flow maps (2026-12-16)
+
+`atlas-v2-out-map.bin` and `atlas-v2-in-map.bin` are what the client loads
+for the map: exactly the content of `atlas-v2-out-map.json` /
+`atlas-v2-in-map.json` (every city, every value, floats included), stored as
+integer streams that brotli compresses about a third smaller. `atlaspack`
+refuses to write a file that does not decode back to the JSON text byte for
+byte, and `audit` checks the committed files the same way. The JSON files
+stay in `web/public/assets` for the tests and the tools (secdiff, the audit)
+and are not deployed (`TOOLS_ONLY` in `web/bundle.mjs`).
+
+- Writer and reader: `pipeline/pack/src/flows.rs` (`encode_map`,
+  `decode_map`, `FORMAT = "crfm-flows-1"`).
+- Client reader: `web/src/lib/pack/flows.ts` (`decodeFlowMap`), called by
+  `fetchOutMap` / `fetchInMap`. It returns what the JSON held, with the flow
+  rows' section ids already absolute (what `decodeFlows` does to the JSON).
+
+### Layout
+
+```
+"crfm-flows-1"   12 bytes, the format name
+tag              varint: 0 out-map, 1 in-map
+fmt              varint: DATA_FMT
+n                varint: origins
+len[22]          varint: the byte length of each stream
+stream[22]       the streams, back to back
+```
+
+Every number is an unsigned LEB128 varint; a signed value is zigzag-coded
+(`0, -1, 1, -2, ...` as `0, 1, 2, 3, ...`). Each stream holds one kind of
+value for every origin, origin 0 first ("by column"), so similar values sit
+together. The decoder walks the origins in order with one cursor per stream;
+every stream must end exactly where its length says.
+
+| Stream | Per | Value |
+|---|---|---|
+| `meta` | origin | Byte length, then a JSON object of the origin's other fields, in file order: out `zh, en, pt, outbound, inbound, fully_tracked, chords, crow_km`; in `in_crow_km`. The text is what the JSON file holds, so floats keep their exact shortest form. |
+| `rows` | origin | Number of destination rows (`dests` / `srcs`). |
+| `city` | row | `city`. |
+| `trains` | row | The first row's `trains`, then the drop from the row before (rows are sorted by trains, most first). |
+| `fast` | row | `trains - fast`. |
+| `term` | row | `term`. |
+| `rail` | row | 0 when `rail` is -1 (unknown), else 1 + zigzag(`rail - crow`). |
+| `fastest` | row | zigzag(`fastest - p`), `p = trunc(km * (fast > 0 ? 25 : 80) / 100)` with `km = rail > 0 ? rail : crow`: a decoding prediction only; the value is stored exactly. |
+| `median` | row | zigzag(`median - fastest`), only when `trains > 1` (with one train they are equal). |
+| `crow` | row | `crow` km, stored. |
+| `runs` | origin | Number of runs: maximal stretches of consecutive section ids with equal class counts. |
+| `gap` | run | Sections skipped since the previous run (the first run counts from id 0). |
+| `len` | run | Sections in the run, minus 1. |
+| `mask` | run | Bit `c` set when class `c` differs from the previous run (all zero before the first). |
+| `class0` .. `class7` | run | zigzag of the change in class `c`, for each bit set in `mask`. |
+
+A flow row is `[id, trains, classes...]`: `trains` is the sum of the 8
+class counts and is not stored, and the classes are written up to the last
+non-zero one, as in the JSON. The encoder checks each assumption it codes
+on and fails with the row it breaks: rows 8 wide and sorted by trains, `fast
+<= trains`, `rail >= -1`, `median == fastest` for one train, flow sections
+strictly ascending, `trains` equal to the sum of the classes, no trailing
+zero class, at most 8 classes, section ids below 2^24, the origin keys
+exactly the list above. The decoders refuse a run past 2^24 and a mask above 8 bits. A
+pack that breaks one needs a new format name, not a silent loss.
+
+### Sizes and the layout choice
+
+Brotli (quality 11, window 22), the 2026-12-16 pack: out-map 562,242 ->
+361,395 bytes (-35.7 %), in-map 565,757 -> 364,127 bytes (-35.6 %). Phase 1 (shared + out-map +
+outline) 1,166,014 -> 965,167 bytes.
+
+The streams are laid out by column for every origin. Writing 广州's streams
+first behind a brotli flush (the "hybrid" layout) would let the client draw
+it before the rest arrives, at about 0.6 KB more per file in the prototype
+and a streaming decoder in the client. A separate starter file for the first city
+is the planned way to draw early, so the simpler layout won.
+
+Decode time, Chrome, 4x CPU throttle, median of 9 on a busy machine: out-map
+60 ms (JSON.parse plus `decodeFlows`: 65 ms), in-map 46 ms (58 ms).
+
+## Changing the layout
+
 ## Changing the layout
 
 1. Change `encode_tables` / `decode_tables` in `columns.rs` and the reader in
-   `decode.ts`; bump `FORMAT` in both.
+   `decode.ts` (for the flow maps: `flows.rs` and `lib/pack/flows.ts`); bump
+   `FORMAT` in both.
 2. Update this page.
 3. Rebuild the pack (`docs/PIPELINE.md`); `atlaspack` refuses to write a file
    that does not decode back to its JSON, and `audit` re-checks the committed

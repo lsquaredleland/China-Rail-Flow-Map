@@ -11,7 +11,7 @@ import { CALL, DEP, IN_CALL } from "./columns";
 
 type Obj = Record<string, unknown>;
 
-function fail(url: string, what: string): never {
+export function fail(url: string, what: string): never {
   const err = new Error(`${url}: ${what}; rebuild the data pack`);
   err.name = "FmtError";
   throw err;

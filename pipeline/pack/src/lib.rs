@@ -6,6 +6,8 @@
 //!   files, the flow-row and table expansion).
 //! - `columns`: the per-train tables as safetensors integer columns (writer
 //!   and reader).
+//! - `flows`: the out-map and in-map as compact integer streams
+//!   (`crfm-flows-1`, writer and reader).
 //! - `provenance`: the build block's hash and pipeline tree, and the
 //!   `shared.about` block.
 //! - `facts`: geometry facts the client reads instead of deriving (track
@@ -14,6 +16,7 @@
 
 pub mod columns;
 pub mod facts;
+pub mod flows;
 pub mod pack;
 pub mod packdiff;
 pub mod provenance;

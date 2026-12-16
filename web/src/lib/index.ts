@@ -95,6 +95,7 @@ export {
   requirePackHeader,
   requireShared,
 } from "./pack/guards";
+export { decodeFlowMap, isFlowMap } from "./pack/flows";
 export { haversineKm } from "./geo";
 export { FLOW_CLASSES, buildOrigin } from "./origin";
 export { trainDistAt, trainSpeedFrac } from "./timeline";

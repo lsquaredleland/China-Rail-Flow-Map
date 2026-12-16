@@ -121,7 +121,7 @@ describe("atlas loader: staged load order", () => {
     expect(s.atlas!.schedules).toBe(s.schedulesData!.schedules);
     expect(s.dataRev).toBe(1);
     // Phase 1 asks for shared, out-map and the outline; phase 2 goes out after it.
-    const phase1 = ["atlas-v2-out-map.json", "atlas-v2-shared.json", "china-outline.json"];
+    const phase1 = ["atlas-v2-out-map.bin", "atlas-v2-shared.json", "china-outline.json"];
     const phase2 = ["atlas-v2-lengths.json", "atlas-v2-out-tables.safetensors", "atlas-v2-schedules.json"];
     expect(net.log.slice(0, 3).sort()).toEqual(phase1);
     // The page's preload hints (bundle.mjs) name exactly these files.
@@ -140,7 +140,7 @@ describe("atlas loader: staged load order", () => {
     loader.ensureInMap();
     expect(loader.get().inMapLoading).toBe(true);
     await until(() => loader.get().inTablesReady, "in tables");
-    expect(net.log.slice(6)).toEqual(["atlas-v2-in-map.json", "atlas-v2-in-tables.safetensors"]);
+    expect(net.log.slice(6)).toEqual(["atlas-v2-in-map.bin", "atlas-v2-in-tables.safetensors"]);
     expect(loader.get().inMapLoading).toBe(false);
     expect(loader.get().dataRev).toBe(3);
 
@@ -159,8 +159,8 @@ describe("atlas loader: staged load order", () => {
     loader.start({ persistedIn: true, cityParam: () => "Beijing", onReady: (i) => (ready = i) });
     await until(() => loader.get().inTablesReady, "in tables");
     expect(loader.get().atlas!.data.origins[ready].en).toBe("Beijing");
-    expect(net.log).toContain("atlas-v2-in-map.json");
-    expect(net.log.indexOf("atlas-v2-in-tables.safetensors")).toBeGreaterThan(net.log.indexOf("atlas-v2-in-map.json"));
+    expect(net.log).toContain("atlas-v2-in-map.bin");
+    expect(net.log.indexOf("atlas-v2-in-tables.safetensors")).toBeGreaterThan(net.log.indexOf("atlas-v2-in-map.bin"));
     expect(net.log).not.toContain("atlas-v2-out-tables.safetensors");
     expect(net.log).not.toContain("atlas-v2-lengths.json");
     expect(loader.get().outTablesReady).toBe(false);

@@ -63,6 +63,7 @@ pub fn audit_pack(dir: &Path, country: &dyn Country) -> (bool, BTreeMap<String, 
     // below read them with the rest of the shared geometry.
     shared["throats"] = lengths["throats"].clone();
     ok &= check_columns(dir, &out_t, &in_t);
+    ok &= check_flow_maps(dir);
     ok &= check_city_points(&shared);
     ok &= check_train_classes(&shared, country);
     if ok {

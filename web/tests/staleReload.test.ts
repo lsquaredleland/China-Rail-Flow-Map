@@ -21,11 +21,12 @@ describe("staleDecision", () => {
   test("other statuses never reload", () => {
     for (const s of [0, 200, 403, 500, 502, 503]) expect(staleDecision(s, HASHED, null, NOW)).toBe("error");
   });
-  test("only hashed .json.br pack URLs qualify", () => {
+  test("only hashed pack URLs qualify", () => {
     expect(staleDecision(404, "assets/out-tables.json.br", null, NOW)).toBe("error");
     expect(staleDecision(404, "assets/out-tables.json", null, NOW)).toBe("error");
     expect(staleDecision(404, "/api/thing", null, NOW)).toBe("error");
     expect(staleDecision(404, "/assets/in-map.deadbeef.json.br", null, NOW)).toBe("reload");
+    expect(staleDecision(404, "/assets/in-map.deadbeef.bin.br", null, NOW)).toBe("reload");
   });
 });
 

@@ -109,6 +109,19 @@
           "value": "application/octet-stream"
         }
       ]
+    },
+    {
+      "source": "/assets/(.*)\\.bin\\.br",
+      "headers": [
+        {
+          "key": "Content-Encoding",
+          "value": "br"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        }
+      ]
     }
   ]
 }
