@@ -15,6 +15,9 @@ const { url, close } = await resolveBase(pos[0] || "dist");
 const newBrowser = () =>
   launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const until = (pg, fn, timeout = 60000) => pg.waitForFunction(fn, { timeout, polling: 100 });
+// Drawing in software GL can freeze the page for 30 s on CI, and the freeze can
+// land while the page is still opening, past puppeteer's default of 30 s.
+const LOAD_MS = 90000;
 // The full data's map, not a starter's (its loading note is up until the full
 // data is in): drawing it can freeze the page for 30 s in software GL on CI.
 const fullMap = (pg) =>
@@ -47,7 +50,7 @@ const runCase = async ([w, h, expanded]) => {
     window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 250);
   });
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0" });
+  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0", timeout: LOAD_MS });
   await fullMap(pg);
   lg("loaded");
   await until(pg, "window.__deckStats && window.__deckStats.settled", 60000);
@@ -166,7 +169,7 @@ for (const [w, h] of part === "cards"
     window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 250);
   });
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0" });
+  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0", timeout: LOAD_MS });
   await fullMap(pg);
   await wait(pg, "document.querySelector('.tl-expand-wrap')", "expand pill on load");
   for (const national of [false, true]) {
