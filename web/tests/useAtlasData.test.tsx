@@ -541,6 +541,20 @@ describe("atlas loader: starter first, then the full files swapped in whole", ()
     expect(net.log.filter((f) => f === NETWORK).length).toBe(2);
   });
 
+  test("a backdrop request that hangs holds the full files for a few seconds only", async () => {
+    const { loader } = newLoader();
+    const release = net.hold(NETWORK);
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    await until(() => loader.get().fullPending, "starter atlas");
+    await settle();
+    expect(net.log).not.toContain("atlas-v2-shared.safetensors");
+    await until(() => loader.get().outTablesReady, "full atlas and tables without the backdrop");
+    expect(loader.get().network).toBeNull();
+    release();
+    await until(() => !!loader.get().network, "the late backdrop");
+    expect(net.log.filter((f) => f === NETWORK).length).toBe(1);
+  }, 20000);
+
   test("a failed starter: the full files load as without one", async () => {
     const { loader } = newLoader();
     net.fail.add(STARTER_FILE);

@@ -134,6 +134,11 @@ export const INITIAL_ATLAS_STATE: AtlasState = {
   dataRev: 0,
 };
 
+/** Behind a starter map the full files wait this long at most for the
+    backdrop network (1.2 s on slow 4G). Sharing the link with them it would
+    land 1.2 s later; docs/PACK_FORMAT.md "The network file". */
+const NETWORK_HEAD_START_MS = 3000;
+
 export interface AtlasLoaderDeps {
   /** The loader writes the built atlas here (the URL sync reads it). */
   atlasRef: { current: DecodedAtlas | null };
@@ -623,8 +628,9 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
           if (cancelled || full) return;
           starterShown = true;
           show(buildAtlas(files, geom), { fullPending: true });
-          // Ahead of the full files, so it follows the map closely.
-          return loadNetwork(geom);
+          // Ahead of the full files, so it follows the map closely; they
+          // wait for it, but not for a request that hangs.
+          return Promise.race([loadNetwork(geom), new Promise<void>((r) => setTimeout(r, NETWORK_HEAD_START_MS))]);
         })
         .catch((err: unknown) => console.warn("Starter file failed; loading the full files:", err))
         .finally(() => {

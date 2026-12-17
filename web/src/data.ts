@@ -31,7 +31,7 @@ import { OUT_MAP_URL, SHARED_URL } from "./phase1";
 //     replaces the starter's whole (nothing merges into it);
 //   the backdrop: the grey rail network (network file) goes out right
 //     behind the first map, ahead of the full files when a starter drew it;
-//     nothing waits for it, and the swap to the full atlas keeps it;
+//     those wait for it, 3 s at most; the swap to the full atlas keeps it;
 //   phase 1: shared + out-map + outline in parallel (plus in-map when the
 //     persisted direction is inbound): the map renders and is fully
 //     interactive on this data alone;

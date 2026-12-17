@@ -450,8 +450,8 @@ point is exact (the pack's 1e4 integers). The JSON file stays in
 
 Sizes (brotli): the JSON 571,315 bytes, the shared file 308,726 and the
 network file 107,536; sections 224 to 167 KB, network 195 to 107 KB, in_sections 28 to
-17 KB, the rest of the JSON 125 KB. Decode: about 0.1 s on a desktop, in
-three tasks (one per stream).
+17 KB, the rest of the JSON 125 KB. Decode: about 0.1 s on a desktop for
+the three streams together, each its own task.
 
 ### Container
 
@@ -479,11 +479,14 @@ The backdrop is a file of its own so that a starter file does not carry a
 second copy of it and the map draws before it. The client asks for it right
 behind the first map: after the starter and ahead of the full files, or,
 without a starter, after the full files and ahead of the timetable. The map
-draws without the grey lines until it lands, nothing waits for it, and the
+draws without the grey lines until it lands. Behind a starter the full files
+wait for it, 3 s at most: sharing the link with them, the lines came 1.2 s
+later on slow 4G (6.1 s against 4.9 s) and the full files 0.7 s sooner. The
 swap from the starter to the full atlas keeps it. `network_extent` is in
 the shared file because the map's fitted extent counts the network: the
 view does not move when the lines land. A failed fetch is not an error for
-the visitor: it is logged, and tried once more when the full atlas is in.
+the visitor: it is logged, and behind a starter it is tried once more when
+the full atlas is in.
 The schematic brings its own network and does not fetch the file.
 
 A polyline is a list of points `(x, y)` = (longitude, latitude) times 1e4,
