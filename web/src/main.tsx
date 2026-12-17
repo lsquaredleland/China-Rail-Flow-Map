@@ -10,5 +10,7 @@ initAnalytics();
 const rootEl = document.getElementById("root");
 if (rootEl) {
   registerFxFont(pageSession().fx);
+  // The page frame (bundle.mjs) gives way to the app.
+  rootEl.inert = false;
   createRoot(rootEl).render(<App />);
 }

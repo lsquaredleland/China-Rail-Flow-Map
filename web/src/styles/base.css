@@ -20,6 +20,13 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
 }
+/* The page frame, until the app starts (bundle.mjs): the app's opening screen
+   as static HTML. Hidden in it: the legend (its colours follow the skin and
+   mode) and, on a visit that opens differently, the controls. */
+#root[inert] #legendCol,
+:root[data-frame="bare"] #root[inert] :is(.toolbar > *, .mode-switch, .stats) {
+  visibility: hidden;
+}
 /* ?fps=1 meter (lib/fpsMeter.ts) */
 #fpsMeter {
   position: fixed;
