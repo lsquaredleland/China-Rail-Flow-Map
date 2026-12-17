@@ -35,7 +35,7 @@ Either host can show either skin with `?skin=paper` or `?skin=terminal` (see [UR
 - **CRT look** (terminal default, `?fx=off` to turn off): a filmed-vector-display effect, red and green ghosts on every glyph and frame, bloom, scanlines and grain, with a GPU pass over the map.
 - **Octilinear schematic** (`?geom=octi`, or the Real / Schematic toggle in the terminal skin): the whole network redrawn at 0, 45 and 90 degrees like a metro map, built offline with LOOM's `octi` ([`docs/OCTI.md`](docs/OCTI.md)); trains, flows and tables run on it unchanged.
 - **Keyboard control**: arrows or W/A/S/D pan, + / - zoom (smooth, combinable), Shift+arrows scrub the 24h timeline.
-- **Staged Progressive Brotli Loading**: First paint transfers only the shared track geometry (`646 KB`) and active outbound map aggregates (`549 KB`) plus the lazily loaded deck.gl chunks (about `236 KB`), streaming per-train tables, schedules and inbound flows in the background; the four national files (`1.7 MB`) load only on entering national mode.
+- **Staged loading**: the opening map of 广州 needs about 530 KB in all (page, fonts, map code and a small starter file); the grey background lines follow, then the full data for every city, the timetable, the tables and the track lengths load behind it. The national files load only on entering national mode. How it got there: [`docs/history/packing-evolution.md`](docs/history/packing-evolution.md).
 
 ---
 
