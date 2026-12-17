@@ -77,8 +77,8 @@ const FULL_WITH_STARTER = false;
 // Two esbuild passes so the inlined entry never statically imports a shared
 // chunk (esbuild would hoist runtime helpers used by both into one, and every
 // visitor would then fetch it):
-//   1. the lazy graph: src/components/map/deck/DeckHost.ts -> hashed
-//      dist/assets/DeckHost-<hash>.js (+ its own shared chunks);
+//   1. the map code: src/components/map/deck/DeckHost.ts -> one hashed file,
+//      dist/assets/DeckHost-<hash>.js.br;
 //   2. the app entry src/main.tsx, inlined into index.html as a module script,
 //      with load.ts's import("./DeckHost") pointed at the hashed file.
 // Lazy code must therefore not rely on module-level state shared with the
@@ -107,9 +107,11 @@ const lazy = await esbuild.build({
   plugins: [deckTrim()],
   banner: { js: terserStamp },
   entryPoints: { DeckHost: "src/components/map/deck/DeckHost.ts" },
-  splitting: true,
+  // One file. luma.gl import()s its WebGL device, so splitting put it in a
+  // chunk the browser asked for only once the map code ran: a full round trip
+  // (0.6 s on slow 4G) before the first frame, for code every map needs.
+  splitting: false,
   entryNames: "assets/[name]-[hash]",
-  chunkNames: "assets/[name]-[hash]",
   // Shipped as Brotli bytes, like the data files (written below).
   outExtension: { ".js": ".js.br" },
 });
@@ -122,15 +124,13 @@ if (reactInputs.length) {
   console.error(`React inputs in the lazy deck graph (${reactInputs.length}), e.g. ${reactInputs[0]}`);
   process.exit(1);
 }
-const chunkOuts = await Promise.all(
-  lazy.outputFiles.map(async (f) => ({ rel: relOf(f), contents: await squeeze(f.text) })),
-);
-const deckChunks = chunkOuts.filter((o) => /^assets\/DeckHost-[^/]+\.js\.br$/.test(o.rel));
-if (deckChunks.length !== 1 || chunkOuts.some((o) => !/^assets\/[^/]+\.js\.br$/.test(o.rel))) {
-  console.error("unexpected lazy outputs:", chunkOuts.map((o) => o.rel).join(", "));
+const deckFile = lazy.outputFiles[0];
+if (lazy.outputFiles.length !== 1 || !/^assets\/DeckHost-[^/]+\.js\.br$/.test(relOf(deckFile))) {
+  console.error("unexpected lazy outputs:", lazy.outputFiles.map(relOf).join(", "));
   process.exit(1);
 }
-const deckUrl = "./" + deckChunks[0].rel;
+const deckRel = relOf(deckFile);
+const deckUrl = "./" + deckRel;
 const pointAtChunk = {
   name: "deck-chunk",
   setup(b) {
@@ -170,19 +170,14 @@ const pack = (b) =>
   brotliCompressSync(b, {
     params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: b.length },
   });
-let totalBr = 0;
-for (const o of chunkOuts) {
-  const b = Buffer.from(o.contents);
-  o.packed = pack(b);
-  const br = o.packed.length;
-  console.log(`chunk ${o.rel}: min ${kb(b.length)}, gzip ${kb(gzipSync(b).length)}, brotli ${kb(br)}`);
-  totalBr += br;
-}
-// DeckHost-*.js plus its shared chunks are all fetched at startup of the map, so
-// the budget applies to the whole lazy graph (only deck code lives in it).
-console.log(`lazy chunks total brotli: ${kb(totalBr)} (budget ${DECK_BROTLI_BUDGET / 1024} KB)`);
-if (totalBr > DECK_BROTLI_BUDGET) {
-  console.error("lazy deck chunks exceed the brotli budget");
+const deckJs = Buffer.from(await squeeze(deckFile.text));
+const deckPacked = pack(deckJs);
+console.log(
+  `map code ${deckRel}: min ${kb(deckJs.length)}, gzip ${kb(gzipSync(deckJs).length)}, ` +
+    `brotli ${kb(deckPacked.length)} (budget ${DECK_BROTLI_BUDGET / 1024} KB)`,
+);
+if (deckPacked.length > DECK_BROTLI_BUDGET) {
+  console.error("the map code exceeds its brotli budget");
   process.exit(1);
 }
 // The page frame: the app's own opening screen, rendered here to static HTML, so
@@ -326,7 +321,7 @@ for (const f of TOOLS_ONLY) rmSync(`dist/assets/${f}`, { force: true });
 // Hashed lazy chunks (deck.gl etc.), compressed here: the host does it on the
 // fly at a lower setting. vercel.json names the encoding and the type.
 mkdirSync("dist/assets", { recursive: true });
-for (const o of chunkOuts) writeFileSync(`dist/${o.rel}`, o.packed);
+writeFileSync(`dist/${deckRel}`, deckPacked);
 for (const { name, text } of Object.values(skinCss)) writeFileSync(`dist/${name}`, text);
 // Content Security Policy as a <meta> tag: the two inline scripts (theme
 // bootstrap, the entry bundle) are allowed by their SHA-256 hashes, taken
@@ -347,26 +342,12 @@ const hashedHref = (u) => {
   }
   return assetManifest[u];
 };
-// The renderer: the deck chunk and every chunk it imports statically, so the
-// browser fetches them beside the page instead of one import level at a time.
-const deckOut = Object.keys(lazy.metafile.outputs).find((k) => relOf({ path: k }) === deckChunks[0].rel);
-const rendererChunks = [deckChunks[0].rel];
-for (let i = 0; i < rendererChunks.length; i++) {
-  const out = Object.entries(lazy.metafile.outputs).find(([k]) => relOf({ path: k }) === rendererChunks[i]);
-  for (const imp of out?.[1].imports ?? []) {
-    const rel = relOf({ path: imp.path });
-    if (imp.kind === "import-statement" && !rendererChunks.includes(rel)) rendererChunks.push(rel);
-  }
-}
-if (!deckOut) {
-  console.error("the deck chunk is missing from the lazy metafile");
-  process.exit(1);
-}
+// The map code is fetched beside the page, not once the page's script asks for it.
 const preloads = [
   ...ALWAYS_PRELOAD_URLS.map(
     (u) => `<link rel="preload" as="fetch" crossorigin="anonymous" href="${hashedHref(u)}" />`,
   ),
-  ...rendererChunks.map((r) => `<link rel="modulepreload" href="./${r}" />`),
+  `<link rel="modulepreload" href="./${deckRel}" />`,
 ].join("\n    ");
 // The data preloads that depend on the visit (the starter for its city, else
 // the full phase-1 files) are written by the pre-paint script from these tables.
