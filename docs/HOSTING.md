@@ -94,15 +94,15 @@ renewal reaches Vercel.
   `X-Frame-Options`, `Cross-Origin-Opener-Policy`, cache and `Content-Encoding`
   headers for the `.br` files (the packs, and the map code as `*.js.br`). The rest of the CSP is a `<meta>` tag written by
   `web/bundle.mjs`.
-- `/page-check.html` (temporary, 2026-12-17): the page as Brotli bytes made at
-  build time, unlisted and `noindex`. It is there to check that clients asking
-  for br, gzip, zstd or no compression all get a readable page through
-  Cloudflare before `/` itself ships that way.
-  First result (2026-12-17): everyone gets a readable page, but Cloudflare
-  unpacks it and compresses it again at its own setting (171.6 KB for br, not
-  the 143 KB sent), as it does for a page when a zone setting may change
-  content. So the copy now carries `no-transform`, which asks Cloudflare to
-  pass the body on untouched; to check: clients that do not accept br.
+- The page itself is Brotli bytes made at build time (143 KB; compressed by
+  the host it was about 172 KB), so `/` and `/index.html` carry
+  `Content-Encoding: br` and `Cache-Control: ... no-transform`. Without
+  `no-transform` Cloudflare unpacks a page and compresses it again at its own
+  setting. With it (checked 2026-12-17 on an unlisted copy): a client that
+  accepts br gets our bytes; any other (gzip, zstd or nothing) gets the page
+  unpacked, readable but uncompressed (556 KB). Every current browser accepts
+  br. To undo: write `html` instead of `packedPage` in `web/bundle.mjs` and
+  drop the two headers.
 - Firewall: Vercel's automatic DDoS mitigation only. Repeated automated
   requests to one host (polling with `curl`) can trigger its "Security
   Checkpoint" challenge for that client; browsers pass it, scripts do not.

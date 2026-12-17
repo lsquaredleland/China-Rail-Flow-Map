@@ -401,11 +401,10 @@ if (!html.includes(charset)) {
   process.exit(1);
 }
 html = html.replace(charset, () => `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`);
-writeFileSync("dist/index.html", html);
-// The same page as Brotli bytes at an unlisted address, to check on the live host
-// that every client can read it before index.html ships this way (docs/HOSTING.md).
+// The page ships as Brotli bytes too (vercel.json says so in its headers, and
+// tools/serve.mjs does locally): the host's own compression is a fifth larger.
 const packedPage = pack(Buffer.from(html));
-writeFileSync("dist/page-check.html", packedPage);
+writeFileSync("dist/index.html", packedPage);
 console.log(`page: brotli ${kb(packedPage.length)}`);
 if (metaOut) for (const [k, m] of Object.entries(metaOut)) writeFileSync(`dist/meta-${k}.json`, JSON.stringify(m));
 console.log("dist/index.html written, bundle bytes:", js.length);

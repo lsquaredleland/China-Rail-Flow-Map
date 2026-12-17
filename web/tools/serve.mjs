@@ -2,7 +2,8 @@
 //   assets/*.json.br   immutable cache, Content-Encoding: br, application/json
 //   assets/*.safetensors.br, *.bin.br  the same, application/octet-stream
 //   assets/*.js.br     the same, text/javascript (the lazy map code)
-//   index.html         Cache-Control: public, max-age=0, must-revalidate
+//   index.html         the same encoding, text/html, max-age=0, must-revalidate, no-transform
+//                      (an older build's plain page is compressed on the fly)
 //   every file         nosniff, Referrer-Policy, Permissions-Policy
 //   every file         ETag (If-None-Match -> 304); .js/.html/.css/.svg are
 //                      brotli-compressed on the fly when accepted, as the host does
@@ -66,8 +67,13 @@ export function serve(dir, port, { quiet = true, notFound = [] } = {}) {
       else if (p.startsWith("/assets/")) h["Cache-Control"] = "public, max-age=31536000, immutable";
     }
     let b = fs.readFileSync(f);
+    // The build writes the page as Brotli bytes; "<" starts an older build's plain one.
+    if (p === "/index.html" && b[0] !== 0x3c) {
+      h["Content-Encoding"] = "br";
+      h["Cache-Control"] += ", no-transform";
+    }
     // Like the host: a validator on every file (a warm reload of index.html is a 304, not a
-    // re-download), and text assets (the inlined entry, the lazy deck chunks, CSS, SVG) go out
+    // re-download), and text assets (CSS, SVG, a plain page) go out
     // brotli-compressed when the browser accepts it. Compressed once per file and cached.
     const etag = `"${crypto.createHash("sha1").update(b).digest("hex").slice(0, 16)}"`;
     if (req.headers["if-none-match"] === etag) {
