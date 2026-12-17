@@ -103,7 +103,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     # Two parallel halves: the card cases and the phone map-bottom/timeline cases.
     strategy:
       fail-fast: false

@@ -14,17 +14,16 @@ const { url, close } = await resolveBase(pos[0] || "dist");
 // measured), and every wait is on a concrete condition, not a fixed sleep.
 const newBrowser = () =>
   launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const until = (pg, fn, timeout = 60000) => pg.waitForFunction(fn, { timeout, polling: 100 });
-// Drawing in software GL can freeze the page for 30 s on CI, and the freeze can
-// land while the page is still opening, past puppeteer's default of 30 s.
-const LOAD_MS = 90000;
+// Drawing in software GL can freeze the page for 30 s at a time on CI, more than
+// once in a row, and over a minute in all; waits end as soon as the condition holds.
+const WAIT_MS = 150000;
+const until = (pg, fn, timeout = WAIT_MS) => pg.waitForFunction(fn, { timeout, polling: 100 });
 // The full data's map, not a starter's (its loading note is up until the full
 // data is in): drawing it can freeze the page for 30 s in software GL on CI.
 const fullMap = (pg) =>
   until(
     pg,
     "window.__M && window.__M.P.current.cur && !window.__M.P.current.inLoading && !document.querySelector('.map-loading')",
-    60000,
   );
 const fails = [];
 const click = (pg, sel) =>
@@ -50,10 +49,10 @@ const runCase = async ([w, h, expanded]) => {
     window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 250);
   });
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0", timeout: LOAD_MS });
+  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0", timeout: WAIT_MS });
   await fullMap(pg);
   lg("loaded");
-  await until(pg, "window.__deckStats && window.__deckStats.settled", 60000);
+  await until(pg, "window.__deckStats && window.__deckStats.settled");
   lg("settled");
   await pg.evaluate(() => window.__mapApi.selectDestByZh("深圳"));
   await until(pg, "document.querySelector('#destPanel')");
@@ -121,7 +120,7 @@ await Promise.all(
 );
 // One page per phone size keeps this fast: origin and national are checked on
 // the same page (the mode switch is a click), legend open and closed by toggling.
-const wait = (pg, fn, label, t = 60000) =>
+const wait = (pg, fn, label, t = WAIT_MS) =>
   until(pg, fn, t).catch(() => {
     fails.push(`timed out waiting for ${label}`);
   });
@@ -168,7 +167,7 @@ for (const [w, h] of part === "cards"
     window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 250);
   });
   await pg.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0", timeout: LOAD_MS });
+  await pg.goto(`${url}/?theme=light`, { waitUntil: "networkidle0", timeout: WAIT_MS });
   await fullMap(pg);
   await wait(pg, "document.querySelector('.tl-expand-wrap')", "expand pill on load");
   for (const national of [false, true]) {
