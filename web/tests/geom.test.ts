@@ -24,6 +24,7 @@ import {
   urlWithGeom,
   type OctiPack,
 } from "../src/lib/geom/octi";
+import { toPolyline } from "../src/lib/pack/geomCodec";
 import { decodeFlat, decodeLengths } from "../src/lib/decode";
 import { REAL_GEOM, octiGeom } from "../src/lib/geom";
 
@@ -47,7 +48,8 @@ function tiny(): { shared: SharedData; octi: OctiPack } {
     sections: [{ g: "_seK_gsR", l: [0], v: 300, h: 1 }],
     in_sections: [{ g: "_seK_gsR", l: [0], v: 300 }],
     lines: [["L", "L"]],
-    network: ["_seK_gsR"],
+    network: 1,
+    network_extent: [0, 0, 0, 0],
   } as unknown as SharedData;
   const octi: OctiPack = {
     fmt: 6,
@@ -62,7 +64,7 @@ function tiny(): { shared: SharedData; octi: OctiPack } {
     n_city: 1,
     sections: ["S"],
     in_sections: ["I"],
-    network: ["N1", "N2"],
+    network: [toPolyline(Int32Array.of(1000000, 300000)), toPolyline(Int32Array.of(1010000, 310000))],
     throats: ["T"],
     extra: ["X"],
     sec_cum: [[0]],
@@ -120,7 +122,11 @@ describe("geomOcti", () => {
     const s = applyOcti(shared, octi);
     expect(s.sections[0]).toEqual({ ...shared.sections[0], g: "S" });
     expect(s.in_sections[0].g).toBe("I");
-    expect(s.network).toEqual(["N1", "N2"]);
+    // the schematic's own network: its count and extent, the lines apart
+    expect(s.network).toBe(2);
+    expect(s.network_extent).toEqual([1000000, 300000, 1010000, 310000]);
+    expect(REAL_GEOM.network()).toBeNull();
+    expect(octiGeom(octi).network()).toEqual({ fmt: 6, network: octi.network, ferry: [] });
     expect(s.ferry).toEqual({ sections: [], in_sections: [], network: [] }); // no water leg
     expect(s.station_table[0].pt).toEqual([100.5, 30.5]);
     expect(s.station_table[1]).toBe(shared.station_table[1]); // null: kept

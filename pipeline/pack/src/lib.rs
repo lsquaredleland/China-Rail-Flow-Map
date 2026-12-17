@@ -15,7 +15,7 @@
 //! - `facts`: geometry facts the client reads instead of deriving (track
 //!   lengths on the client's own decoded points, a water crossing's split).
 //! - `geomcodec`: the compact track-geometry format of the shared file
-//!   (`crfm-geom-1`, range-coded streams; encoder and decoder).
+//!   (range-coded streams; encoder and decoder).
 //! - `national`: the national index, entries and trains files as compact
 //!   streams (`crfm-nindex-1`, `crfm-nentries-1`, `crfm-ntrains-1`).
 //! - `legs`: route legs keyed by station pair, shared by the compact formats.

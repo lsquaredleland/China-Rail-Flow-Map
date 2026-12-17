@@ -186,7 +186,12 @@ export interface SharedData {
   /** OSM line names `[name, name:en]` (en "" when OSM has none) that a
       section's `l` indexes. Absent in packs from before it existed. */
   lines?: [string, string][];
-  network: Polyline[]; // backdrop polylines
+  /** How many lines the backdrop network has; the lines are in the network
+      file (NetworkData), which lands after the first map. */
+  network: number;
+  /** `[lon0, lat0, lon1, lat1]` of those lines (1e4 units; null without a
+      point): the map's fitted extent counts them before they are here. */
+  network_extent: [number, number, number, number] | null;
   /** The ferry corridor polylines and their water legs. */
   ferry: FerryFacts;
   /** The class bucket names in index order (`ci`, the flow rows' class
@@ -370,6 +375,14 @@ export interface Extent {
   lat1: number;
 }
 
+/** atlas-v2-network.safetensors: the grey backdrop network. */
+export interface NetworkData {
+  fmt: number;
+  network: Polyline[];
+  /** Its ferry corridor lines and their water legs (FerryFacts.network). */
+  ferry: number[][];
+}
+
 export interface OutlineData {
   rings: string[];
   lines: string[];
@@ -384,7 +397,6 @@ export interface DecodedAtlas {
   data: AtlasData;
   sec: DecodedSet;
   inSec: DecodedSet;
-  net: DecodedSet;
   /** Station-throat geometry (O1): only the dot animation reads it. Empty
       until the lengths file merges (applyLengths). */
   thr: DecodedSet;

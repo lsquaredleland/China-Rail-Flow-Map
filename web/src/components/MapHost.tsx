@@ -299,6 +299,7 @@ const MapHost = forwardRef<MapApi, Props>(function MapHost(props, apiRef) {
     props.showInfra,
     props.showOutline,
     props.outline,
+    props.network,
     props.style,
     props.direction,
     props.panelDest,

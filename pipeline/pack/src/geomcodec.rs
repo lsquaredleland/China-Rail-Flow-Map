@@ -1,6 +1,6 @@
-//! The compact track-geometry format `crfm-geom-1`: the shared file's
-//! polylines (`sections`, `in_sections`, the grey `network`) as three
-//! range-coded streams, about half the brotli size of the polyline strings.
+//! The compact track-geometry format: the shared file's polylines
+//! (`sections`, `in_sections`, the grey `network`) as three range-coded
+//! streams, about half the brotli size of the polyline strings.
 //! Every point comes back exactly (the pack's 1e4 integers); the stream
 //! layout, model by model, is in `docs/PACK_FORMAT.md` "Compact geometry".
 //! The client's decoder is `web/src/lib/pack/geomCodec.ts`; both are held
@@ -28,17 +28,25 @@
 //! [`encode`] works on any subset of lines (a starter city's sections, say):
 //! the streams carry their own counts.
 //!
-//! The file (`atlas-v2-shared.safetensors`, [`encode_shared`]) is a
-//! safetensors container: `json`, the shared JSON without the geometry
-//! strings (`network` holds its line count), and the three streams `sec`,
-//! `in`, `net`, all `U8`.
+//! Two files, both safetensors containers of `U8` tensors:
+//! - the shared file (`atlas-v2-shared.safetensors`, [`encode_shared`]):
+//!   `json`, the shared JSON without the geometry strings (`network` holds its
+//!   line count, `network_extent` what it covers: [`split_network`]), and the
+//!   streams `sec` and `in`;
+//! - the network file (`atlas-v2-network.safetensors`, [`encode_network`]):
+//!   the grey backdrop as the `net` stream, and its `json`. On its own, so a
+//!   starter file does not carry a second copy and the map draws before it.
 
 use crfm_core::polyline::{decode_ints, encode_ints};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
-/// `__metadata__.format` of the shared file: this layout and codec.
-pub const FORMAT: &str = "crfm-geom-1";
+/// `__metadata__.format` of the shared file: this layout and codec. (Layout 1
+/// carried the network as a third stream.)
+pub const FORMAT: &str = "crfm-geom-2";
+
+/// `__metadata__.format` of the network file.
+pub const NET_FORMAT: &str = "crfm-net-1";
 
 /// Every coordinate (1e4 units; longitude, latitude) is below this in
 /// magnitude, so a step is below 2^24 and a slope product below 2^49.
@@ -1071,13 +1079,7 @@ pub fn encode(g: &Geometry) -> Res<Streams> {
 
 /// Decode the streams. Malformed bytes give an `Err`, never a panic.
 pub fn decode(s: &Streams) -> Res<Geometry> {
-    let mut lc = LineCoder::new();
-    let mut d = Dec::new(&s.sec)?;
-    let sections = dec_sections(&mut d, &mut lc)?;
-    d.finish()?;
-    let mut d = Dec::new(&s.inb)?;
-    let in_sections = dec_inbound(&mut d, &mut lc, &sections)?;
-    d.finish()?;
+    let (sections, in_sections) = decode_sections(&s.sec, &s.inb)?;
     let mut d = Dec::new(&s.net)?;
     let network = dec_network(&mut d)?;
     d.finish()?;
@@ -1086,6 +1088,18 @@ pub fn decode(s: &Streams) -> Res<Geometry> {
         in_sections,
         network,
     })
+}
+
+/// The outbound and inbound sections (they share one model state).
+fn decode_sections(sec: &[u8], inb: &[u8]) -> Res<(Vec<Line>, Vec<Line>)> {
+    let mut lc = LineCoder::new();
+    let mut d = Dec::new(sec)?;
+    let sections = dec_sections(&mut d, &mut lc)?;
+    d.finish()?;
+    let mut d = Dec::new(inb)?;
+    let in_sections = dec_inbound(&mut d, &mut lc, &sections)?;
+    d.finish()?;
+    Ok((sections, in_sections))
 }
 
 /* ---------------- the shared file ---------------- */
@@ -1126,12 +1140,108 @@ fn strings<'a>(v: &'a Value, what: &str) -> Res<Vec<&'a str>> {
         .collect()
 }
 
-/// Encode a shared JSON value (`atlas-v2-shared.json`) into the shared file:
-/// the JSON without `sections[].g`, `in_sections[].g` and `network`, plus the
-/// three streams. Fails unless the file decodes back to the same JSON text
-/// ([`decode_shared`]).
-pub fn encode_shared(shared: &Value) -> Res<Vec<u8>> {
-    let mut rest = shared.clone();
+/// `[lon0, lat0, lon1, lat1]` (1e4 units) of the points of `lines`; `None`
+/// without a point.
+fn extent(lines: &[Line]) -> Option<[i32; 4]> {
+    lines.iter().flatten().fold(None, |e, &[x, y]| {
+        let [x0, y0, x1, y1] = e.unwrap_or([x, y, x, y]);
+        Some([x0.min(x), y0.min(y), x1.max(x), y1.max(y)])
+    })
+}
+
+/// The shared JSON value as the shared file holds it: `network` is its line
+/// count, and `network_extent` (`[lon0, lat0, lon1, lat1]`, 1e4 units, null
+/// when there is no point) says what it covers, because the map's fitted
+/// extent counts it before the network file ([`encode_network`]) has landed.
+/// [`join_network`] undoes it.
+pub fn split_network(shared: &Value) -> Res<Value> {
+    let lines = network_lines(shared)?;
+    let mut v = shared.clone();
+    let obj = v
+        .as_object_mut()
+        .ok_or_else(|| format!("{FORMAT}: shared is not an object"))?;
+    obj.insert("network".into(), json!(lines.len()));
+    obj.insert("network_extent".into(), json!(extent(&lines)));
+    Ok(v)
+}
+
+/// The full shared JSON value from [`split_network`]'s and the network file.
+pub fn join_network(split: &Value, network_file: &[u8]) -> Res<Value> {
+    let n = decode_network(network_file)?;
+    let mut v = split.clone();
+    let obj = v
+        .as_object_mut()
+        .ok_or_else(|| format!("{FORMAT}: shared is not an object"))?;
+    let list = n["network"].clone();
+    if obj.get("network").and_then(Value::as_u64) != list.as_array().map(|l| l.len() as u64)
+        || n["fmt"] != split["fmt"]
+        || n["ferry"] != split["ferry"]["network"]
+    {
+        return bad("the network file is not this shared file's");
+    }
+    obj.insert("network".into(), list);
+    obj.shift_remove("network_extent");
+    Ok(v)
+}
+
+fn network_lines(shared: &Value) -> Res<Vec<Line>> {
+    strings(&shared["network"], "network")?
+        .into_iter()
+        .map(from_polyline)
+        .collect()
+}
+
+/// Encode a shared JSON value's backdrop network into the network file
+/// (`atlas-v2-network.safetensors`): the lines as the `net` stream and, in
+/// `json`, `fmt` and the network's ferry rows (`ferry.network`), so the file
+/// can be drawn on its own. Fails unless it decodes back exactly.
+pub fn encode_network(shared: &Value) -> Res<Vec<u8>> {
+    let mut e = Enc::new();
+    enc_network(&mut e, &network_lines(shared)?)?;
+    let net = e.finish();
+    let json_bytes =
+        serde_json::to_vec(&json!({ "fmt": shared["fmt"], "ferry": shared["ferry"]["network"] }))
+            .map_err(|e| e.to_string())?;
+    let out = write_container(
+        json!({ "format": NET_FORMAT, "pack": "network", "fmt": shared["fmt"].to_string(), "doc": "docs/PACK_FORMAT.md" }),
+        &[("json", &json_bytes), ("net", &net)],
+    )?;
+    if decode_network(&out)?["network"] != shared["network"] {
+        return bad("the network file does not decode back to its JSON");
+    }
+    Ok(out)
+}
+
+/// `{"fmt", "ferry", "network"}` of a network file, the lines as polyline strings.
+pub fn decode_network(bytes: &[u8]) -> Res<Value> {
+    let (_, t) = read_container(bytes, NET_FORMAT)?;
+    let get = |k: &str| {
+        t.get(k)
+            .copied()
+            .ok_or_else(|| format!("{NET_FORMAT}: no {k} tensor"))
+    };
+    let mut v: Value =
+        serde_json::from_slice(get("json")?).map_err(|e| format!("{NET_FORMAT}: json: {e}"))?;
+    let mut d = Dec::new(get("net")?)?;
+    let lines = dec_network(&mut d)?;
+    d.finish()?;
+    v.as_object_mut()
+        .ok_or_else(|| format!("{NET_FORMAT}: json is not an object"))?
+        .insert(
+            "network".into(),
+            lines.iter().map(|l| to_polyline(l)).collect(),
+        );
+    Ok(v)
+}
+
+/// Encode a [`split_network`] value into the shared file: the JSON without
+/// `sections[].g` and `in_sections[].g`, plus the two streams. Fails unless
+/// the file decodes back to the same JSON text ([`decode_shared`]).
+pub fn encode_shared(split: &Value) -> Res<Vec<u8>> {
+    if split["network"].as_u64().is_none() {
+        return bad("the shared file takes the network's count (split_network)");
+    }
+    let mut rest = split.clone();
     let mut g = Geometry::default();
     for (key, dst) in [
         ("sections", &mut g.sections),
@@ -1151,31 +1261,17 @@ pub fn encode_shared(shared: &Value) -> Res<Vec<u8>> {
             dst.push(from_polyline(&gs)?);
         }
     }
-    // `network` keeps its place in the JSON, holding its line count.
-    let net = rest
-        .get_mut("network")
-        .ok_or_else(|| format!("{FORMAT}: no network"))?;
-    g.network = strings(net, "network")?
-        .into_iter()
-        .map(from_polyline)
-        .collect::<Res<_>>()?;
-    *net = json!(g.network.len());
     let s = encode(&g)?;
     let json_bytes = serde_json::to_vec(&rest).map_err(|e| e.to_string())?;
-    let fmt = shared["fmt"].to_string();
+    let fmt = split["fmt"].to_string();
     let out = write_container(
         json!({ "format": FORMAT, "pack": "shared", "fmt": fmt, "doc": "docs/PACK_FORMAT.md" }),
-        &[
-            ("json", &json_bytes),
-            ("sec", &s.sec),
-            ("in", &s.inb),
-            ("net", &s.net),
-        ],
+        &[("json", &json_bytes), ("sec", &s.sec), ("in", &s.inb)],
     )?;
     let back = decode_shared(&out)?;
     let (a, b) = (
         serde_json::to_string(&back).map_err(|e| e.to_string())?,
-        serde_json::to_string(shared).map_err(|e| e.to_string())?,
+        serde_json::to_string(split).map_err(|e| e.to_string())?,
     );
     if a != b {
         return bad("the shared file does not decode back to its JSON");
@@ -1261,7 +1357,7 @@ pub fn read_container<'a>(
     Ok((md, tensors))
 }
 
-/// The shared JSON value a shared file was encoded from (each section's `g`
+/// The [`split_network`] value a shared file was encoded from (each section's `g`
 /// first among its keys, as `atlaspack` writes them).
 pub fn decode_shared(bytes: &[u8]) -> Res<Value> {
     let (_, t) = read_container(bytes, FORMAT)?;
@@ -1272,12 +1368,8 @@ pub fn decode_shared(bytes: &[u8]) -> Res<Value> {
     };
     let mut v: Value =
         serde_json::from_slice(get("json")?).map_err(|e| format!("{FORMAT}: json: {e}"))?;
-    let g = decode(&Streams {
-        sec: get("sec")?.to_vec(),
-        inb: get("in")?.to_vec(),
-        net: get("net")?.to_vec(),
-    })?;
-    for (key, lines) in [("sections", &g.sections), ("in_sections", &g.in_sections)] {
+    let (sections, in_sections) = decode_sections(get("sec")?, get("in")?)?;
+    for (key, lines) in [("sections", &sections), ("in_sections", &in_sections)] {
         let list = v[key]
             .as_array_mut()
             .ok_or_else(|| format!("{FORMAT}: no {key}"))?;
@@ -1291,18 +1383,6 @@ pub fn decode_shared(bytes: &[u8]) -> Res<Value> {
             obj.shift_insert(0, "g".into(), Value::String(to_polyline(l)));
         }
     }
-    let net = v
-        .get_mut("network")
-        .ok_or_else(|| format!("{FORMAT}: no network"))?;
-    if net.as_u64() != Some(g.network.len() as u64) {
-        return bad("network count differs from the JSON");
-    }
-    *net = Value::Array(
-        g.network
-            .iter()
-            .map(|l| Value::String(to_polyline(l)))
-            .collect(),
-    );
     Ok(v)
 }
 
@@ -1557,8 +1637,9 @@ mod tests {
             return;
         }
         let shared = crate::pack::read_json(&dir, "atlas-v2-shared.json");
-        let file = encode_shared(&shared).unwrap();
-        let back = decode_shared(&file).unwrap();
+        let file = encode_shared(&split_network(&shared).unwrap()).unwrap();
+        let net = encode_network(&shared).unwrap();
+        let back = join_network(&decode_shared(&file).unwrap(), &net).unwrap();
         assert_eq!(
             serde_json::to_string(&back).unwrap(),
             serde_json::to_string(&shared).unwrap()
@@ -1569,24 +1650,52 @@ mod tests {
                 file
             );
         }
+        if crate::pack::exists(&dir, "atlas-v2-network.safetensors") {
+            assert_eq!(
+                crate::pack::read_bytes(&dir, "atlas-v2-network.safetensors"),
+                net
+            );
+        }
         let (_, t) = read_container(&file, FORMAT).unwrap();
-        for k in ["json", "sec", "in", "net"] {
+        for k in ["json", "sec", "in"] {
             eprintln!("{k}: {} bytes", t[k].len());
         }
+        eprintln!("network file: {} bytes", net.len());
     }
 
     #[test]
     fn reference_reader_accepts_the_file() {
         let shared = json!({
             "fmt": 6, "sections": [{"g": to_polyline(&[[1_130_000, 230_000], [1_130_010, 230_020]]), "h": 1}],
-            "in_sections": [{"g": ""}], "network": [to_polyline(&[[1_130_000, 230_000]])],
+            "in_sections": [{"g": ""}], "ferry": {"network": [[0, 1]]},
+            "network": [to_polyline(&[[1_130_000, 230_000], [1_120_000, 240_000]]), ""],
         });
-        let b = encode_shared(&shared).unwrap();
+        let split = split_network(&shared).unwrap();
+        assert_eq!(split["network"], json!(2));
+        assert_eq!(
+            split["network_extent"],
+            json!([1_120_000, 230_000, 1_130_000, 240_000])
+        );
+        let net = encode_network(&shared).unwrap();
+        let st = safetensors::SafeTensors::deserialize(&net)
+            .expect("safetensors crate rejects the network file");
+        assert_eq!(st.names().len(), 2);
+        assert_eq!(join_network(&split, &net).unwrap(), shared);
+        // another pack's network file does not join
+        let mut other = shared.clone();
+        other["network"] = json!([]);
+        assert!(join_network(&split, &encode_network(&other).unwrap()).is_err());
+        assert_eq!(
+            split_network(&other).unwrap()["network_extent"],
+            json!(null)
+        );
+        assert!(encode_shared(&shared).is_err());
+        let b = encode_shared(&split).unwrap();
         let st =
             safetensors::SafeTensors::deserialize(&b).expect("safetensors crate rejects the file");
-        assert_eq!(st.names().len(), 4);
+        assert_eq!(st.names().len(), 3);
         let (_, md) = safetensors::SafeTensors::read_metadata(&b).unwrap();
         assert_eq!(md.metadata().as_ref().unwrap()["format"], FORMAT);
-        assert_eq!(decode_shared(&b).unwrap(), shared);
+        assert_eq!(decode_shared(&b).unwrap(), split);
     }
 }

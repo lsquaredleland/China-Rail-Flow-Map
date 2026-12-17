@@ -9,17 +9,44 @@ import { dirname, join } from "node:path";
 import {
   applyLengths,
   buildOrigin,
+  decodeFlat,
   decodeFlows,
   decodeLengths,
   expandOutTables,
   prepAtlas,
+  prepNetwork,
   requireFmt,
   requireLengths,
 } from "../src/lib";
-import type { OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
+import type { NetworkData, OutMapData, OutTablesPack, SchedulesData, SharedData } from "../src/types";
 import { toPolyline } from "../src/lib/pack/geomCodec";
 
 export const ASSETS = join(import.meta.dir, "../public/assets");
+
+/** The JSON shared file's own shape: the network's lines are in it (the
+    client gets them in a file of their own). */
+export type SharedJson = Omit<SharedData, "network" | "network_extent"> & { network: string[] };
+
+/** The JSON shared file as the client's shared file has it (geomcodec.rs
+    split_network): the network as its line count and extent. */
+export function splitNetwork(json: SharedJson): SharedData {
+  let e: SharedData["network_extent"] = null;
+  for (const g of json.network) {
+    const p = decodeFlat(g).map((v) => Math.round(v * 1e4));
+    for (let j = 0; j < p.length; j += 2) {
+      const [x, y] = [p[j], p[j + 1]];
+      e = e ? [Math.min(e[0], x), Math.min(e[1], y), Math.max(e[2], x), Math.max(e[3], y)] : [x, y, x, y];
+    }
+  }
+  return { ...json, network: json.network.length, network_extent: e };
+}
+
+/** The network file's content, from the JSON shared file. */
+export const networkOf = (json: SharedJson): NetworkData => ({
+  fmt: json.fmt,
+  network: json.network,
+  ferry: json.ferry.network,
+});
 
 export function loadJson<T>(name: string): T {
   return JSON.parse(brotliDecompressSync(readFileSync(join(ASSETS, name + ".br"))).toString("utf8"));
@@ -32,7 +59,9 @@ export function jsonText(v: unknown): string {
 }
 
 function build() {
-  const shared = loadJson<SharedData>("atlas-v2-shared.json");
+  const json = loadJson<SharedJson>("atlas-v2-shared.json");
+  const shared = splitNetwork(json);
+  const net = prepNetwork(networkOf(json));
   const map = loadJson<OutMapData>("atlas-v2-out-map.json");
   const tablesRaw = loadJson<OutTablesPack>("atlas-v2-out-tables.json");
   const schedules = loadJson<SchedulesData>("atlas-v2-schedules.json").schedules;
@@ -52,7 +81,7 @@ function build() {
   };
   const atlas = Object.assign(prepAtlas(data), { schedules });
   applyLengths(atlas, lengths);
-  return { shared, map, tablesRaw, tables, atlas, lengths };
+  return { shared, net, map, tablesRaw, tables, atlas, lengths };
 }
 
 const NATIONAL_TRAINS = "atlas-v2-national-trains.json.br";

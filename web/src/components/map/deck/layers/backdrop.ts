@@ -1,21 +1,22 @@
 /* Backdrop layers: land fill, outline, graticule, base network and the
    dashed Qiongzhou ferry crossing. Pure props builders: a function of the
-   decoded atlas / outline, the style and the view scale. The geometry is
+   decoded outline and network, the style and the view scale. The geometry is
    uploaded once per data object (WeakMap caches); only colours and the
    scale-dependent dash/width values change between calls, through
    updateTriggers. */
 import type { Layer } from "@deck.gl/core";
 import { PathStyleExtension } from "@deck.gl/extensions";
 import { LineLayer, PathLayer, SolidPolygonLayer } from "@deck.gl/layers";
-import type { DecodedAtlas, DecodedOutline, DecodedSet } from "../../../../types";
+import type { DecodedOutline, DecodedSet } from "../../../../types";
 import { isFerrySection, splitFerry } from "../../../../lib/ferry";
 import type { MapStyle } from "../../../../lib/skin";
 import { binaryPaths } from "./binary";
 import type { BinaryPaths } from "./binary";
 
 interface BackdropInput {
-  atlas: DecodedAtlas;
   outline: DecodedOutline | null;
+  /** The grey rail network; null until its file lands. */
+  network: DecodedSet | null;
   showOutline: boolean;
   showNetwork: boolean;
   style: MapStyle;
@@ -107,7 +108,7 @@ function backdropMetrics(scale: number) {
 
 /** Backdrop layers (outline, graticule, base network and ferry crossing) styled by `inp.style`. */
 export function backdropLayers(inp: BackdropInput): Layer[] {
-  const { atlas, outline, showOutline, showNetwork, style, scale } = inp;
+  const { outline, network, showOutline, showNetwork, style, scale } = inp;
   const ink = style.ink;
   const m = backdropMetrics(scale);
   const L: Layer[] = [];
@@ -173,8 +174,8 @@ export function backdropLayers(inp: BackdropInput): Layer[] {
       updateTriggers: { getColor: themeKey },
     }),
   );
-  if (showNetwork) {
-    const g = networkGeom(atlas.net);
+  if (showNetwork && network) {
+    const g = networkGeom(network);
     L.push(
       new PathLayer({
         id: "network",

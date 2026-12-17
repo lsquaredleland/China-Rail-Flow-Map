@@ -10,7 +10,7 @@
 | T1 Manifest + pack id | ❌ | |
 | T2 Facts out of the client (ferry flag, class table, romanised names, section lengths, `pStart`, `boardAbs`, `firstVisit`) | ◐ | done: the national trains file (#16, PR #43); the class bucket per train (`train_table[].ci`, #158); the ferry corridor and its water legs (shared `ferry`), the track lengths per point (`sec_cum` / `thr_cum`, since 2026-12-15 in the lengths file and since 2026-12-16 rounded to the metre, 263,139 bytes; national trains `extra_cum`, the octi asset's own), a distance for every table row (map `crow_km` / `in_crow_km`) (2026-12-13, `docs/PACK_FORMAT.md`). Open: romanised names, `pStart`, `boardAbs`, `firstVisit` |
 | T3 Client consumes T2 | ❌ | waits on T2 |
-| T4 Binary columnar container | ◐ | the tables as safetensors columns (PR #140), coded smaller with the timetable (`crfm-tables-2`, `crfm-timetable-1`, 2026-12-16, `docs/PACK_FORMAT.md`, "Phase 2 order" below); the flow maps as `crfm-flows-1` streams and the shared geometry as `crfm-geom-1` (2026-12-16) |
+| T4 Binary columnar container | ◐ | the tables as safetensors columns (PR #140), coded smaller with the timetable (`crfm-tables-2`, `crfm-timetable-1`, 2026-12-16, `docs/PACK_FORMAT.md`, "Phase 2 order" below); the flow maps as `crfm-flows-1` streams and the shared geometry as `crfm-geom-2` and `crfm-net-1` (2026-12-17) |
 | T5 New timetable ingest | ✅ | the 11k train export, on fmt 6 (2026-10-25) |
 | T6 Optional later | ❌ | |
 
@@ -464,9 +464,9 @@ means `main`, and only the "After G-MAIN" bullet still applies.)*
 **Budgets to hold (from `history/DECKGL_MIGRATION.md` §4/§11):** M1/M2 frame time unchanged (no layer
 changes); M4 GPU ≤ 64 MB (unchanged); M6 deck chunk ≤ 300 KB brotli (TA1 reader ≈ 2 KB; no
 Arrow JS); M7 first deck frame ≤ 1.0 s (parse drops, so it improves); new **M15 CPU heap after
-both directions loaded ≤ 60 MB** and **M16 first-paint transfer ≤ 850 KB brotli**
-(290 KB from a starter file, 420 KB while the starter was JSON; 1.1 MB, then 1,140 KB,
-before 2026-12-16).
+both directions loaded ≤ 60 MB** and **M16 first-paint transfer ≤ 750 KB brotli**
+(175 KB from a starter file; 850 and 290 KB before 2026-12-17, when the backdrop network
+moved to its own file behind the first map).
 
 ---
 

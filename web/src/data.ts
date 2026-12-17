@@ -1,4 +1,4 @@
-import type { InMapData, LengthsData, OutMapData, SharedData } from "./types";
+import type { InMapData, LengthsData, NetworkData, OutMapData, SharedData } from "./types";
 import {
   decodeFlowMap,
   decodeLengths,
@@ -6,12 +6,13 @@ import {
   isSafetensors,
   requireInMap,
   requireLengths,
+  requireNetwork,
   requireOutMap,
   requireShared,
   requireStarter,
 } from "./lib";
 import { maybeReloadForStale } from "./staleReload";
-import { decodeSharedFile } from "./lib/pack/geomCodec";
+import { decodeNetworkFile, decodeSharedFile } from "./lib/pack/geomCodec";
 import { decodeStarterFile } from "./lib/pack/starterFile";
 import { isNationalEntries, isNationalIndex, isNationalTrains } from "./lib/pack/national";
 import { OCTI_URL, REAL_GEOM, octiGeom } from "./lib/geom";
@@ -28,6 +29,9 @@ import { OUT_MAP_URL, SHARED_URL } from "./phase1";
 //     starter (one city's opening map) and the outline; the map draws, and
 //     what needs the other cities waits; the full atlas of phase 1 then
 //     replaces the starter's whole (nothing merges into it);
+//   the backdrop: the grey rail network (network file) goes out right
+//     behind the first map, ahead of the full files when a starter drew it;
+//     nothing waits for it, and the swap to the full atlas keeps it;
 //   phase 1: shared + out-map + outline in parallel (plus in-map when the
 //     persisted direction is inbound): the map renders and is fully
 //     interactive on this data alone;
@@ -222,6 +226,25 @@ export async function fetchShared(): Promise<SharedData> {
   }
   requireShared(d, SHARED_URL);
   return geom.shared(d);
+}
+
+/* Fetch the grey backdrop network (docs/PACK_FORMAT.md "The network file"),
+   or the session geometry's own (the schematic needs no fetch). The request
+   goes out in the call itself, so the caller decides what it is ahead of. */
+const NETWORK_URL = "assets/atlas-v2-network.safetensors";
+export async function fetchNetwork(geom: GeomAdapter): Promise<NetworkData> {
+  const own = geom.network();
+  if (own) return own;
+  const u8 = await fetchBytes(NETWORK_URL, isSafetensors);
+  let d: unknown;
+  try {
+    d = decodeNetworkFile(u8);
+  } catch (e) {
+    if (e instanceof Error) e.message = `${NETWORK_URL}: ${e.message}`;
+    throw e;
+  }
+  requireNetwork(d, NETWORK_URL);
+  return d;
 }
 
 /* Fetch one dataset file, preferring its Brotli twin (the .br asset).
