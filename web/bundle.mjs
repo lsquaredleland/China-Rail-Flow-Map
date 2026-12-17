@@ -110,6 +110,8 @@ const lazy = await esbuild.build({
   splitting: true,
   entryNames: "assets/[name]-[hash]",
   chunkNames: "assets/[name]-[hash]",
+  // Shipped as Brotli bytes, like the data files (written below).
+  outExtension: { ".js": ".js.br" },
 });
 // The lazy graph is imperative (C23): a React in it would be a second copy,
 // whose hooks throw against the entry's. Fail the build if one gets bundled.
@@ -123,8 +125,8 @@ if (reactInputs.length) {
 const chunkOuts = await Promise.all(
   lazy.outputFiles.map(async (f) => ({ rel: relOf(f), contents: await squeeze(f.text) })),
 );
-const deckChunks = chunkOuts.filter((o) => /^assets\/DeckHost-[^/]+\.js$/.test(o.rel));
-if (deckChunks.length !== 1 || chunkOuts.some((o) => !/^assets\/[^/]+\.js$/.test(o.rel))) {
+const deckChunks = chunkOuts.filter((o) => /^assets\/DeckHost-[^/]+\.js\.br$/.test(o.rel));
+if (deckChunks.length !== 1 || chunkOuts.some((o) => !/^assets\/[^/]+\.js\.br$/.test(o.rel))) {
   console.error("unexpected lazy outputs:", chunkOuts.map((o) => o.rel).join(", "));
   process.exit(1);
 }
@@ -167,7 +169,10 @@ const kb = (n) => (n / 1024).toFixed(1) + " KB";
 let totalBr = 0;
 for (const o of chunkOuts) {
   const b = Buffer.from(o.contents);
-  const br = brotliCompressSync(b, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }).length;
+  o.packed = brotliCompressSync(b, {
+    params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: b.length },
+  });
+  const br = o.packed.length;
   console.log(`chunk ${o.rel}: min ${kb(b.length)}, gzip ${kb(gzipSync(b).length)}, brotli ${kb(br)}`);
   totalBr += br;
 }
@@ -316,9 +321,10 @@ for (const [f, hashed, bytes] of hashedAssets) {
   writeFileSync(`dist/assets/${hashed}`, bytes);
 }
 for (const f of TOOLS_ONLY) rmSync(`dist/assets/${f}`, { force: true });
-// Hashed lazy chunks (deck.gl etc.).
+// Hashed lazy chunks (deck.gl etc.), compressed here: the host does it on the
+// fly at a lower setting. vercel.json names the encoding and the type.
 mkdirSync("dist/assets", { recursive: true });
-for (const o of chunkOuts) writeFileSync(`dist/${o.rel}`, o.contents);
+for (const o of chunkOuts) writeFileSync(`dist/${o.rel}`, o.packed);
 for (const { name, text } of Object.values(skinCss)) writeFileSync(`dist/${name}`, text);
 // Content Security Policy as a <meta> tag: the two inline scripts (theme
 // bootstrap, the entry bundle) are allowed by their SHA-256 hashes, taken
