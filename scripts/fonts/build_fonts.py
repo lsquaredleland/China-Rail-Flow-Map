@@ -129,9 +129,12 @@ def table_chars() -> tuple[set[int], set[int]]:
     shared = pack("shared")
     stations, cities = shared["station_table"], shared["city_table"]
     own = {s["zh"] for s in stations if "city" in s and cities[s["city"]]["zh"] in origins}
-    # Row layouts: web/src/lib/pack/columns.ts (DEP toSta, toCity; ARR fromSta, fromCity).
-    ends = {(d[3], d[4]) for o in pack("out-tables")["origins"] for d in o["deps"]}
-    ends |= {(a[1], a[2]) for o in pack("in-tables")["origins"] for a in o["arrs"]}
+    # Row layouts: web/src/lib/pack/columns.ts (DEP fromSta, toSta, toCity; ARR arrSta, fromSta, fromCity).
+    rows = [(d[1], d[3], d[4]) for o in pack("out-tables")["origins"] for d in o["deps"]]
+    rows += [(a[4], a[1], a[2]) for o in pack("in-tables")["origins"] for a in o["arrs"]]
+    ends = {(far, city) for _, far, city in rows}
+    # A few rows board at a station the pack gives no origin city (密云北).
+    own |= {stations[here]["zh"] for here, _, _ in rows}
     if not own or not ends:
         sys.exit("the pack lists no origin stations or no table rows")
     listed = {n for st, city in ends for n in (stations[st]["zh"], cities[city]["zh"])}
