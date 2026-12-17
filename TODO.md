@@ -51,7 +51,7 @@ the step toward a second country. Design and PR sequence:
 
 ## Performance
 
-- **First paint: done.** 1.96 MB to 1.17 MB (#226); the size check (#227) holds it at 1,140 KB. Was: **1.96 MB brotli against M16's 1.1 MB**
+- **First paint: done.** Current numbers and remaining ideas: `docs/history/packing-evolution.md`. The earlier steps: 1.96 MB to 1.17 MB (#226); the size check (#227) then held it at 1,140 KB (750 now, 175 with a starter). Was: **1.96 MB brotli against M16's 1.1 MB**
   (`docs/THIN_CLIENT.md`). Shared 1,376 KB + out-map 549 KB + outline 32 KB. It
   was 1.23 MB before #212, whose full-precision track lengths (`sec_cum`,
   `thr_cum`) added about 730 KB. Fix: move the lengths into a file loaded with
@@ -62,8 +62,8 @@ the step toward a second country. Design and PR sequence:
   columnar pack (JS heap estimated 25 to 30 MB of typed arrays against about
   175 MB of JSON objects); T6b per-origin files or range requests.
 - Budgets to hold: M15 JS heap after both directions at most 60 MB (owner
-  question 9: confirm on a real phone), M16 first paint at most 1.1 MB, deck
-  chunk at most 300 KB (240.8 KB now).
+  question 9: confirm on a real phone), M16 first paint at most 750 KB (175 with a starter), map
+  code at most 190 KB (161 KB now).
 - Done (2026-12-16, owner decision): web fonts are self-hosted subsets (`just fonts`,
   `scripts/fonts/build_fonts.py`). Font bytes about 652 KB to 327 KB (77 KB before the map,
   was about 365 KB); Slow 4G, CPU 4x, cold, 5-run medians: first paint 3,448 to 2,020 ms,

@@ -27,4 +27,4 @@ Start with [`../AGENTS.md`](../AGENTS.md) (how to work here) and [`DECISIONS.md`
 
 ## History (finished work; frozen, not kept in step with the code)
 
-[`history/`](history/): the deck.gl migration and its decision ids (C19, D3, ...), the pre-main audit, earlier reviews, the optimisation plan, the octi exploration, the retired older analyzer pipeline (`older-analyzer.md`), and how the data pack got smaller ([`packing-evolution.md`](history/packing-evolution.md)).
+[`history/`](history/): the deck.gl migration and its decision ids (C19, D3, ...), the pre-main audit, earlier reviews, the optimisation plan, the octi exploration, the retired older analyzer pipeline (`older-analyzer.md`), and how the site got faster to load, with what could still be done ([`packing-evolution.md`](history/packing-evolution.md)).
