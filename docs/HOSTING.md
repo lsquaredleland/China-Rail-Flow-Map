@@ -94,6 +94,10 @@ renewal reaches Vercel.
   `X-Frame-Options`, `Cross-Origin-Opener-Policy`, cache and `Content-Encoding`
   headers for the `.br` files (the packs, and the map code as `*.js.br`). The rest of the CSP is a `<meta>` tag written by
   `web/bundle.mjs`.
+- `/page-check.html` (temporary, 2026-12-17): the page as Brotli bytes made at
+  build time, unlisted and `noindex`. It is there to check that clients asking
+  for br, gzip, zstd or no compression all get a readable page through
+  Cloudflare before `/` itself ships that way.
 - Firewall: Vercel's automatic DDoS mitigation only. Repeated automated
   requests to one host (polling with `curl`) can trigger its "Security
   Checkpoint" challenge for that client; browsers pass it, scripts do not.

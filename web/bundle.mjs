@@ -166,12 +166,14 @@ if (leaked.length) {
 const metaOut = process.env.META ? { lazy: lazy.metafile, entry: app.metafile } : null;
 const DECK_BROTLI_BUDGET = 190 * 1024;
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
+const pack = (b) =>
+  brotliCompressSync(b, {
+    params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: b.length },
+  });
 let totalBr = 0;
 for (const o of chunkOuts) {
   const b = Buffer.from(o.contents);
-  o.packed = brotliCompressSync(b, {
-    params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: b.length },
-  });
+  o.packed = pack(b);
   const br = o.packed.length;
   console.log(`chunk ${o.rel}: min ${kb(b.length)}, gzip ${kb(gzipSync(b).length)}, brotli ${kb(br)}`);
   totalBr += br;
@@ -400,5 +402,10 @@ if (!html.includes(charset)) {
 }
 html = html.replace(charset, () => `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`);
 writeFileSync("dist/index.html", html);
+// The same page as Brotli bytes at an unlisted address, to check on the live host
+// that every client can read it before index.html ships this way (docs/HOSTING.md).
+const packedPage = pack(Buffer.from(html));
+writeFileSync("dist/page-check.html", packedPage);
+console.log(`page: brotli ${kb(packedPage.length)}`);
 if (metaOut) for (const [k, m] of Object.entries(metaOut)) writeFileSync(`dist/meta-${k}.json`, JSON.stringify(m));
 console.log("dist/index.html written, bundle bytes:", js.length);
