@@ -98,7 +98,8 @@ const relOf = (f) => relative(resolve("dist"), f.path).split(sep).join("/");
 // After esbuild, terser folds what esbuild leaves (about 4% of the brotli
 // size). Its version and options go into a banner, which esbuild counts in the
 // chunk names and terser then drops: new output never reuses an old name.
-const TERSER = { module: true, ecma: 2020, compress: { passes: 3 }, mangle: true, format: { comments: false } };
+// "some" keeps the licence notices (React's and the rest).
+const TERSER = { module: true, ecma: 2020, compress: { passes: 3 }, mangle: true, format: { comments: "some" } };
 const terserStamp = `/* terser ${TERSER_VERSION} ${JSON.stringify(TERSER)} */`;
 const squeeze = async (text) => (await terser(text, structuredClone(TERSER))).code;
 const lazy = await esbuild.build({
