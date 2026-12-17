@@ -92,7 +92,7 @@ renewal reaches Vercel.
 - Headers set in `web/vercel.json`: HSTS (Vercel), `X-Content-Type-Options`,
   `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'self'`,
   `X-Frame-Options`, `Cross-Origin-Opener-Policy`, cache and `Content-Encoding`
-  headers for the `.br` packs. The rest of the CSP is a `<meta>` tag written by
+  headers for the `.br` files (the packs, and the map code as `*.js.br`). The rest of the CSP is a `<meta>` tag written by
   `web/bundle.mjs`.
 - Firewall: Vercel's automatic DDoS mitigation only. Repeated automated
   requests to one host (polling with `curl`) can trigger its "Security

@@ -290,7 +290,7 @@ async function measureLoad(dpr, thr) {
       const byKind = (e) =>
         /\.json(\.\w+)?\.br/.test(e.name)
           ? "pack"
-          : e.name.endsWith(".js")
+          : /\.js(\.br)?$/.test(e.name)
             ? "js"
             : /fonts/.test(e.name)
               ? "font"

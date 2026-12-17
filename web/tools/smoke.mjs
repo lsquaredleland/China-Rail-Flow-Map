@@ -1,7 +1,7 @@
 // Headless WebGL smoke test (CI job `web-smoke`): serves dist/, loads it in headless Chrome on
 // SwiftShader and checks that the lazy deck chunk boots and draws. Deterministic assertions only
 // (no pixel comparison: SwiftShader anti-aliasing differs from the GPU's).
-//   0 pageerror, the DeckHost-*.js chunk loaded, __deckStats.afterRenders >= 1 (or settled),
+//   0 pageerror, the DeckHost-*.js.br chunk loaded, __deckStats.afterRenders >= 1 (or settled),
 //   and the map area is not a single flat colour.
 // usage: CHROME_PATH=/usr/bin/google-chrome node tools/smoke.mjs [base=dist]
 import { launch, resolveBase, parseArgs } from "./common.mjs";
@@ -19,7 +19,7 @@ try {
   let chunk = 0;
   pg.on("pageerror", (e) => errs.push(e.message));
   pg.on("response", (r) => {
-    if (/\/assets\/DeckHost-[^/]+\.js$/.test(r.url()) && r.ok()) chunk++;
+    if (/\/assets\/DeckHost-[^/]+\.js\.br$/.test(r.url()) && r.ok()) chunk++;
   });
   await pg.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
   await pg.goto(`${url}/?theme=light`, { waitUntil: "load" });
