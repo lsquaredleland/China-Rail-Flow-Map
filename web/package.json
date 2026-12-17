@@ -12,7 +12,7 @@
     "typecheck:src": "tsc --noEmit",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives src tests tools bundle.mjs",
-    "test": "bun test",
+    "test": "bun test --timeout 60000",
     "knip": "knip --exclude types",
     "fmt": "oxfmt --write src tests tools bundle.mjs",
     "fmt:check": "oxfmt --check src tests tools bundle.mjs",

@@ -39,7 +39,8 @@ check-web:
     cd web && bun run lint
     cd web && bun run knip
     cd web && bun run build
-    cd web && bun test
+    # a minute a test, not bun's 5 s: slow CI runners took 18 s over one that unpacks the whole pack
+    cd web && bun run test
 
 # Format in place: Rust (rustfmt) and web (oxfmt, .oxfmtrc.json).
 fmt:
