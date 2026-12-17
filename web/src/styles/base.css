@@ -1,4 +1,4 @@
-/* Page defaults: box model, body, the page column, the ?fps=1 meter. */
+/* Page defaults: box model, body, the page column. */
 * {
   box-sizing: border-box;
 }
@@ -26,21 +26,4 @@ body {
 #root[inert] #legendCol,
 :root[data-frame="bare"] #root[inert] :is(.toolbar > *, .mode-switch, .stats) {
   visibility: hidden;
-}
-/* ?fps=1 meter (lib/fpsMeter.ts) */
-#fpsMeter {
-  position: fixed;
-  top: 6px;
-  right: 6px;
-  z-index: 9999;
-  padding: 3px 7px;
-  border-radius: 3px;
-  background: rgba(17, 24, 39, 0.82);
-  color: #f3f4f6;
-  font:
-    11px/1.3 ui-monospace,
-    Menlo,
-    monospace;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
 }

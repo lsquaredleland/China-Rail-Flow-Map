@@ -16,7 +16,7 @@ export interface TimelineScrubberProps {
   /** Its trains are still loading (lib/loading timelineWaiting). */
   waiting?: boolean;
   originZh?: string | undefined;
-  onCollapse?: (() => void) | undefined;
+  onCollapse: () => void;
 }
 
 export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, direction, waiting, onCollapse }) => {
@@ -33,7 +33,6 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, dir
   // Minimal React state: only toggled on user interactions or discrete state flips
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(30);
-  const [isCollapsed, setIsCollapsed] = useState(true);
   // National mode (D13): Running / Trains counters, a one-day clock with no finish.
   const [isNational, setIsNational] = useState(false);
 
@@ -63,24 +62,10 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, dir
     paintTrack(dom, "100");
   };
   const handleCollapse = () => {
-    if (onCollapse) {
-      onCollapse();
-    } else {
-      setIsCollapsed(true);
-    }
+    onCollapse();
     map()?.setPlaying?.(false);
     map()?.setAnimEnabled?.(false);
   };
-  const handleExpand = () => {
-    setIsCollapsed(false);
-    // Turning the animation on sets its start time (anim.ts animStartMins).
-    map()?.setAnimEnabled?.(true);
-    map()?.setSpeed?.(30);
-    map()?.setPlaying?.(true);
-  };
-
-  // If user collapsed the timeline in-place without parent controlling collapse
-  if (isCollapsed && !onCollapse) return <CollapsedBar onExpand={handleExpand} />;
 
   return (
     <div className="timeline-bar-dock" aria-busy={waiting || undefined}>
@@ -111,19 +96,3 @@ export const TimelineScrubber: FC<TimelineScrubberProps> = ({ mapRef, style, dir
     </div>
   );
 };
-
-function CollapsedBar({ onExpand }: { onExpand: () => void }) {
-  return (
-    <div className="timeline-collapsed-bar">
-      <button
-        type="button"
-        className="tl-expand-btn"
-        onClick={onExpand}
-        title="Expand 24h train flow animation controls"
-      >
-        <span className="tl-expand-dot" />
-        <span>24h Flow Animation · Expand ▴</span>
-      </button>
-    </div>
-  );
-}

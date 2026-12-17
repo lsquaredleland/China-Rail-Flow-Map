@@ -9,15 +9,6 @@ import { mapStyle } from "../src/lib";
 const noop = () => {};
 
 describe("TimelineScrubber", () => {
-  test("collapsed state when onCollapse is not provided", () => {
-    const h = renderToStaticMarkup(
-      <TimelineScrubber mapRef={{ current: null }} style={mapStyle("paper", "light")} direction="out" />,
-    );
-    expect(h).toContain("timeline-collapsed-bar");
-    expect(h).toContain("24h Flow Animation · Expand ▴");
-    expect(h).not.toContain("timeline-bar-dock");
-  });
-
   test("origin outbound mode: DEPARTED, ARRIVED, TOTAL labels, and Finish present", () => {
     const h = renderToStaticMarkup(
       <TimelineScrubber
@@ -79,7 +70,7 @@ describe("TimelineScrubber", () => {
   });
 
   test("national mode: RUNNING and TRAINS labels, no ARRIVED, and Finish present in both", () => {
-    // In TimelineScrubber, isNational is the 4th useState call (isPlaying, speed, isCollapsed, isNational).
+    // In TimelineScrubber, isNational is the 3rd useState call (isPlaying, speed, isNational).
     // Intercept the server dispatcher's useState to render the national mode branch.
     const internals = (React as any).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 
@@ -88,7 +79,7 @@ describe("TimelineScrubber", () => {
       let count = 0;
       internals.H.useState = (init: any) => {
         count++;
-        if (count === 4) return [true, noop];
+        if (count === 3) return [true, noop];
         return orig(init);
       };
       try {

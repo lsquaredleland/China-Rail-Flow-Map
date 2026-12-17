@@ -1,7 +1,6 @@
 /* ---------- 24h animation bar ----------
    Colours are variables on the two roots; the dark theme is one block. */
 .timeline-bar-dock,
-.timeline-collapsed-bar,
 .tl-expand-wrap {
   --tl-bg: #ffffff;
   --tl-ink: #111111;
@@ -17,15 +16,12 @@
   --tl-on-ink: #ffffff;
   --tl-btn-bg: #ffffff;
   --tl-edge: 1.5px solid #111111;
-  --tl-collapsed-bg: #f4f4f0;
-  --tl-collapsed-edge: 1.5px solid #111111;
   --tl-dot: #c8302a;
   --tl-dock-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
   --tl-pill-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   --tl-float-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 :root[data-theme="dark"] .timeline-bar-dock,
-:root[data-theme="dark"] .timeline-collapsed-bar,
 :root[data-theme="dark"] .tl-expand-wrap {
   --tl-bg: #18181b;
   --tl-ink: #ededea;
@@ -41,8 +37,6 @@
   --tl-on-ink: #111111;
   --tl-btn-bg: #27272a;
   --tl-edge: 1px solid rgba(255, 255, 255, 0.18);
-  --tl-collapsed-bg: #18181b;
-  --tl-collapsed-edge: 1px solid rgba(255, 255, 255, 0.12);
 }
 .timeline-bar-dock {
   position: relative;
@@ -60,19 +54,7 @@
   font-family: var(--font-system);
   user-select: none;
 }
-/* collapsed, in-place variant */
-.timeline-collapsed-bar {
-  width: 100%;
-  padding: 6px 16px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: var(--tl-collapsed-bg);
-  border-top: var(--tl-collapsed-edge);
-  border-bottom: var(--tl-collapsed-edge);
-  user-select: none;
-}
-/* pill that expands the bar (in the collapsed bar and over the map) */
+/* pill that expands the bar (over the map) */
 .tl-expand-btn {
   background: var(--tl-btn-bg);
   color: var(--tl-ink);

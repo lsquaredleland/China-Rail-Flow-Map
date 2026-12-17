@@ -1,7 +1,6 @@
 /* National timeline and selection: the timeline built once per (atlas, national
    trains file), the filters resolved into a train selection, the keep masks and
-   the one isolated train. `?natSynth=N` (perf runs only) repeats the trains with
-   a +37 min shift until there are about N. Memo keys: see ./index.ts. */
+   the one isolated train. Memo keys: see ./index.ts. */
 import type {
   DecodedAtlas,
   NationalFlowsPack,
@@ -18,61 +17,6 @@ import {
   natSelect,
 } from "../../../../../lib/nationalIndex";
 import type { NatFilter } from "../../../../../lib/nationalIndex";
-
-/** Copies of every train, each shifted by +37 min from the last, until n is
-    `target` (perf load only). Each copy repeats its path refs and stops, since
-    natXY reads a train's refs as pOff[q] .. pOff[q + 1]. */
-export function synthNational(tl: NationalTimeline, target: number): NationalTimeline {
-  if (tl.n === 0 || target <= tl.n) return tl;
-  const n = target;
-  const reps = Math.ceil(n / tl.n);
-  const nP = tl.pId.length * reps,
-    nS = tl.sDist.length * reps;
-  const out: NationalTimeline = {
-    ...tl,
-    n,
-    tIdx: new Int32Array(n),
-    cls: new Uint8Array(n),
-    start: new Float32Array(n),
-    end: new Float32Array(n),
-    total: new Float64Array(n),
-    pOff: new Int32Array(n + 1),
-    pId: new Int32Array(nP),
-    pStart: new Float64Array(nP),
-    sOff: new Int32Array(n + 1),
-    sDist: new Float64Array(nS),
-    sArr: new Float32Array(nS),
-    sDep: new Float32Array(nS),
-  };
-  let pi = 0,
-    si = 0;
-  for (let i = 0; i < n; i++) {
-    const q = i % tl.n;
-    const sh = Math.floor(i / tl.n) * 37;
-    out.tIdx[i] = tl.tIdx[q];
-    out.cls[i] = tl.cls[q];
-    out.start[i] = tl.start[q] + sh;
-    out.end[i] = tl.end[q] + sh;
-    out.total[i] = tl.total[q];
-    const a = tl.pOff[q],
-      b = tl.pOff[q + 1];
-    out.pOff[i] = pi;
-    out.pId.set(tl.pId.subarray(a, b), pi);
-    out.pStart.set(tl.pStart.subarray(a, b), pi);
-    pi += b - a;
-    out.sOff[i] = si;
-    for (let s = tl.sOff[q]; s < tl.sOff[q + 1]; s++, si++) {
-      out.sDist[si] = tl.sDist[s];
-      out.sArr[si] = tl.sArr[s] + sh;
-      out.sDep[si] = tl.sDep[s] < 0 ? -1 : tl.sDep[s] + sh;
-    }
-  }
-  out.pOff[n] = pi;
-  out.sOff[n] = si;
-  return out;
-}
-
-const SYNTH = typeof location !== "undefined" ? +(new URLSearchParams(location.search).get("natSynth") || 0) : 0;
 
 /** This module's single-slot memos (LayerCaches.natTimeline), keys as in ./index.ts. */
 export interface NatTimelineCache {
@@ -97,8 +41,7 @@ export function nationalTimeline(
   if (!data) return null;
   if (!c.built || c.built.atlas !== atlas || c.built.data !== data) {
     const t0 = performance.now();
-    let tl = buildNational(atlas, data.trains, data.schedules);
-    if (SYNTH > tl.n) tl = synthNational(tl, SYNTH);
+    const tl = buildNational(atlas, data.trains, data.schedules);
     c.built = { atlas, data, tl, ms: performance.now() - t0 };
   }
   return c.built;

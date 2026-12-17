@@ -93,7 +93,6 @@ const runCase = async ([w, h, expanded]) => {
         "#scalebar",
         ".tl-expand-btn",
         ".timeline-bar-dock",
-        ".timeline-collapsed-bar",
         ".toolbar",
         "header",
         ".active-filter-bar",

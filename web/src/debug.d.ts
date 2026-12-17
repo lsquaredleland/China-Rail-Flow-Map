@@ -16,7 +16,7 @@ declare global {
     __M?: MapCtx;
     /** Test/perf handle: a synchronous draw. Set in MapHost.tsx. */
     __draw?: () => void;
-    /** Perf handle: deck.gl render counters. Set in DeckHost.ts, read by fpsMeter.ts. */
+    /** Perf handle: deck.gl render counters. Set in DeckHost.ts. */
     __deckStats?: DeckStats;
     /** Test handle: the live deck.gl instance. Set in DeckHost.ts. */
     __deck?: Deck;

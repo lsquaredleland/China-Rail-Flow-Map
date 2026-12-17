@@ -21,8 +21,7 @@
   letter-spacing: inherit;
   text-transform: inherit;
 }
-:where(:root[data-skin="terminal"]) .zh,
-:where(:root[data-skin="terminal"]) :lang(zh) {
+:where(:root[data-skin="terminal"]) .zh {
   font-family: "Noto Sans SC", sans-serif;
 }
 
@@ -58,7 +57,6 @@
 :root[data-skin="terminal"] button:active {
   transform: none;
 }
-:root[data-skin="terminal"] .units button:last-child,
-:root[data-skin="terminal"] .theme-toggle button:last-child {
+:root[data-skin="terminal"] .units button:last-child {
   margin-left: 0;
 }
