@@ -81,6 +81,7 @@ export {
   expandOutTables,
   isSafetensors,
   prepAtlas,
+  prepNetwork,
   prepOutline,
   requireFmt,
 } from "./decode";
@@ -92,6 +93,7 @@ export {
   requireInTables,
   requireLengths,
   requireLengthsFit,
+  requireNetwork,
   requireOutMap,
   requireOutTables,
   requirePackHeader,

@@ -15,7 +15,8 @@ import { aboutText } from "../src/data";
 import { FULL_PHASE1_URLS } from "../src/phase1";
 import type { DecodedAtlas, OutMapData, SharedData } from "../src/types";
 import { fillSkinTables } from "../src/lib/skin/prepaint";
-import { ASSETS, jsonText, loadJson } from "./fixture";
+import { ASSETS, jsonText, loadJson, splitNetwork } from "./fixture";
+import type { SharedJson } from "./fixture";
 
 const GZ: StarterEntry = { zh: "广州", en: "Guangzhou", url: "assets/atlas-v2-starter-guangzhou.safetensors" };
 // A second city, as a fixture: modularity without shipping another starter.
@@ -155,7 +156,7 @@ const sectionPts = (at: DecodedAtlas, s: number) =>
   at.sec.pts.subarray(at.sec.off[s], at.sec.off[s] + at.sec.len[s] * 2);
 
 function fullAtlas(): DecodedAtlas {
-  const shared = loadJson<unknown>("atlas-v2-shared.json");
+  const shared: unknown = splitNetwork(loadJson<SharedJson>("atlas-v2-shared.json"));
   const outMap = loadJson<unknown>("atlas-v2-out-map.json");
   requireShared(shared, "shared");
   requireOutMap(outMap, "out-map");
@@ -196,13 +197,14 @@ describe("committed starter files", () => {
       expect(a.flows).toEqual(b.flows);
       expect(a.dests).toEqual(b.dests);
       expect(a.chords).toEqual(b.chords);
-      // Their geometry, the backdrop network and the line names they show.
+      // Their geometry and the line names they show.
       for (const fl of a.flows) {
         expect(jsonText(st.data.sections[fl.s])).toBe(jsonText(full.data.sections[fl.s]));
         for (const l of st.data.sections[fl.s].l ?? []) expect(st.data.lines![l]).toEqual(full.data.lines![l]);
       }
-      expect(jsonText(st.data.network)).toBe(jsonText(full.data.network));
-      expect(st.net).toEqual(full.net);
+      // The backdrop network is in its own file; what it covers is not.
+      expect(st.data.network).toBe(full.data.network);
+      expect(st.data.network_extent).toEqual(full.data.network_extent);
       for (const fl of a.flows) expect(Array.from(sectionPts(st, fl.s))).toEqual(Array.from(sectionPts(full, fl.s)));
       expect(st.data.ferry.network).toEqual(full.data.ferry.network);
       // The close-ups of the origin and of every destination it can select.
@@ -220,7 +222,7 @@ describe("committed starter files", () => {
         shared: Record<string, unknown>;
         out_map: OutMapData;
       };
-      const shared = loadJson<Record<string, unknown>>("atlas-v2-shared.json");
+      const shared: Record<string, unknown> = { ...splitNetwork(loadJson<SharedJson>("atlas-v2-shared.json")) };
       const outMap = loadJson<OutMapData>("atlas-v2-out-map.json");
       for (const o of outMap.origins) decodeFlows(o.flows);
       const oi = raw.starter.origin;
@@ -269,7 +271,7 @@ describe("committed starter files", () => {
 
 test("a starter file passes requireStarter only with both parts", () => {
   expect(() => requireStarter({ fmt: 6 }, "x")).toThrow("starter file needs");
-  const shared = loadJson<unknown>("atlas-v2-shared.json");
+  const shared: unknown = splitNetwork(loadJson<SharedJson>("atlas-v2-shared.json"));
   expect(() => requireStarter({ fmt: 6, starter: { zh: "广州" }, shared, out_map: { fmt: 6 } }, "x")).toThrow(
     "every origin needs",
   );

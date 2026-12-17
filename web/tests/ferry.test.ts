@@ -5,7 +5,7 @@ import { pack } from "./fixture";
 
 for (const key of ["sec", "inSec", "net"] as const) {
   test(`${key}: ferry sections split into exactly one water piece each; others untouched`, () => {
-    const set = pack().atlas[key];
+    const set = key === "net" ? pack().net : pack().atlas[key];
     const ferry: number[] = [];
     for (let s = 0; s < set.len.length; s++) if (isFerrySection(set, s)) ferry.push(s);
     const { landPieces, waterPieces } = splitFerry(set);
@@ -23,7 +23,7 @@ for (const key of ["sec", "inSec", "net"] as const) {
 }
 
 test("the pack has at least one ferry section", () => {
-  const set = pack().atlas.net;
+  const set = pack().net;
   let n = 0;
   for (let s = 0; s < set.len.length; s++) if (isFerrySection(set, s)) n++;
   expect(n).toBeGreaterThan(0);

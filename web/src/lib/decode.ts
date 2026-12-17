@@ -10,6 +10,7 @@ import type {
   InTablesPack,
   LengthsData,
   LengthsFile,
+  NetworkData,
   OutTablesData,
   OutTablesPack,
   OutlineData,
@@ -138,7 +139,13 @@ export function flatBB(f: number[]): BBox {
   return { x0, y0, x1, y1 };
 }
 
-/** Decode the shared geometry once: sections, backdrop network, data extent.
+/** The backdrop network, decoded once. */
+export function prepNetwork(d: NetworkData): DecodedSet {
+  return decodeSet(d.network, undefined, undefined, { ferry: d.ferry });
+}
+
+/** Decode the shared geometry once: sections, data extent (the backdrop
+    network's included, from shared's network_extent).
     The throats and the track lengths merge later (applyLengths). */
 export function prepAtlas(data: AtlasData): DecodedAtlas {
   const sec = decodeSet(
@@ -153,14 +160,12 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
     data.in_sections.map((s) => s.v),
     { ferry: data.ferry.in_sections },
   );
-  const net = decodeSet(data.network, undefined, undefined, { ferry: data.ferry.network });
   const thr = decodeSet(data.throats);
   const e = { lon0: 1e9, lat0: 1e9, lon1: -1e9, lat1: -1e9 };
-  for (let i = 0; i < data.network.length; i++) {
-    if (net.bb[i * 4] < e.lon0) e.lon0 = net.bb[i * 4];
-    if (net.bb[i * 4 + 2] > e.lon1) e.lon1 = net.bb[i * 4 + 2];
-    if (net.bb[i * 4 + 1] < e.lat0) e.lat0 = net.bb[i * 4 + 1];
-    if (net.bb[i * 4 + 3] > e.lat1) e.lat1 = net.bb[i * 4 + 3];
+  if (data.network_extent) {
+    // Single precision, as the decoded lines' own boxes are.
+    const [x0, y0, x1, y1] = data.network_extent.map((v) => Math.fround(v / 1e4));
+    Object.assign(e, { lon0: x0, lat0: y0, lon1: x1, lat1: y1 });
   }
   for (let i = 0; i < data.city_table.length; i++) {
     const p = data.city_table[i].pt;
@@ -173,7 +178,7 @@ export function prepAtlas(data: AtlasData): DecodedAtlas {
   e.lon1 += 1.2;
   e.lat0 -= 1.0;
   e.lat1 += 1.0;
-  return { data, sec, inSec, net, thr, extent: e };
+  return { data, sec, inSec, thr, extent: e };
 }
 
 /** The lengths file's whole-metre steps as cumulative km (docs/PACK_FORMAT.md,

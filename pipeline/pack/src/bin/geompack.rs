@@ -1,5 +1,6 @@
-// geompack: write the shared file the client loads,
-// atlas-v2-shared.safetensors(.br) (compact geometry, `crfm-geom-1`), from a
+// geompack: write the shared and network files the client loads,
+// atlas-v2-shared.safetensors(.br) (compact geometry) and the backdrop's
+// atlas-v2-network.safetensors(.br), from a
 // pack's atlas-v2-shared.json(.br). The encoding is a pure function of that
 // JSON, so this gives exactly the bytes `atlaspack` writes in a full
 // rebuild, without one. Usage: geompack <pack_dir> --out-dir <dir>
@@ -14,7 +15,7 @@ use std::path::PathBuf;
 struct Args {
     /// The pack directory holding atlas-v2-shared.json(.br).
     pack_dir: PathBuf,
-    /// Where to write atlas-v2-shared.safetensors and .safetensors.br.
+    /// Where to write atlas-v2-shared.safetensors, atlas-v2-network.safetensors and their .br.
     #[arg(long, value_name = "DIR")]
     out_dir: PathBuf,
     /// Brotli quality for the `.br` file (0 to 11), as atlaspack.
@@ -31,14 +32,22 @@ fn main() -> Result<()> {
         args.pack_dir.display()
     );
     let shared = pack::read_json(&args.pack_dir, name);
-    let bytes = geomcodec::encode_shared(&shared).map_err(anyhow::Error::msg)?;
+    let shared_file = geomcodec::split_network(&shared)
+        .and_then(|s| geomcodec::encode_shared(&s))
+        .map_err(anyhow::Error::msg)?;
+    let network_file = geomcodec::encode_network(&shared).map_err(anyhow::Error::msg)?;
     std::fs::create_dir_all(&args.out_dir)
         .with_context(|| format!("creating {}", args.out_dir.display()))?;
-    let out = args.out_dir.join("atlas-v2-shared.safetensors");
-    let (raw, br) = pack::write_with_br(&out, &bytes, args.quality)?;
-    println!(
-        "{}: raw {raw} bytes, brotli {br} (decodes back to its JSON exactly)",
-        out.display()
-    );
+    for (name, bytes) in [
+        ("atlas-v2-shared.safetensors", shared_file),
+        ("atlas-v2-network.safetensors", network_file),
+    ] {
+        let out = args.out_dir.join(name);
+        let (raw, br) = pack::write_with_br(&out, &bytes, args.quality)?;
+        println!(
+            "{}: raw {raw} bytes, brotli {br} (decodes back to its JSON exactly)",
+            out.display()
+        );
+    }
     Ok(())
 }

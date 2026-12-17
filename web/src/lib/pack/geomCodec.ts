@@ -1,7 +1,8 @@
-/* Decoder for the compact track geometry `crfm-geom-1`: the shared file
+/* Decoder for the compact track geometry: the shared file
    (atlas-v2-shared.safetensors) holds the shared JSON without its polyline
-   strings, plus the sections, inbound sections and grey network as three
-   range-coded streams. The format, stream by stream: docs/PACK_FORMAT.md
+   strings, plus the sections and inbound sections as two range-coded streams;
+   the grey backdrop network is a third stream in a file of its own
+   (atlas-v2-network.safetensors). The format, stream by stream: docs/PACK_FORMAT.md
    "Compact geometry"; the encoder (and the reference decoder):
    pipeline/pack/src/geomcodec.rs. tests/geomCodec.test.ts checks every point
    of the committed pack against the JSON shared file.
@@ -11,7 +12,9 @@
    points. Malformed bytes throw a FmtError ("rebuild the data pack"). */
 
 /** `__metadata__.format` of the shared file. */
-const GEOM_FORMAT = "crfm-geom-1";
+const GEOM_FORMAT = "crfm-geom-2";
+/** `__metadata__.format` of the network file. */
+const NET_FORMAT = "crfm-net-1";
 
 const MAX_COORD = 1 << 23;
 const MAX_BUCKET = 25;
@@ -420,20 +423,17 @@ function network(buf: Uint8Array): Int32Array[] {
 interface GeomLines {
   sections: Int32Array[];
   in_sections: Int32Array[];
-  network: Int32Array[];
 }
 
 /** Yield to the event loop between streams, so the decode is several short tasks. */
 const yieldTask = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
-/** Decode the three streams (each its own task). */
-async function decodeGeomStreams(sec: Uint8Array, inb: Uint8Array, net: Uint8Array): Promise<GeomLines> {
+/** Decode the two section streams (each its own task). */
+async function decodeGeomStreams(sec: Uint8Array, inb: Uint8Array): Promise<GeomLines> {
   const lines = new Lines();
   const sections = lines.sections(sec);
   await yieldTask();
-  const in_sections = lines.inbound(inb, sections);
-  await yieldTask();
-  return { sections, in_sections, network: network(net) };
+  return { sections, in_sections: lines.inbound(inb, sections) };
 }
 
 /** A flat [lon, lat, ...] line as the pack's polyline string (1e4, latitude first). */
@@ -499,32 +499,29 @@ export function readContainer(
 }
 
 /** The shared JSON (atlas-v2-shared.json, unchecked) from the shared file's
-    bytes: the JSON tensor with every section's `g` and the `network` lines
-    put back as decoded points (Int32Array, 1e4 units: the polyline strings'
-    exact integers, so decodeFlat gives the same numbers without a string
-    round trip; toPolyline turns one back into the JSON file's string). */
+    bytes: the JSON tensor with every section's `g` put back as decoded
+    points (Int32Array, 1e4 units: the polyline strings' exact integers, so
+    decodeFlat gives the same numbers without a string round trip; toPolyline
+    turns one back into the JSON file's string). `network` stays its line
+    count, and `network_extent` says what those lines cover: they are in the
+    network file (decodeNetworkFile). */
 export async function decodeSharedFile(u8: Uint8Array): Promise<unknown> {
   const t = readContainer(u8, GEOM_FORMAT).tensors;
   const get = (k: string): Uint8Array => t.get(k) ?? fail(`no ${k} tensor`);
-  // The shared JSON without its geometry: sections without `g`, `network`
-  // as its line count. Checked here as far as the geometry goes, then by
-  // requireShared.
-  let o: { sections?: unknown; in_sections?: unknown; network?: unknown };
+  // The shared JSON without its geometry: sections without `g`. Checked here
+  // as far as the geometry goes, then by requireShared.
+  let o: { sections?: unknown; in_sections?: unknown };
   try {
     o = JSON.parse(new TextDecoder().decode(get("json")));
   } catch {
     fail("unreadable shared JSON");
   }
-  if (!Array.isArray(o.sections) || !Array.isArray(o.in_sections) || typeof o.network !== "number") {
-    fail("shared JSON without sections, in_sections or the network count");
+  if (!Array.isArray(o.sections) || !Array.isArray(o.in_sections)) {
+    fail("shared JSON without sections or in_sections");
   }
   await yieldTask();
-  const g = await decodeGeomStreams(get("sec"), get("in"), get("net"));
-  if (
-    g.sections.length !== o.sections.length ||
-    g.in_sections.length !== o.in_sections.length ||
-    g.network.length !== o.network
-  ) {
+  const g = await decodeGeomStreams(get("sec"), get("in"));
+  if (g.sections.length !== o.sections.length || g.in_sections.length !== o.in_sections.length) {
     fail("geometry counts differ from the shared JSON");
   }
   await yieldTask();
@@ -535,6 +532,20 @@ export async function decodeSharedFile(u8: Uint8Array): Promise<unknown> {
     );
   o.sections = put(o.sections, g.sections);
   o.in_sections = put(o.in_sections, g.in_sections);
-  o.network = g.network;
   return o;
+}
+
+/** The network file's bytes (unchecked: requireNetwork narrows it):
+    `{fmt, ferry, network}`, the lines as decoded points. */
+export function decodeNetworkFile(u8: Uint8Array): unknown {
+  const t = readContainer(u8, NET_FORMAT).tensors;
+  const get = (k: string): Uint8Array => t.get(k) ?? fail(`no ${k} tensor`);
+  let o: unknown;
+  try {
+    o = JSON.parse(new TextDecoder().decode(get("json")));
+  } catch {
+    fail("unreadable network JSON");
+  }
+  if (typeof o !== "object" || o === null) fail("the network JSON is not an object");
+  return { ...o, network: network(get("net")) };
 }

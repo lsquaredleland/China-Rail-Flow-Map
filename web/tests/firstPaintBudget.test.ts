@@ -9,11 +9,11 @@ import { fileURLToPath } from "node:url";
 import { IN_MAP_URL, OUT_MAP_URL, OUTLINE_URL, SHARED_URL } from "../src/data";
 
 // M16 in docs/THIN_CLIENT.md. The one place the budget is defined.
-// 2026-12-16: 1140 -> 850 with the compact flow maps and shared geometry (790.9 KB).
-const FIRST_PAINT_BUDGET_KB = 850;
-// A visit that starts from a starter file: 257.8 KB for 广州 (2026-12-16:
-// 420 -> 290 with the starter in the compact formats, from 376.5 KB).
-const STARTER_BUDGET_KB = 290;
+// 2026-12-17: 850 -> 750 with the backdrop network in its own file (686.1 KB), after the first map.
+const FIRST_PAINT_BUDGET_KB = 750;
+// A visit that starts from a starter file: 152.9 KB for 广州 (2026-12-17:
+// 290 -> 175 with the backdrop network in its own file, from 257.8 KB).
+const STARTER_BUDGET_KB = 175;
 
 const kb = (n: number) => (n / 1024).toFixed(1) + " KB";
 const brSize = (url: string) => statSync(fileURLToPath(new URL(`../public/${url}.br`, import.meta.url))).size;

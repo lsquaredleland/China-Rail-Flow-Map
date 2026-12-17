@@ -133,6 +133,7 @@ live recipe" below); an empty-overrides build does not reproduce it. A bare
 #     (the timetable and the tables coded for the wire, what the client loads)
 #   atlas-v2-{out-map,in-map}.bin(.br)  (the flow maps as compact streams)
 #   atlas-v2-shared.safetensors(.br)  (the shared file, geometry as compact streams)
+#   atlas-v2-network.safetensors(.br)  (its grey backdrop network, loaded behind the first map)
 #   atlas-v2-{national,national-trains,national-entries,national-index}.json(.br)
 #   atlas-v2-{national-trains,national-entries,national-index}.bin(.br)
 #     (the national files as compact streams, docs/PACK_FORMAT.md "National files")
@@ -148,7 +149,7 @@ the `.json.br` files the web app fetches: `atlas-v2-{shared,out-map,out-tables,i
 the national files `atlas-v2-{national,national-trains,national-entries}.json.br`
 (fetched only in national mode; shipped since 2026-10-25) and
 `china-outline.json.br`, plus `atlas-v2-timetable.bin.br`, `atlas-v2-{out,in}-tables-2.safetensors.br`,
-`atlas-v2-shared.safetensors.br`, `atlas-v2-{out-map,in-map}.bin.br` and the starter files
+`atlas-v2-{shared,network}.safetensors.br`, `atlas-v2-{out-map,in-map}.bin.br` and the starter files
 `atlas-v2-starter-*.safetensors.br`. Copy just those.
 The client loads the timetable, the tables, the shared file and the flow maps from these twins
 (layouts in `docs/PACK_FORMAT.md`); `atlas-v2-{out-tables,in-tables,shared,out-map,in-map,schedules}.json.br`

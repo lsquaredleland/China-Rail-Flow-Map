@@ -131,9 +131,10 @@
 //!   compact integer streams (`crfm_pack::flows`, docs/PACK_FORMAT.md "Flow
 //!   maps"), asserted to decode back to the JSON text exactly. The client
 //!   loads these; the JSON stays for the tools.
-//! - atlas-v2-shared.safetensors: the shared file with its polylines as
-//!   compact streams (`crfm_pack::geomcodec`, `crfm-geom-1`), refused unless
-//!   it decodes back to the JSON text. The client loads it; the JSON stays.
+//! - atlas-v2-shared.safetensors and atlas-v2-network.safetensors: the shared
+//!   file with its polylines as compact streams (`crfm_pack::geomcodec`), the
+//!   grey backdrop network in a file of its own, refused unless the two
+//!   decode back to the JSON text. The client loads them; the JSON stays.
 //! - atlas-v2-out-tables-2.safetensors / atlas-v2-in-tables-2.safetensors:
 //!   the two tables files coded for the wire (layout `crfm-tables-2`,
 //!   `crfm_pack::tables`, docs/PACK_FORMAT.md), read against the timetable;
@@ -1545,13 +1546,18 @@ fn main() -> Result<()> {
     }
     println!("flow maps: PASS (both decode back to their JSON exactly)");
     // The shared file as the client loads it: the geometry as compact streams
-    // (geomcodec.rs); encode_shared refuses a file that does not decode back
-    // to the JSON text.
+    // (geomcodec.rs), the backdrop network in its own file; the encoders refuse
+    // a file that does not decode back to the JSON text.
     if let Some((_, shared)) = by_name.iter().find(|(n, _)| *n == "atlas-v2-shared.json") {
-        let b = geomcodec::encode_shared(shared)
+        let b = geomcodec::split_network(shared)
+            .and_then(|s| geomcodec::encode_shared(&s))
             .map_err(anyhow::Error::msg)
             .context("atlas-v2-shared.safetensors")?;
         items.push(("atlas-v2-shared.safetensors", b));
+        let b = geomcodec::encode_network(shared)
+            .map_err(anyhow::Error::msg)
+            .context("atlas-v2-network.safetensors")?;
+        items.push(("atlas-v2-network.safetensors", b));
         println!(
             "shared geometry ({}): PASS (decodes back to its JSON exactly)",
             geomcodec::FORMAT

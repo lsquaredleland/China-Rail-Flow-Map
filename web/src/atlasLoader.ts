@@ -2,6 +2,7 @@ import type {
   AtlasData,
   DecodedAtlas,
   DecodedOutline,
+  DecodedSet,
   InMapData,
   InTablesData,
   LengthsData,
@@ -23,6 +24,7 @@ import {
   isSafetensors,
   isTimetable,
   prepAtlas,
+  prepNetwork,
   prepOutline,
   requireInTables,
   requireLengthsFit,
@@ -51,6 +53,7 @@ import {
   fetchNationalIndex,
   fetchNationalTrains,
   fetchLengths,
+  fetchNetwork,
   fetchOutMap,
   fetchShared,
   fetchStarter,
@@ -67,6 +70,8 @@ import type { GeomAdapter } from "./lib/geom";
 export interface AtlasState {
   atlas: DecodedAtlas | null;
   outline: DecodedOutline | null;
+  /** The grey backdrop network; the map draws without it until it lands. */
+  network: DecodedSet | null;
   loadError: string | null;
   outTablesReady: boolean;
   inTablesReady: boolean;
@@ -107,6 +112,7 @@ export interface AtlasState {
 export const INITIAL_ATLAS_STATE: AtlasState = {
   atlas: null,
   outline: null,
+  network: null,
   loadError: null,
   outTablesReady: false,
   inTablesReady: false,
@@ -127,6 +133,11 @@ export const INITIAL_ATLAS_STATE: AtlasState = {
   fullFailed: false,
   dataRev: 0,
 };
+
+/** Behind a starter map the full files wait this long at most for the
+    backdrop network (1.2 s on slow 4G). Sharing the link with them it would
+    land 1.2 s later; docs/PACK_FORMAT.md "The network file". */
+const NETWORK_HEAD_START_MS = 3000;
 
 export interface AtlasLoaderDeps {
   /** The loader writes the built atlas here (the URL sync reads it). */
@@ -516,6 +527,22 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
       })
       .catch(() => {});
 
+    // The grey backdrop, behind the first map. Asked for again when the full
+    // atlas is in: nothing to do by then, unless the first try failed.
+    let networkAsked = false;
+    const loadNetwork = (geom: GeomAdapter): Promise<void> => {
+      if (networkAsked) return Promise.resolve();
+      networkAsked = true;
+      return fetchNetwork(geom)
+        .then((d) => {
+          if (!cancelled) set({ network: prepNetwork(d) });
+        })
+        .catch((err: unknown) => {
+          networkAsked = false;
+          console.warn("Failed to load the backdrop network:", err);
+        });
+    };
+
     /** Build an atlas from a set of files (the starter's or the full ones). */
     const buildAtlas = ({ shared, outMap }: AtlasFiles, geom: GeomAdapter): DecodedAtlas => {
       // The origins' own points follow the geometry too.
@@ -567,6 +594,7 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
           // starter was up) merges in now, before anything draws it.
           mergeEarly(early);
           show(full, { fullPending: false, fullFailed: false });
+          void loadNetwork(geom);
           restartFull = null;
           // Phase 2: the active direction's tables go out immediately
           // behind phase 1, no user action needed. (A persisted-inbound
@@ -600,6 +628,9 @@ export function createAtlasLoader({ atlasRef, onChange }: AtlasLoaderDeps) {
           if (cancelled || full) return;
           starterShown = true;
           show(buildAtlas(files, geom), { fullPending: true });
+          // Ahead of the full files, so it follows the map closely; they
+          // wait for it, but not for a request that hangs.
+          return Promise.race([loadNetwork(geom), new Promise<void>((r) => setTimeout(r, NETWORK_HEAD_START_MS))]);
         })
         .catch((err: unknown) => console.warn("Starter file failed; loading the full files:", err))
         .finally(() => {

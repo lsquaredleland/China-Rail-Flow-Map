@@ -418,23 +418,27 @@ is the planned way to draw early, so the simpler layout won.
 Decode time, Chrome, 4x CPU throttle, median of 9 on a busy machine: out-map
 60 ms (JSON.parse plus `decodeFlows`: 65 ms), in-map 46 ms (58 ms).
 
-## Compact geometry (`crfm-geom-1`, 2026-12-16)
+## Compact geometry (`crfm-geom-2` and `crfm-net-1`, 2026-12-17)
 
-The client loads the shared file as `atlas-v2-shared.safetensors`: the same
+The client loads the shared file as `atlas-v2-shared.safetensors` and the
+grey backdrop network as `atlas-v2-network.safetensors`: together the same
 content as `atlas-v2-shared.json`, with the polylines of `sections`,
 `in_sections` and `network` stored as three range-coded streams instead of
-polyline strings. Every point is exact (the pack's 1e4 integers). The JSON
-file stays in `web/public/assets` for the tests, the tools and the octi
-asset's sha pin, but is not deployed (`TOOLS_ONLY` in `web/bundle.mjs`).
+polyline strings. (Until 2026-12-17 the network was a third stream of the
+shared file, layout `crfm-geom-1`; see "The network file" below.) Every
+point is exact (the pack's 1e4 integers). The JSON file stays in
+`web/public/assets` for the tests, the tools and the octi asset's sha pin, but is not deployed (`TOOLS_ONLY` in `web/bundle.mjs`).
 
 - Writer and reference decoder: `pipeline/pack/src/geomcodec.rs`
-  (`encode_shared`, `decode_shared`; `encode` / `decode` work on any subset
-  of lines). `atlaspack` writes the file and refuses one that does not decode
-  back to the JSON text; `audit` checks the committed file the same way;
-  `geompack <pack_dir> --out-dir <dir>` writes it from a pack's JSON alone
-  (the encoding is a pure function of it).
-- Reader: `web/src/lib/pack/geomCodec.ts` (`decodeSharedFile`), called by
-  `fetchShared` in `web/src/data.ts` (and by the starter reader). It rebuilds
+  (`split_network`, `encode_shared`, `encode_network` and their inverses
+  `decode_shared`, `join_network`; `encode` / `decode` work on any subset
+  of lines). `atlaspack` writes the two files and refuses any that do not
+  decode back to the JSON text; `audit` checks the committed files the same
+  way; `geompack <pack_dir> --out-dir <dir>` writes them from a pack's JSON
+  alone (the encoding is a pure function of it).
+- Reader: `web/src/lib/pack/geomCodec.ts` (`decodeSharedFile`,
+  `decodeNetworkFile`), called by `fetchShared` and `fetchNetwork` in
+  `web/src/data.ts` (and by the starter reader). It rebuilds
   the JSON the loader got before, except that each section's `g` and each
   `network` line is handed over as its decoded points (an `Int32Array`
   `[lon0, lat0, lon1, ...]` of the 1e4 integers) instead of a polyline
@@ -444,23 +448,46 @@ asset's sha pin, but is not deployed (`TOOLS_ONLY` in `web/bundle.mjs`).
   JSON, the whole file with the JSON text, and `prepAtlas`'s decoded sets
   with those of the JSON file.
 
-Sizes (brotli, the 2026-12-16 pack): the shared file 571,315 to 416,002
-bytes; sections 224 to 167 KB, network 195 to 107 KB, in_sections 28 to
-17 KB, the rest of the JSON 125 KB. Decode: about 0.1 s on a desktop, in
-three tasks (one per stream).
+Sizes (brotli): the JSON 571,315 bytes, the shared file 308,726 and the
+network file 107,536; sections 224 to 167 KB, network 195 to 107 KB, in_sections 28 to
+17 KB, the rest of the JSON 125 KB. Decode: about 0.1 s on a desktop for
+the three streams together, each its own task.
 
 ### Container
 
 safetensors (as the tables files): a `u64` header length, the JSON header,
-the tensors. `__metadata__` is `{"format": "crfm-geom-1", "pack": "shared",
-"fmt": "6", "doc": ...}`; readers refuse another `format`. Four `U8` tensors:
+the tensors. `__metadata__` is `{"format": "crfm-geom-2", "pack": "shared",
+"fmt": "6", "doc": ...}`; readers refuse another `format`. Three `U8` tensors:
 
 | Tensor | Content |
 |---|---|
-| `json` | The shared JSON (UTF-8) without the geometry strings: every `sections[i]` and `in_sections[i]` object lacks `g`, and `network` holds the number of network lines. To rebuild the JSON file, put `g` back as each object's first key and the network strings in place of the count. |
+| `json` | The shared JSON (UTF-8) without the geometry strings: every `sections[i]` and `in_sections[i]` object lacks `g`, `network` holds the number of network lines, and a last key `network_extent` holds what they cover (`[lon0, lat0, lon1, lat1]`, 1e4 units; null without a point). To rebuild the JSON file, put `g` back as each object's first key and the network file's strings in place of the count, and drop `network_extent`. |
 | `sec` | The sections' polylines, in order. |
 | `in` | The inbound sections' polylines. Decoded after `sec`, on the same line state. |
+
+### The network file
+
+`atlas-v2-network.safetensors`, the same container with `"format":
+"crfm-net-1", "pack": "network"` and two `U8` tensors:
+
+| Tensor | Content |
+|---|---|
+| `json` | `{"fmt": 6, "ferry": [...]}`: the pack format and a copy of the shared file's `ferry.network` rows, so the file can be drawn on its own. |
 | `net` | The network's polylines. |
+
+The backdrop is a file of its own so that a starter file does not carry a
+second copy of it and the map draws before it. The client asks for it right
+behind the first map: after the starter and ahead of the full files, or,
+without a starter, after the full files and ahead of the timetable. The map
+draws without the grey lines until it lands. Behind a starter the full files
+wait for it, 3 s at most: sharing the link with them, the lines came 1.2 s
+later on slow 4G (6.1 s against 4.9 s) and the full files 0.7 s sooner. The
+swap from the starter to the full atlas keeps it. `network_extent` is in
+the shared file because the map's fitted extent counts the network: the
+view does not move when the lines land. A failed fetch is not an error for
+the visitor: it is logged, and behind a starter it is tried once more when
+the full atlas is in.
+The schematic brings its own network and does not fetch the file.
 
 A polyline is a list of points `(x, y)` = (longitude, latitude) times 1e4,
 the integers of the pack's polyline strings (whose wire order is latitude
@@ -597,7 +624,7 @@ The starter's content is this value:
 ```text
 {"fmt": 6,
  "starter": {"origin": 0, "zh": "广州", "en": "Guangzhou"},
- "shared":  <atlas-v2-shared.json with the rows it does not need as placeholders>,
+ "shared":  <atlas-v2-shared.json without the network's lines, the rows it does not need as placeholders>,
  "out_map": <atlas-v2-out-map.json, other origins without their map lists>}
 ```
 
@@ -610,7 +637,7 @@ shared file, `geomcodec::write_container`) with:
 | Part | Content |
 |---|---|
 | `__metadata__` | `{"format": "crfm-starter-1", "fmt": "6", "origin": "0", "zh": "广州", "en": "Guangzhou", "doc": ...}` (safetensors metadata values are strings). The build reads the header from here (`web/bundle.mjs`), without decoding the parts. |
-| `shared` (`U8`) | The `shared` part as a shared file ("Compact geometry", `crfm-geom-1`): its polylines as range-coded streams, the rest as JSON. A placeholder section is an empty line. |
+| `shared` (`U8`) | The `shared` part as a shared file ("Compact geometry", `crfm-geom-2`): its polylines as range-coded streams, the rest as JSON. A placeholder section is an empty line. |
 | `out_map` (`U8`) | The `out_map` part as an out-map flow file ("Flow maps", `crfm-flows-1`). An origin without its map lists codes as zero rows and zero runs. |
 
 A reader decodes `shared` with the shared file's decoder and `out_map` with
@@ -631,8 +658,8 @@ no separate sparse form.
 - **Kept rows**, for origin `o`: the sections of `o`'s flow rows, the `lines`
   they name and their ferry rows; the cities of `o`, its `dests` and
   `crow_km`; the stations its chords join and the close-up stations of those
-  cities; the whole backdrop `network` (drawn on the opening map, and it sets
-  the fitted extent). `in_sections` and `train_table` keep no row. Every other
+  cities; the backdrop network's count, extent and ferry rows, not its lines
+  ("The network file"). `in_sections` and `train_table` keep no row. Every other
   shared field (`fmt`, `build`, `calendar`, `about`, `class_buckets`)
   verbatim. In `out_map`, `o`'s entry verbatim; every other origin keeps its
   identity and counts with `dests`, `flows`, `chords`, `crow_km` empty.
@@ -646,23 +673,13 @@ no separate sparse form.
   busiest flow) come out equal: `train_table` keeps its length, the origin's
   entry is verbatim.
 
-Sizes (brotli, the 2026-12-16 pack), 广州: 231,580 bytes (872,971
-decoded). By part, each compressed on its own: the network stream 107,267,
-the sections stream 79,240, the shared JSON without geometry 35,143
-(`city_table` 21.8 KB, `station_table` 5.0 KB, the sections' other fields
-5.1 KB, `lines` 3.6 KB), the out-map 10,699. As JSON the file was 353,017
-bytes (network 195 KB, sections 115 KB, `city_table` 22 KB, out-map 13 KB);
-158,200 without the network (kept, decided by measurement:
-`docs/DECISIONS.md`). A visit on a starter city downloads 广州's map data
-twice (the starter, then the full files), so its total grows by the
-starter's size.
-
-Decode (Chrome, 4x CPU throttling, 广州, median of 7): about 190 ms in two
-tasks (the sections stream, 58 ms; the network stream, 117 ms, the longest),
-then `prepAtlas` 18 ms; the JSON file took 15 ms to parse and 26 ms for
-`prepAtlas`, with no task over 50 ms. Measured on a page that runs
-`decodeStarterFile` (or `JSON.parse`) and `prepAtlas` on the file's bytes,
-already fetched.
+Sizes (brotli), 广州: 124,132 bytes (765,685 decoded). By part, each
+compressed on its own: the sections stream 79,240, the shared JSON without
+geometry 35,143 (`city_table` 21.8 KB, `station_table` 5.0 KB, the sections'
+other fields 5.1 KB, `lines` 3.6 KB), the out-map 10,699. Until 2026-12-17
+the file also carried the backdrop network (107 KB more). A visit on a
+starter city downloads 广州's map data twice (the starter, then the full
+files), so its total grows by the starter's size.
 
 **Adding a city.** Add its origin name to `STARTER_CITIES` in
 `pipeline/cn/src/lib.rs`, run `just starters`, and commit the new

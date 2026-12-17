@@ -126,12 +126,18 @@ pub fn check_flow_maps(dir: &Path) -> bool {
 }
 
 /// The shared file the client loads (`atlas-v2-shared.safetensors`, compact
-/// geometry) decodes to exactly the JSON shared file every other check reads,
+/// geometry) and the network file beside it decode together to exactly the JSON shared file every other check reads,
 /// down to the JSON text (geomcodec.rs).
 pub fn check_shared_geometry(dir: &Path, shared: &Value) -> bool {
     let name = "atlas-v2-shared.safetensors";
-    let result = if pack::exists(dir, name) {
-        geomcodec::decode_shared(&pack::read_bytes(dir, name)).and_then(|v| {
+    let net = "atlas-v2-network.safetensors";
+    let result = if pack::exists(dir, name) && pack::exists(dir, net) {
+        geomcodec::decode_shared(&pack::read_bytes(dir, name)).and_then(|split| {
+            let v = geomcodec::join_network(&split, &pack::read_bytes(dir, net))?;
+            // join_network drops the extent, so check it against the lines.
+            if split != geomcodec::split_network(shared)? {
+                return Err("the network's count or extent is off".into());
+            }
             let same = serde_json::to_string(&v).ok() == serde_json::to_string(shared).ok();
             if same {
                 Ok(())
@@ -143,8 +149,8 @@ pub fn check_shared_geometry(dir: &Path, shared: &Value) -> bool {
         Err("missing".into())
     };
     match &result {
-        Ok(()) => println!("AUDIT pack {name}: PASS (equals its JSON)"),
-        Err(e) => println!("AUDIT pack {name}: FAIL ({e})"),
+        Ok(()) => println!("AUDIT pack {name} + {net}: PASS (equal their JSON)"),
+        Err(e) => println!("AUDIT pack {name} + {net}: FAIL ({e})"),
     }
     result.is_ok()
 }

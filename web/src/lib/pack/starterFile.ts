@@ -1,7 +1,7 @@
 /* The starter files (atlas-v2-starter-<city>.safetensors, docs/PACK_FORMAT.md
    "Starter files"): a safetensors container `crfm-starter-1` whose metadata
    is the starter header and whose two U8 tensors are the starter's shared
-   part as a crfm-geom-1 shared file and its out-map part as a crfm-flows-1
+   part as a crfm-geom-2 shared file and its out-map part as a crfm-flows-1
    file. Nothing new to decode: each part goes through the full files'
    decoder. The writer: pipeline/pack/src/starter.rs (`encode`). */
 import { readContainer, decodeSharedFile } from "./geomCodec";

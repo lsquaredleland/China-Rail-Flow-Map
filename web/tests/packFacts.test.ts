@@ -179,15 +179,14 @@ describe("ferry", () => {
   const sets = (s: SharedData) => ({
     sections: decodeSet(polys(s.sections), undefined, undefined, { ferry: s.ferry.sections }),
     in_sections: decodeSet(polys(s.in_sections), undefined, undefined, { ferry: s.ferry.in_sections }),
-    network: decodeSet(s.network, undefined, undefined, { ferry: s.ferry.network }),
   });
 
   test("the shipped flags and water steps split exactly as the bbox rule did", () => {
-    const { atlas } = pack();
+    const { atlas, net } = pack();
     for (const [label, set] of [
       ["sections", atlas.sec],
       ["in_sections", atlas.inSec],
-      ["network", atlas.net],
+      ["network", net],
     ] as const) {
       const want: number[] = [];
       for (let s = 0; s < set.len.length; s++) if (oldIsFerry(set.bb, s)) want.push(s);

@@ -129,13 +129,12 @@ function devicePixels(M: MapCtx): number {
 /** The backdrop, then the view's own layers (origin or national). */
 function buildLayers(M: MapCtx, lc: LayerCaches, stats: DeckStats): Layer[] {
   const { P, S } = M;
-  const atlas = P.current.atlas;
-  if (!atlas) return [];
+  if (!P.current.atlas) return [];
   const viewLayers = P.current.national ? nationalBuildLayers : originLayers;
   return [
     ...backdropLayers({
-      atlas,
       outline: P.current.outline ?? null,
+      network: P.current.network ?? null,
       showOutline: !!P.current.showOutline,
       showNetwork: P.current.showNetwork,
       style: P.current.style,

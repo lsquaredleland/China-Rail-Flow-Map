@@ -94,6 +94,7 @@ const OUT_T = "atlas-v2-out-tables-2.safetensors";
 const IN_T = "atlas-v2-in-tables-2.safetensors";
 const TT = "atlas-v2-timetable.bin";
 const LEN = "atlas-v2-lengths.json";
+const NETWORK = "atlas-v2-network.safetensors";
 
 /** A tables file whose header names an unsupported format. */
 function fmt999Tables(): Uint8Array {
@@ -151,7 +152,9 @@ describe("atlas loader: staged load order", () => {
     // exactly these files. A starter visit's order is tested below.
     expect([...PHASE1_URLS].map(fileOf).sort()).toEqual(phase1);
     expect([...FULL_PHASE1_URLS, ...ALWAYS_PRELOAD_URLS].map(fileOf).sort()).toEqual(phase1);
-    expect(net.log.slice(3)).toEqual([TT, OUT_T, LEN]);
+    // The grey backdrop goes out right behind the first map, then phase 2.
+    expect(net.log.slice(3)).toEqual([NETWORK, TT, OUT_T, LEN]);
+    expect(s.network!.len.length).toBe(s.atlas!.data.network);
     await until(() => loader.get().outline !== null, "outline");
     // The throats and track lengths merged after the out tables.
     const at = s.atlas!;
@@ -166,7 +169,7 @@ describe("atlas loader: staged load order", () => {
     loader.ensureInMap();
     expect(loader.get().inMapLoading).toBe(true);
     await until(() => loader.get().inTablesReady, "in tables");
-    expect(net.log.slice(6)).toEqual(["atlas-v2-in-map.bin", IN_T]);
+    expect(net.log.slice(7)).toEqual(["atlas-v2-in-map.bin", IN_T]);
     expect(loader.get().inMapLoading).toBe(false);
     expect(loader.get().dataRev).toBe(4);
 
@@ -174,7 +177,7 @@ describe("atlas loader: staged load order", () => {
     loader.ensureOutTables();
     loader.ensureInMap();
     await settle();
-    expect(net.log.length).toBe(8);
+    expect(net.log.length).toBe(9);
     expect(loader.get().dataRev).toBe(4);
     expect(net.log.some((f) => f.includes("national"))).toBe(false);
     expect(net.log).not.toContain("atlas-v2-schedules.json");
@@ -492,10 +495,14 @@ describe("atlas loader: starter first, then the full files swapped in whole", ()
       [true, true],
       [false, false],
     ]);
-    // The starter (and the outline beside it), then the full files, then phase 2.
+    // The starter (and the outline beside it), the grey backdrop, the full files, then phase 2.
     expect(net.log.slice(0, 2).sort()).toEqual([STARTER_FILE, "china-outline.json"].sort());
-    expect(net.log.slice(2, 4).sort()).toEqual(FULL);
-    expect(net.log.slice(4)).toEqual([TT, OUT_T, LEN]);
+    expect(net.log[2]).toBe(NETWORK);
+    expect(net.log.slice(3, 5).sort()).toEqual(FULL);
+    expect(net.log.slice(5)).toEqual([TT, OUT_T, LEN]);
+    // The backdrop came once, over the starter map, and the swap kept it.
+    const nets = states.filter((x, i) => x.network && x.network !== states[i - 1]?.network);
+    expect(nets.map((x) => [x.atlas === starter, x.network === s.network])).toEqual([[true, true]]);
     // Nothing merged into the starter atlas: the tables went into the full one.
     expect(starter.data.origins[ready[0]].deps).toBeUndefined();
     expect(s.atlas!.data.origins[ready[0]].deps?.length).toBeGreaterThan(0);
@@ -524,6 +531,29 @@ describe("atlas loader: starter first, then the full files swapped in whole", ()
     expect(starter.data.origins[0].srcs).toBeUndefined();
     expect(loader.get().atlas!.data.origins[0].srcs).toBeDefined();
   });
+
+  test("a failed backdrop holds nothing up and is asked for again with the full atlas", async () => {
+    const { loader } = newLoader();
+    net.fail.add(NETWORK);
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    await until(() => loader.get().outTablesReady && !!loader.get().network, "tables and backdrop");
+    expect(loader.get().loadError).toBeNull();
+    expect(net.log.filter((f) => f === NETWORK).length).toBe(2);
+  });
+
+  test("a backdrop request that hangs holds the full files for a few seconds only", async () => {
+    const { loader } = newLoader();
+    const release = net.hold(NETWORK);
+    loader.start({ persistedIn: false, cityParam: () => null, onReady: () => {}, starter: GZ_STARTER });
+    await until(() => loader.get().fullPending, "starter atlas");
+    await settle();
+    expect(net.log).not.toContain("atlas-v2-shared.safetensors");
+    await until(() => loader.get().outTablesReady, "full atlas and tables without the backdrop");
+    expect(loader.get().network).toBeNull();
+    release();
+    await until(() => !!loader.get().network, "the late backdrop");
+    expect(net.log.filter((f) => f === NETWORK).length).toBe(1);
+  }, 20000);
 
   test("a failed starter: the full files load as without one", async () => {
     const { loader } = newLoader();

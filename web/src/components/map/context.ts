@@ -62,6 +62,8 @@ export interface MapApi {
 export interface Props {
   atlas: DecodedAtlas | null;
   outline?: DecodedOutline | null | undefined;
+  /** The grey backdrop network; null until its file lands. */
+  network?: DecodedSet | null | undefined;
   showOutline?: boolean | undefined;
   baseCur?: OriginVM | null | undefined;
   cur: OriginVM | null;

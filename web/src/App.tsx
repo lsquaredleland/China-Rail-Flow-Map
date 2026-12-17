@@ -32,6 +32,10 @@ import type { CityPointVM } from "./types";
 import { useNationalTable } from "./hooks/useNationalTable";
 import { track, tracked } from "./lib/analytics";
 
+/** How many of these filters have something picked. */
+const countSet = (...filters: (readonly unknown[] | null | undefined)[]) =>
+  filters.filter((f) => f && f.length > 0).length;
+
 export default function App() {
   const atlasRef = useRef<DecodedAtlas | null>(null);
   const mapRef = useRef<MapApi | null>(null);
@@ -79,6 +83,7 @@ export default function App() {
   const {
     atlas,
     outline,
+    network,
     loadError,
     outTablesReady,
     inTablesReady,
@@ -398,16 +403,14 @@ export default function App() {
           national={national}
           showFlows={natFlowsOn}
           onToggleFlows={tracked("ui_toggle", { control: "national_flows" }, toggleNatFlows)}
-          activeFilterCount={
-            selectedClasses.length +
-            [hours, distBins, durBins, selectedTrainCodes].filter((a) => a && a.length > 0).length
-          }
+          activeFilterCount={selectedClasses.length + countSet(hours, distBins, durBins, selectedTrainCodes)}
         />
 
         <MapHost
           ref={mapRef}
           atlas={atlas}
           outline={outline}
+          network={network}
           showOutline={showOutline}
           baseCur={cur}
           cur={viewCur}

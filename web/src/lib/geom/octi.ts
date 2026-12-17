@@ -3,7 +3,8 @@
    a geometry twin of the shared pack: the same section, throat, station and
    city ids with schematic positions, so flows, paths, trains and tables are
    untouched. The client only swaps the arrays before decoding. */
-import type { LengthsData, NationalTrainsPack, OutlineData, RawOrigin, SharedData } from "../../types";
+import type { LengthsData, NationalTrainsPack, NetworkData, OutlineData, RawOrigin, SharedData } from "../../types";
+import { decodeFlat } from "../decode";
 import type { Geom } from "../skin";
 
 export const OCTI_URL = "assets/atlas-v2-octi.json";
@@ -93,6 +94,25 @@ function stale(url: string, what: string): never {
   throw err;
 }
 
+/** The count and extent shared states for the schematic's network lines. */
+function networkFacts(lines: string[]): Pick<SharedData, "network" | "network_extent"> {
+  let e: SharedData["network_extent"] = null;
+  for (const g of lines) {
+    const f = decodeFlat(g);
+    for (let j = 0; j < f.length; j += 2) {
+      const x = Math.round(f[j] * 1e4);
+      const y = Math.round(f[j + 1] * 1e4);
+      e = e ? [Math.min(e[0], x), Math.min(e[1], y), Math.max(e[2], x), Math.max(e[3], y)] : [x, y, x, y];
+    }
+  }
+  return { network: lines.length, network_extent: e };
+}
+
+/** The schematic's own backdrop network; it has no water leg. */
+export function octiNetwork(o: OctiPack): NetworkData {
+  return { fmt: o.fmt, network: o.network, ferry: [] };
+}
+
 /** A copy of `shared` drawn on the schematic: section, in-section and
     network geometry, station and city points swapped; everything else (ids,
     lines, speeds, tables) shared with the original. The schematic has no
@@ -102,7 +122,7 @@ export function applyOcti(shared: SharedData, o: OctiPack): SharedData {
     ...shared,
     sections: shared.sections.map((s, i) => ({ ...s, g: o.sections[i] })),
     in_sections: shared.in_sections.map((s, i) => ({ ...s, g: o.in_sections[i] })),
-    network: o.network,
+    ...networkFacts(o.network),
     ferry: { sections: [], in_sections: [], network: [] },
     station_table: shared.station_table.map((t, i) => {
       const p = o.station_pt[i];

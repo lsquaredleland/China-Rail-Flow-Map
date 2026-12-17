@@ -3,7 +3,7 @@
    have the lengths the format ties together, and `fmt` matches. No row is
    validated (the files are tens of MB). A failure throws a FmtError, the
    error the load path already reports as "rebuild the data pack". */
-import type { InMapData, LengthsData, LengthsFile, OutMapData, SharedData } from "../../types";
+import type { InMapData, LengthsData, LengthsFile, NetworkData, OutMapData, SharedData } from "../../types";
 import { requireFmt } from "../decode";
 import type { Columns } from "../decode";
 import { FLOW_CLASSES } from "../origin";
@@ -40,7 +40,7 @@ export function requirePackHeader<T>(d: unknown, url: string): asserts d is T {
   header(d, url);
 }
 
-const SHARED_TABLES = ["city_table", "station_table", "train_table", "sections", "in_sections", "network"] as const;
+const SHARED_TABLES = ["city_table", "station_table", "train_table", "sections", "in_sections"] as const;
 // Fields that moved out of shared into the lengths file (docs/PACK_FORMAT.md,
 // first-paint split): a shared file that still carries them is from an older pack.
 const MOVED_OUT = ["throats", "sec_cum", "thr_cum", "sec_step_m", "thr_step_m"] as const;
@@ -52,6 +52,10 @@ export function requireShared(d: unknown, url: string): asserts d is SharedData 
   const o = header(d, url);
   if (!arrays(o, SHARED_TABLES)) fail(url, `shared pack needs ${SHARED_TABLES.join(", ")}`);
   if (MOVED_OUT.some((k) => k in o)) fail(url, `shared pack from before the split (${MOVED_OUT.join(", ")} moved out)`);
+  const e = o["network_extent"];
+  if (typeof o["network"] !== "number" || !(e === null || (Array.isArray(e) && e.length === 4))) {
+    fail(url, "shared pack needs the network's line count and network_extent");
+  }
   const ferry = o["ferry"];
   if (!isObj(ferry) || !arrays(ferry, ["sections", "in_sections", "network"])) {
     fail(url, "shared pack needs ferry {sections, in_sections, network}");
@@ -59,6 +63,11 @@ export function requireShared(d: unknown, url: string): asserts d is SharedData 
   if (JSON.stringify(o["class_buckets"]) !== JSON.stringify(FLOW_CLASSES)) {
     fail(url, `shared pack class_buckets must be ${FLOW_CLASSES.join(" ")}`);
   }
+}
+
+/** Throw a FmtError unless `d` is a decoded atlas-v2-network.safetensors. */
+export function requireNetwork(d: unknown, url: string): asserts d is NetworkData {
+  if (!arrays(header(d, url), ["network", "ferry"])) fail(url, "network file needs network, ferry");
 }
 
 /** `origins`: a non-empty array of objects that each carry `keys` as arrays. */

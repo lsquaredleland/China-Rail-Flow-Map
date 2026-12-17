@@ -10,14 +10,14 @@
 //! ```text
 //! {"fmt": 6,
 //!  "starter": {"origin": i, "zh": "广州", "en": "Guangzhou"},
-//!  "shared":  <atlas-v2-shared.json, rows it does not need replaced by placeholders>,
+//!  "shared":  <atlas-v2-shared.json without the network's lines, rows it does not need replaced by placeholders>,
 //!  "out_map": <atlas-v2-out-map.json, other origins without their map lists>}
 //! ```
 //!
 //! and the file ([`encode`], [`decode`]) stores it in the pack's compact
 //! formats, nothing new: a safetensors container ([`FORMAT`]) whose metadata
 //! is the `starter` header and `fmt`, with two `U8` tensors, `shared` (the
-//! shared part as a `crfm-geom-1` shared file, [`geomcodec::encode_shared`])
+//! shared part as a `crfm-geom-2` shared file, [`geomcodec::encode_shared`])
 //! and `out_map` (the out-map part as a `crfm-flows-1` file,
 //! [`flows::encode_map`]). Every value decodes back exactly: [`encode`]
 //! refuses a file that does not decode to the same JSON text.
@@ -27,8 +27,9 @@
 //! the full pack, and the client's guards, `prepAtlas` and `buildOrigin` run on
 //! it unchanged. A row the starter does not need is the table's placeholder
 //! ([`PLACEHOLDER`]); a city placeholder keeps its point, because the map's
-//! fitted extent counts every city point. The backdrop network is kept whole:
-//! it is drawn on the opening map and it sets the extent.
+//! fitted extent counts every city point. The backdrop network is not here:
+//! it is its own file, fetched once, right after the starter. The extent it
+//! gives the map is ([`geomcodec::split_network`]: `network_extent`).
 //!
 //! Kept rows, for starter origin `o`:
 //! - `sections`: every section in `o`'s flow rows; `lines`: the lines those
@@ -37,8 +38,9 @@
 //!   `crow_km` cities; `station_table`: the stations its chords join, and the
 //!   close-up stations of the kept cities (the origin and a selected
 //!   destination split into them).
-//! - `network` and `ferry.network`: all. `in_sections`, `train_table`: none
-//!   (the inbound view and the tables wait for the full files).
+//! - `network`: its count and extent; `ferry.network`: all. `in_sections`,
+//!   `train_table`: none (the inbound view and the tables wait for the full
+//!   files).
 //! - `out_map`: `o`'s entry verbatim; every other origin keeps its identity
 //!   and counts with empty map lists ([`MAP_LISTS`]).
 //! - Every other field of shared (`fmt`, `build`, `calendar`, `about`,
@@ -210,7 +212,8 @@ pub fn build(shared: &Value, out_map: &Value, zh: &str) -> Result<Value, String>
     let k = keep(shared, o)?;
     let none = BTreeSet::new();
     let mut sh = Map::new();
-    let src = shared.as_object().ok_or("shared is not an object")?;
+    let split = geomcodec::split_network(shared)?;
+    let src = split.as_object().ok_or("shared is not an object")?;
     for (key, v) in src {
         let thinned = match key.as_str() {
             "sections" => thin(shared, key, &k.sections, |_| placeholder(key))?,
@@ -290,9 +293,10 @@ pub fn check(starter: &Value, shared: &Value, out_map: &Value) -> Result<(), Str
         return Err("fmt differs from the pack".into());
     }
     let s = &starter["shared"];
-    let full = shared.as_object().ok_or("shared is not an object")?;
+    let split = geomcodec::split_network(shared)?;
+    let full = split.as_object().ok_or("shared is not an object")?;
     let keys = |v: &Value| v.as_object().map(|m| m.keys().cloned().collect::<Vec<_>>());
-    if keys(s) != keys(shared) {
+    if keys(s) != keys(&split) {
         return Err("shared fields differ from the pack's".into());
     }
     for (key, v) in full {
@@ -483,7 +487,12 @@ mod tests {
             sh["ferry"],
             json!({"sections": [[0, 2]], "in_sections": [], "network": [[0, 1]]})
         );
-        assert_eq!(sh["network"], shared["network"]);
+        // The network is its own file; its count and extent stay.
+        assert_eq!(sh["network"], json!(1));
+        assert_eq!(
+            sh["network_extent"],
+            json!([1_000_000, 300_000, 1_000_040, 300_028])
+        );
         assert_eq!(sh["about"], shared["about"]);
         assert_eq!(s["out_map"]["origins"][1], out_map["origins"][1]);
         assert_eq!(
