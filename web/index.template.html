@@ -74,6 +74,8 @@
               if (c ? (STARTERS[i].zh === c.trim() || STARTERS[i].keys.indexOf(ck) >= 0) : STARTERS[i].zh === DEFAULT_CITY) st = STARTERS[i];
             }
           }
+          // The page frame (bundle.mjs) shows an outbound origin visit's controls.
+          if (dq.get("national") === "1" || dq.get("geom") === "octi" || dir === "in") document.documentElement.setAttribute("data-frame", "bare");
           var hrefs = st ? [st.href].concat(FULL_WITH_STARTER ? FULL : []) : FULL;
           for (var j = 0; j < hrefs.length; j++) {
             var l = document.createElement("link");
@@ -88,7 +90,7 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" inert><!--__FRAME__--></div>
     <script type="module">/*__BUNDLE__*/</script>
   </body>
 </html>

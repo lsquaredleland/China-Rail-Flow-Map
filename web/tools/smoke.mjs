@@ -49,6 +49,8 @@ try {
     `renderer "${renderer}"  chunk responses ${chunk}  stats ${JSON.stringify(stats)}  non-flat px ${nonFlat}  pageerrors ${errs.length}`,
   );
   if (errs.length) fails.push(`pageerrors: ${errs.join(" | ")}`);
+  // The page frame is inert: left so, nothing on the page can be clicked.
+  if (await pg.evaluate(() => document.getElementById("root").inert)) fails.push("#root is still inert");
   if (!chunk) fails.push("DeckHost chunk never loaded");
   if (stats && stats.errors.length) fails.push(`deck onError: ${stats.errors.join(" | ")}`);
   if (nonFlat < 1000) fails.push(`map area looks empty (${nonFlat} non-flat px)`);

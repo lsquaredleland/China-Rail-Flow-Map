@@ -162,6 +162,21 @@ if (totalBr > DECK_BROTLI_BUDGET) {
   console.error("lazy deck chunks exceed the brotli budget");
   process.exit(1);
 }
+// The page frame: the app's own opening screen, rendered here to static HTML, so
+// the browser can paint it while the script after it is still downloading.
+// React replaces it when the app starts (src/main.tsx).
+const frameMod = await esbuild.build({
+  ...common,
+  stdin: {
+    contents:
+      'import { renderToStaticMarkup } from "react-dom/server.edge"; import { createElement } from "react"; import App from "./src/App"; export const frame = renderToStaticMarkup(createElement(App));',
+    resolveDir: ".",
+  },
+  plugins: [pointAtChunk],
+});
+const { frame } = await import(
+  "data:text/javascript;base64," + Buffer.from(frameMod.outputFiles[0].text).toString("base64")
+);
 // A literal "</script" inside a JS string (React DOM has one) would end
 // the inline script element early; "<\/script" is the same string in JS.
 const js = entryOut.text.replace(/<\/script/g, "<\\/script");
@@ -171,7 +186,7 @@ if (js.includes("</script")) {
 }
 
 const tpl = readFileSync("index.template.html", "utf8");
-for (const ph of ["/*__BUNDLE__*/", "/*__CSS__*/"]) {
+for (const ph of ["/*__BUNDLE__*/", "/*__CSS__*/", "<!--__FRAME__-->"]) {
   if (!tpl.includes(ph)) {
     console.error(`template is missing the ${ph} placeholder`);
     process.exit(1);
@@ -335,6 +350,7 @@ let html = fillSkinTables(tpl, (id) => skinCss[id].name);
 html = fillStarterTables(html, starters, hashedHref, FULL_PHASE1_URLS, FULL_WITH_STARTER)
   .replace("<!--__PRELOADS__-->", () => preloads)
   .replace("/*__CSS__*/", () => css)
+  .replace("<!--__FRAME__-->", () => frame)
   .replace("/*__BUNDLE__*/", () => js);
 const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 if (inlineScripts.length !== 2) {
