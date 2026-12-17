@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
+import { ARR, DEP } from "../src/lib/pack/columns";
 
 const css = readFileSync("src/styles/fonts.css", "utf8");
 const faces = [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map((m) => m[1]);
@@ -57,18 +58,26 @@ describe("self-hosted fonts", () => {
     expect(uncovered(cps)).toBe("");
   });
 
-  test('an origin city\'s own stations never need the big "rest" face: an opening screen lists them', () => {
+  test('the departures and arrivals tables never need the big "rest" face: an opening screen shows one', () => {
     const pack = (n: string) =>
       JSON.parse(brotliDecompressSync(readFileSync(`public/assets/atlas-v2-${n}.json.br`)).toString());
-    const origins = new Set(pack("out-map").origins.map((o: { zh: string }) => o.zh));
-    const { city_table: cities, station_table } = pack("shared");
-    const names: string[] = station_table
-      .filter((s: { city?: number }) => s.city !== undefined && origins.has(cities[s.city].zh))
-      .map((s: { zh: string }) => s.zh);
+    const { city_table: cities, station_table: stations } = pack("shared");
+    const names = new Set<string>();
+    for (const o of pack("out-tables").origins)
+      for (const d of o.deps) {
+        for (const i of [DEP.fromSta, DEP.toSta]) names.add(stations[d[i]].zh);
+        names.add(cities[d[DEP.toCity]].zh);
+      }
+    for (const o of pack("in-tables").origins)
+      for (const a of o.arrs) {
+        for (const i of [ARR.fromSta, ARR.arrSta]) names.add(stations[a[i]].zh);
+        names.add(cities[a[ARR.fromCity]].zh);
+      }
     const rest = faces.filter((f) => f.includes("noto-sc-rest.")).flatMap(ranges);
-    expect(names.length).toBeGreaterThan(100);
+    const inRest = (cp: number) => rest.some(([a, b]) => cp >= a && cp <= b);
+    expect(names.size).toBeGreaterThan(300);
     expect(rest.length).toBeGreaterThan(0);
-    expect(names.filter((n) => codePoints(n).some((cp) => rest.some(([a, b]) => cp >= a && cp <= b)))).toEqual([]);
+    expect([...names].filter((n) => codePoints(n).some(inRest))).toEqual([]);
   });
 
   test("every CJK character in the UI source and template is in a Noto Sans SC subset (stale: rerun `just fonts`)", () => {
