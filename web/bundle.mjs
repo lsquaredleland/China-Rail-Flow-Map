@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 
 // Content-hash the Brotli data packs: public/assets/<name>.json.br (and
@@ -91,13 +92,46 @@ const common = {
   define: { "process.env.NODE_ENV": '"production"', ...manifestDefine },
 };
 const relOf = (f) => relative(resolve("dist"), f.path).split(sep).join("/");
+// deck.gl ships each shader twice: GLSL for WebGL2, which the map uses (D9),
+// and WGSL for WebGPU, which it never does. The WGSL files only export shader
+// text (or a function that returns it), so they are built with that text empty.
+// A library update that changes their shape stops the build.
+const wgslFiles = [];
+const dropWgsl = {
+  name: "drop-wgsl",
+  setup(b) {
+    const filter = /node_modules[\\/]@(deck|luma)\.gl[\\/].*wgsl[\w-]*\.js$/;
+    b.onLoad({ filter }, async ({ path }) => {
+      // The WGSL assembler and generator are code the GLSL path shares imports with.
+      if (/[\\/]shader-(assembly|generator)[\\/]/.test(path)) return;
+      const exports = Object.entries(await import(pathToFileURL(path).href));
+      const bad = exports.find(
+        ([name, v]) => typeof v !== "string" && !(typeof v === "function" && name.endsWith("WGSL")),
+      );
+      if (bad || !exports.length)
+        throw new Error(`${path}: expected only WGSL text, found ${bad?.[0] ?? "no exports"}`);
+      wgslFiles.push(path);
+      const empty = (v) => (typeof v === "string" ? '""' : '() => ""');
+      return {
+        contents: exports
+          .map(([name, v]) => `export ${name === "default" ? "default" : `const ${name} =`} ${empty(v)};`)
+          .join("\n"),
+      };
+    });
+  },
+};
 const lazy = await esbuild.build({
   ...common,
+  plugins: [dropWgsl],
   entryPoints: { DeckHost: "src/components/map/deck/DeckHost.ts" },
   splitting: true,
   entryNames: "assets/[name]-[hash]",
   chunkNames: "assets/[name]-[hash]",
 });
+if (!wgslFiles.length) {
+  console.error("no WGSL files found to drop: did deck.gl rename them?");
+  process.exit(1);
+}
 // The lazy graph is imperative (C23): a React in it would be a second copy,
 // whose hooks throw against the entry's. Fail the build if one gets bundled.
 const reactInputs = Object.keys(Object.assign({}, ...Object.values(lazy.metafile.outputs).map((o) => o.inputs))).filter(
