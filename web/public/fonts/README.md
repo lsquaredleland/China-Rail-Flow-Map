@@ -12,9 +12,11 @@ files, and `web/src/styles/fonts.css` (the `@font-face` rules, inlined into the 
 - `inter-var.<hash>.woff2`: Inter (The Inter Project Authors), variable, wght 400 to 800,
   subset to Latin, Latin-1, General Punctuation and every other non-CJK character the pack
   and UI use. SIL OFL 1.1, `Inter-OFL.txt`.
-- `noto-sc-core.<hash>.woff2` and `noto-sc-rest.<hash>.woff2`: Noto Sans SC (Adobe / Google),
-  variable, wght 400 to 700, subset to the CJK characters the pack and UI use, split by
-  `unicode-range` into what the first screen draws (core) and every other station name (rest).
+- `noto-sc-core.<hash>.woff2`, `noto-sc-stations.<hash>.woff2` and `noto-sc-rest.<hash>.woff2`:
+  Noto Sans SC (Adobe / Google), variable, wght 400 to 700, subset to the CJK characters the
+  pack and UI use, split by `unicode-range` into what the first map draws (core), the names of
+  the origin cities' own stations, listed in the departures table (stations), and every other
+  station name (rest).
   SIL OFL 1.1 (Reserved Font Name 'Source', not used here), `NotoSansSC-OFL.txt`.
 - `share-tech-mono.<hash>.woff2`: Share Tech Mono (Carrois Type Design), the terminal skin.
   Re-encoded as woff2 only, not subset: its Reserved Font Name 'Share' may not be carried by

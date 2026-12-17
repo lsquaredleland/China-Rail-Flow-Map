@@ -57,6 +57,20 @@ describe("self-hosted fonts", () => {
     expect(uncovered(cps)).toBe("");
   });
 
+  test('an origin city\'s own stations never need the big "rest" face: an opening screen lists them', () => {
+    const pack = (n: string) =>
+      JSON.parse(brotliDecompressSync(readFileSync(`public/assets/atlas-v2-${n}.json.br`)).toString());
+    const origins = new Set(pack("out-map").origins.map((o: { zh: string }) => o.zh));
+    const { city_table: cities, station_table } = pack("shared");
+    const names: string[] = station_table
+      .filter((s: { city?: number }) => s.city !== undefined && origins.has(cities[s.city].zh))
+      .map((s: { zh: string }) => s.zh);
+    const rest = faces.filter((f) => f.includes("noto-sc-rest.")).flatMap(ranges);
+    expect(names.length).toBeGreaterThan(100);
+    expect(rest.length).toBeGreaterThan(0);
+    expect(names.filter((n) => codePoints(n).some((cp) => rest.some(([a, b]) => cp >= a && cp <= b)))).toEqual([]);
+  });
+
   test("every CJK character in the UI source and template is in a Noto Sans SC subset (stale: rerun `just fonts`)", () => {
     const cps = [...uiFiles("src"), "index.template.html"].flatMap((f) => codePoints(readFileSync(f, "utf8")));
     expect(cps.some(isCjk)).toBe(true);
