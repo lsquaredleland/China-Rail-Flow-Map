@@ -98,6 +98,11 @@ renewal reaches Vercel.
   build time, unlisted and `noindex`. It is there to check that clients asking
   for br, gzip, zstd or no compression all get a readable page through
   Cloudflare before `/` itself ships that way.
+  First result (2026-12-17): everyone gets a readable page, but Cloudflare
+  unpacks it and compresses it again at its own setting (171.6 KB for br, not
+  the 143 KB sent), as it does for a page when a zone setting may change
+  content. So the copy now carries `no-transform`, which asks Cloudflare to
+  pass the body on untouched; to check: clients that do not accept br.
 - Firewall: Vercel's automatic DDoS mitigation only. Repeated automated
   requests to one host (polling with `curl`) can trigger its "Security
   Checkpoint" challenge for that client; browsers pass it, scripts do not.
