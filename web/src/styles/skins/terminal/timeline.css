@@ -1,6 +1,5 @@
 /* Terminal skin: the timeline (a two-row cell strip). */
 :root[data-skin="terminal"] .timeline-bar-dock,
-:root[data-skin="terminal"] .timeline-collapsed-bar,
 :root[data-skin="terminal"] .tl-expand-wrap {
   --tl-bg: var(--t-cell);
   --tl-ink: var(--t-ink);
@@ -16,8 +15,6 @@
   --tl-on-ink: var(--t-active-ink);
   --tl-btn-bg: var(--t-cell);
   --tl-edge: 1px solid var(--t-edge);
-  --tl-collapsed-bg: var(--t-cell);
-  --tl-collapsed-edge: 1px solid var(--t-edge);
   --tl-dot: var(--t-cyan);
   --tl-dock-shadow: none;
   --tl-pill-shadow: none;

@@ -1,5 +1,5 @@
-// National-mode deck layers (P2.2): the frame buffers from natPositions, the
-// layer props, and the ?natSynth load. No GPU.
+// National-mode deck layers (P2.2): the frame buffers from natPositions, and the
+// layer props. No GPU.
 import { describe, expect, test } from "bun:test";
 import { pickNationalCity } from "../src/components/map/interaction";
 import {
@@ -38,7 +38,6 @@ import {
   nationalKeep,
   nationalLayers,
   nationalTimeline,
-  synthNational,
 } from "../src/components/map/deck/layers/national";
 import { isoFlowAlpha, mapStyle } from "../src/lib";
 import { glowOf } from "../src/components/map/deck/layers/trains";
@@ -103,20 +102,6 @@ describe("national layers", () => {
     expect([propsOf(plain).getRadius, propsOf(plain).getLineWidth]).toEqual([3, 2]);
   });
 
-  test("natSynth: copies shifted by 37 min, positions of the originals unchanged", () => {
-    const s = synthNational(tl, tl.n * 2 + 5);
-    expect(s.n).toBe(tl.n * 2 + 5);
-    expect(s.start[tl.n]).toBe(tl.start[0] + 37);
-    expect(s.end[2 * tl.n + 4]).toBe(tl.end[4] + 74);
-    const a = new Float32Array(maxDots(s) * 6),
-      b = new Float32Array(maxDots(tl) * 6);
-    // copy k at m + 37k is the original at m
-    const ca = natPositions(s, atlas, 600, a);
-    const cb = natPositions(tl, atlas, 600, b);
-    expect(ca).toBeGreaterThan(cb);
-    expect([...a.subarray(0, cb * 6)]).toEqual([...b.subarray(0, cb * 6)]);
-    expect(synthNational(tl, tl.n)).toBe(tl);
-  });
   test("running counts distinct trains: a run over 24 h shows two dots but is one train", () => {
     const f = nationalFrame(lc.natFrame, tl, atlas, 1095, 100, null, PAPER);
     expect(f.running).toBe(new Set(f.qOf.subarray(0, f.count)).size);
