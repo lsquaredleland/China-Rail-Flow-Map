@@ -14,11 +14,12 @@ escapes included), plus Basic Latin, Latin-1 and General Punctuation so
 numbers, dates and the English copy never miss. A character outside the
 subset falls through the font stack to the system's own face, as before.
 
-The CJK face is split in three by unicode-range: "core" (the UI and the
+The CJK face is split in four by unicode-range: "core" (the UI and the
 per-origin map files, what the first map draws), "stations" (the names of the
-origin cities' own stations, which the departures table under it lists) and
-"rest" (every other station name). The browser fetches a file only when the
-page shows one of its characters, so an opening screen never pays for "rest".
+origin cities' own stations), "tables" (every other place the departures and
+arrivals tables list) and "rest" (every other station name). The browser
+fetches a file only when the page shows one of its characters, so an opening
+screen never pays for "rest".
 
 Weights: Inter is variable (wght 400..800, opsz fixed at its default), one
 file for every weight the CSS asks for. Noto Sans SC is variable over
@@ -117,19 +118,24 @@ def gather() -> tuple[set[int], set[int]]:
     return {c for c in core if c >= 0x20}, every
 
 
-def origin_station_chars() -> set[int]:
-    """The names of the stations in the cities a visit can open on."""
+def table_chars() -> tuple[set[int], set[int]]:
+    """(the origin cities' own station names, every name the departures and
+    arrivals tables list): what the table under the map can show."""
 
     def pack(name: str) -> dict:
         return json.loads(brotli.decompress((WEB / "public" / "assets" / f"atlas-v2-{name}.json.br").read_bytes()))
 
     origins = {o["zh"] for o in pack("out-map")["origins"]}
     shared = pack("shared")
-    cities = shared["city_table"]
-    names = [s["zh"] for s in shared["station_table"] if "city" in s and cities[s["city"]]["zh"] in origins]
-    if not names:
-        sys.exit("no origin city has a station in the shared file")
-    return {ord(c) for n in names for c in n}
+    stations, cities = shared["station_table"], shared["city_table"]
+    own = {s["zh"] for s in stations if "city" in s and cities[s["city"]]["zh"] in origins}
+    # Row layouts: web/src/lib/pack/columns.ts (DEP toSta, toCity; ARR fromSta, fromCity).
+    ends = {(d[3], d[4]) for o in pack("out-tables")["origins"] for d in o["deps"]}
+    ends |= {(a[1], a[2]) for o in pack("in-tables")["origins"] for a in o["arrs"]}
+    if not own or not ends:
+        sys.exit("the pack lists no origin stations or no table rows")
+    listed = {n for st, city in ends for n in (stations[st]["zh"], cities[city]["zh"])}
+    return {ord(c) for n in own for c in n}, {ord(c) for n in listed for c in n}
 
 
 def subset_to(src: Path, axes: dict, cps: set[int], out_stem: str) -> tuple[str, int]:
@@ -184,9 +190,11 @@ def main() -> None:
     core, every = gather()
     latin = {c for c in every if not is_cjk(c)}
     cjk_core = {c for c in core if is_cjk(c)}
-    cjk_stations = {c for c in origin_station_chars() if is_cjk(c)} - cjk_core
-    cjk_rest = {c for c in every if is_cjk(c)} - cjk_core - cjk_stations
-    parts = (("core", cjk_core), ("stations", cjk_stations), ("rest", cjk_rest))
+    own, listed = table_chars()
+    parts, left = [], {c for c in every if is_cjk(c)}
+    for part, cps in (("core", cjk_core), ("stations", own), ("tables", listed), ("rest", left)):
+        parts.append((part, left & cps))
+        left = left - cps
     for pattern in OWN_WOFF2:
         for p in OUT.glob(pattern):
             p.unlink()
