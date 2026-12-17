@@ -1,6 +1,7 @@
 {
   "name": "china-rail-flow-map-web",
   "private": true,
+  "sideEffects": false,
   "packageManager": "bun@1.4.4",
   "engines": {
     "node": ">=22"
