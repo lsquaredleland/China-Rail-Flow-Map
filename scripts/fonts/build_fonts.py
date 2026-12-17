@@ -14,10 +14,12 @@ escapes included), plus Basic Latin, Latin-1 and General Punctuation so
 numbers, dates and the English copy never miss. A character outside the
 subset falls through the font stack to the system's own face, as before.
 
-The CJK face is split in two by unicode-range: "core" (the UI and the
-per-origin map files, what the first screen draws) and "rest" (every other
-station name). The browser fetches a file only when the page shows one of
-its characters, so the first screen pays for the core file only.
+The CJK face is split in four by unicode-range: "core" (the UI and the
+per-origin map files, what the first map draws), "stations" (the names of the
+origin cities' own stations), "tables" (every other place the departures and
+arrivals tables list) and "rest" (every other station name). The browser
+fetches a file only when the page shows one of its characters, so an opening
+screen never pays for "rest".
 
 Weights: Inter is variable (wght 400..800, opsz fixed at its default), one
 file for every weight the CSS asks for. Noto Sans SC is variable over
@@ -60,7 +62,7 @@ SOURCES = {
 }
 # The woff2 files this script writes (any older hash of them is removed first;
 # other files in web/public/fonts are left alone).
-OWN_WOFF2 = ("inter-var.*.woff2", "noto-sc-core.*.woff2", "noto-sc-rest.*.woff2", "share-tech-mono.*.woff2")
+OWN_WOFF2 = ("inter-var.*.woff2", "noto-sc-*.*.woff2", "share-tech-mono.*.woff2")
 PINS = Path(__file__).with_name("sources.sha256")
 
 # Files whose characters the first screen can draw (the per-origin maps carry
@@ -116,6 +118,29 @@ def gather() -> tuple[set[int], set[int]]:
     return {c for c in core if c >= 0x20}, every
 
 
+def table_chars() -> tuple[set[int], set[int]]:
+    """(the origin cities' own station names, every name the departures and
+    arrivals tables list): what the table under the map can show."""
+
+    def pack(name: str) -> dict:
+        return json.loads(brotli.decompress((WEB / "public" / "assets" / f"atlas-v2-{name}.json.br").read_bytes()))
+
+    origins = {o["zh"] for o in pack("out-map")["origins"]}
+    shared = pack("shared")
+    stations, cities = shared["station_table"], shared["city_table"]
+    own = {s["zh"] for s in stations if "city" in s and cities[s["city"]]["zh"] in origins}
+    # Row layouts: web/src/lib/pack/columns.ts (DEP fromSta, toSta, toCity; ARR arrSta, fromSta, fromCity).
+    rows = [(d[1], d[3], d[4]) for o in pack("out-tables")["origins"] for d in o["deps"]]
+    rows += [(a[4], a[1], a[2]) for o in pack("in-tables")["origins"] for a in o["arrs"]]
+    ends = {(far, city) for _, far, city in rows}
+    # A few rows board at a station the pack gives no origin city (密云北).
+    own |= {stations[here]["zh"] for here, _, _ in rows}
+    if not own or not ends:
+        sys.exit("the pack lists no origin stations or no table rows")
+    listed = {n for st, city in ends for n in (stations[st]["zh"], cities[city]["zh"])}
+    return {ord(c) for n in own for c in n}, {ord(c) for n in listed for c in n}
+
+
 def subset_to(src: Path, axes: dict, cps: set[int], out_stem: str) -> tuple[str, int]:
     """Subsets `src` to `cps`, then pins or limits its axes (subset first: the
     instancer is far faster on a few glyphs)."""
@@ -124,8 +149,9 @@ def subset_to(src: Path, axes: dict, cps: set[int], out_stem: str) -> tuple[str,
     opts.flavor = "woff2"
     opts.hinting = False
     # The default shaping features plus tabular figures (the CSS asks for
-    # tnum); Inter's stylistic sets and the rest are left out.
-    opts.layout_features = opts.layout_features + ["tnum"]
+    # tnum), less the fraction ones nothing asks for; Inter's stylistic sets
+    # and the rest are left out.
+    opts.layout_features = [f for f in opts.layout_features if f not in ("frac", "numr", "dnom")] + ["tnum"]
     opts.name_IDs = ["*"]
     opts.notdef_outline = True
     sub = subset.Subsetter(opts)
@@ -167,7 +193,11 @@ def main() -> None:
     core, every = gather()
     latin = {c for c in every if not is_cjk(c)}
     cjk_core = {c for c in core if is_cjk(c)}
-    cjk_rest = {c for c in every if is_cjk(c)} - cjk_core
+    own, listed = table_chars()
+    parts, left = [], {c for c in every if is_cjk(c)}
+    for part, cps in (("core", cjk_core), ("stations", own), ("tables", listed), ("rest", left)):
+        parts.append((part, left & cps))
+        left = left - cps
     for pattern in OWN_WOFF2:
         for p in OUT.glob(pattern):
             p.unlink()
@@ -180,7 +210,7 @@ def main() -> None:
     noto_src = fetch("noto")
     noto_cmap = set(TTFont(noto_src).getBestCmap())
     files = {}
-    for part, cps in (("core", cjk_core), ("rest", cjk_rest)):
+    for part, cps in parts:
         have = cps & noto_cmap
         files[part] = (subset_to(noto_src, {"wght": (400, 700)}, have, f"noto-sc-{part}")[0], have)
         report[f"noto-{part}"] = (OUT / files[part][0]).stat().st_size
@@ -203,8 +233,8 @@ def main() -> None:
 
     css = "/* Generated by scripts/fonts/build_fonts.py; do not edit (docs: web/public/fonts/README.md). */\n"
     css += face("Inter", f_inter, "400 800", inter_cps)
-    css += face("Noto Sans SC", files["core"][0], "400 700", files["core"][1])
-    css += face("Noto Sans SC", files["rest"][0], "400 700", files["rest"][1])
+    for part, _ in parts:
+        css += face("Noto Sans SC", files[part][0], "400 700", files[part][1])
     css += face("Share Tech Mono", f_stm, "400", None)
     CSS.write_text(css)
     print(json.dumps(report, indent=1))
