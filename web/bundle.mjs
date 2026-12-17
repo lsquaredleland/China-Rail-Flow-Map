@@ -5,8 +5,11 @@
 import { createHash } from "node:crypto";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { minify as terser } from "terser";
+import { deckTrim } from "./tools/deck-trim.mjs";
+
+const TERSER_VERSION = JSON.parse(readFileSync("node_modules/terser/package.json", "utf8")).version;
 
 // Content-hash the Brotli data packs: public/assets/<name>.json.br (and
 // <name>.safetensors.br, <name>.bin.br) is served as dist/assets/<name>.<hash8>.json.br so the files can be
@@ -92,46 +95,21 @@ const common = {
   define: { "process.env.NODE_ENV": '"production"', ...manifestDefine },
 };
 const relOf = (f) => relative(resolve("dist"), f.path).split(sep).join("/");
-// deck.gl ships each shader twice: GLSL for WebGL2, which the map uses (D9),
-// and WGSL for WebGPU, which it never does. The WGSL files only export shader
-// text (or a function that returns it), so they are built with that text empty.
-// A library update that changes their shape stops the build.
-const wgslFiles = [];
-const dropWgsl = {
-  name: "drop-wgsl",
-  setup(b) {
-    const filter = /node_modules[\\/]@(deck|luma)\.gl[\\/].*wgsl[\w-]*\.js$/;
-    b.onLoad({ filter }, async ({ path }) => {
-      // The WGSL assembler and generator are code the GLSL path shares imports with.
-      if (/[\\/]shader-(assembly|generator)[\\/]/.test(path)) return;
-      const exports = Object.entries(await import(pathToFileURL(path).href));
-      const bad = exports.find(
-        ([name, v]) => typeof v !== "string" && !(typeof v === "function" && name.endsWith("WGSL")),
-      );
-      if (bad || !exports.length)
-        throw new Error(`${path}: expected only WGSL text, found ${bad?.[0] ?? "no exports"}`);
-      wgslFiles.push(path);
-      const empty = (v) => (typeof v === "string" ? '""' : '() => ""');
-      return {
-        contents: exports
-          .map(([name, v]) => `export ${name === "default" ? "default" : `const ${name} =`} ${empty(v)};`)
-          .join("\n"),
-      };
-    });
-  },
-};
+// After esbuild, terser folds what esbuild leaves (about 4% of the brotli
+// size). Its version and options go into a banner, which esbuild counts in the
+// chunk names and terser then drops: new output never reuses an old name.
+const TERSER = { module: true, ecma: 2020, compress: { passes: 3 }, mangle: true, format: { comments: false } };
+const terserStamp = `/* terser ${TERSER_VERSION} ${JSON.stringify(TERSER)} */`;
+const squeeze = async (text) => (await terser(text, structuredClone(TERSER))).code;
 const lazy = await esbuild.build({
   ...common,
-  plugins: [dropWgsl],
+  plugins: [deckTrim()],
+  banner: { js: terserStamp },
   entryPoints: { DeckHost: "src/components/map/deck/DeckHost.ts" },
   splitting: true,
   entryNames: "assets/[name]-[hash]",
   chunkNames: "assets/[name]-[hash]",
 });
-if (!wgslFiles.length) {
-  console.error("no WGSL files found to drop: did deck.gl rename them?");
-  process.exit(1);
-}
 // The lazy graph is imperative (C23): a React in it would be a second copy,
 // whose hooks throw against the entry's. Fail the build if one gets bundled.
 const reactInputs = Object.keys(Object.assign({}, ...Object.values(lazy.metafile.outputs).map((o) => o.inputs))).filter(
@@ -141,7 +119,9 @@ if (reactInputs.length) {
   console.error(`React inputs in the lazy deck graph (${reactInputs.length}), e.g. ${reactInputs[0]}`);
   process.exit(1);
 }
-const chunkOuts = lazy.outputFiles.map((f) => ({ ...f, rel: relOf(f) }));
+const chunkOuts = await Promise.all(
+  lazy.outputFiles.map(async (f) => ({ rel: relOf(f), contents: await squeeze(f.text) })),
+);
 const deckChunks = chunkOuts.filter((o) => /^assets\/DeckHost-[^/]+\.js$/.test(o.rel));
 if (deckChunks.length !== 1 || chunkOuts.some((o) => !/^assets\/[^/]+\.js$/.test(o.rel))) {
   console.error("unexpected lazy outputs:", chunkOuts.map((o) => o.rel).join(", "));
@@ -166,7 +146,8 @@ if (app.outputFiles.length !== 1 || !entryOut) {
   console.error("unexpected entry outputs:", app.outputFiles.map(relOf).join(", "));
   process.exit(1);
 }
-if (!entryOut.text.includes(deckUrl)) {
+const entryText = await squeeze(entryOut.text);
+if (!entryText.includes(deckUrl)) {
   console.error(`entry does not reference ${deckUrl}; the lazy import was not rewired`);
   process.exit(1);
 }
@@ -180,7 +161,7 @@ if (leaked.length) {
 }
 // Opt-in: META=1 writes the esbuild metafiles to dist/meta-*.json (after dist/ is recreated below).
 const metaOut = process.env.META ? { lazy: lazy.metafile, entry: app.metafile } : null;
-const DECK_BROTLI_BUDGET = 300 * 1024;
+const DECK_BROTLI_BUDGET = 190 * 1024;
 const kb = (n) => (n / 1024).toFixed(1) + " KB";
 let totalBr = 0;
 for (const o of chunkOuts) {
@@ -213,7 +194,7 @@ const { frame } = await import(
 );
 // A literal "</script" inside a JS string (React DOM has one) would end
 // the inline script element early; "<\/script" is the same string in JS.
-const js = entryOut.text.replace(/<\/script/g, "<\\/script");
+const js = entryText.replace(/<\/script/g, "<\\/script");
 if (js.includes("</script")) {
   console.error('bundle still contains a </script" sequence; refusing to inline');
   process.exit(1);

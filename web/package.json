@@ -40,6 +40,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "pixelmatch": "8.0.0",
     "puppeteer-core": "26.1.0",
+    "terser": "5.51.4",
     "typescript": "7.0.2"
   },
   "overrides": {
